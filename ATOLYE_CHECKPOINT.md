@@ -1,3 +1,24 @@
+## 30 Kasım 2026 (2) — Araştırmadan alınanlar + gider tablosu + sağlayıcı kapalı-hata; toplu canlı alma
+
+- Owner: "dene dediklerini yap, belki dediklerine bak, gerek yok dediklerinden kod alınacaksa al, sonra hepsini canlıya al".
+- Unslop (Sonnet) 89962bfb: SlopCheck.ts (~30 kendi kalıbımız, yanlış-pozitif korumalı) → yazar istemi, onarım istekleri
+  (en çok 3), QC "Yapay zekâ kalıpları" hikâye alanında 1 puan, engel değil.
+- Claude Animated Shorts karşılaştırması (Sonnet) → 3 fikir (Sonnet) 02ca301e/63803744/1d0c5db7: fon kısma ile tek ek miks
+  (yalnız iyileşirse), kalite beyni kareleri plana göre (aynı sayı; ATOLYE_V3_QUALITY_TIMES=0 eski), kare sıçrama
+  dedektörü yalnız uyarı.
+- Ponytail + ECC sessiz-hata kuralları iki geliştirici skill'ine (c6671037); docs/v3/12_STIL_REHBERI.md (Sonnet, 52570afc).
+- AI_PROVIDER kapalı hata (owner: "hangisi hatayı giderecekse"): bilinmeyen değer AI_PROVIDER_UNKNOWN atar, boş/mock = mock;
+  AIRouter bilinmeyen adı reddeder; smoke-ai-provider-fail-closed + 11 sağlayıcı suite'i taban ile aynı (local-providers
+  espeak ortam hatası önce de vardı).
+- Gider tablosu (Sonnet) 62681981: `npx tsx scripts/v3/giderler.ts` → D:\ÜRETİM\private\muhasebe\gider-tablosu.csv (Excel,
+  BOM, ;). Kasım $25.23 (video $14.52, beyin $10.21, deneme $0.50), toplam ~$29.90. Sabit giderler owner dolduracak:
+  content/v3/sabit-giderler.json (tutar null = bilinmiyor). gelistirici.ts/referans.ts elle çalıştırma harcaması kaydedilmiyor.
+- Kararlar: FreeLLMAPI hayır; EVREN ücretsiz dönem uzarsa (1 Ara bitiyor) video üretiminde destek olarak denenir;
+  settings.local.json bypassPermissions izni kalıyor.
+- Doğrulama: tsc kök+remotion, lint 0/0, 27 smoke-v3 + giderler + ai-provider PASS. Toplu canlı alma bu girişle.
+- Çalışıyor (sonraki parti): ofis büyütme + yatakhane + Beceri/Depo odaları (claude/ofis-buyut, Sonnet); Beceri ajanı ve
+  Depo ajanı tasarımı → D:\ÜRETİM\handover\SESSION_2026-11-30\BECERI_DEPO_TASARIM.md (owner onayı bekleyecek).
+
 ## 30 Kasım 2026 — Yarım kalan gemi/uçak dizilişi ve kuşatma dalları bitirildi, birleştirildi (canlıda DEĞİL, toplu canlı almayı bekliyor)
 
 - claude/v3-deniz-hava → 325cbd2e (ben): gözden geçirmede 3 açık kapatıldı — miks `yerler` adımlarının rotasını ve ateşini
