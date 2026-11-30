@@ -247,6 +247,23 @@ export function labelSpot(
 }
 
 /**
+ * How far a map name gives way to a speaker's words over it (Eiffel Tower Short, 30 Nov 2026: at 14 s Lustig's words
+ * were printed over a name on the map, "okunabilirlik çok kötü"): the most shown (`alpha`) of the words' boxes covering
+ * more than a tenth of the name's box, the share a badge needs to hide a name (MapView's nameShown). 0: the name stays.
+ */
+export function wordsCover(name: Box, words: readonly (Box & { readonly alpha: number })[]): number {
+  const area = (name.x1 - name.x0) * (name.y1 - name.y0);
+  if (area <= 0) return 0;
+  let give = 0;
+  for (const w of words) {
+    const ox = Math.max(0, Math.min(name.x1, w.x1) - Math.max(name.x0, w.x0));
+    const oy = Math.max(0, Math.min(name.y1, w.y1) - Math.max(name.y0, w.y0));
+    if ((ox * oy) / area > 0.1) give = Math.max(give, Math.min(1, Math.max(0, w.alpha)));
+  }
+  return give;
+}
+
+/**
  * Where a place's name on the close map stands so the frame never cuts it (Constantinople Short, 20 Nov 2026: "OTTOMAN
  * CAMP" stood 18 px past the left edge at 27–28 s while the camera held the land wall): a name wholly inside the view,
  * `margin` from its edges, stays exactly where placeCloseLabels put it; one the edge cuts slides in (labelSpot, off the
