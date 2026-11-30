@@ -107,8 +107,19 @@ Liste veriyle büyür: yeni kategori = yeni JSON + smoke senaryosu; kod değişm
 Her aşama ayrı commit (Ders + Vaka satırlarıyla), feature dalında; canlıya toplu alma kuralı geçerli.
 Token az kalırsa aşama 1–2 ilk oturumun işi; 3–6 sonraki oturumlar ya da geliştirici kuyruğu.
 
-## Sahibe açık sorular (başlamadan)
+## Sahibin kararları (30 Kas 2026)
 
-1. İlk kategori seti yukarıdaki 6'sı mı, eklenecek/çıkarılacak var mı?
-2. Kategori güveni düşükse AYAS sana sorsun mu, yoksa en yakın kategoriyle devam mı etsin?
-3. Kanalın tonu her kategoride mizahi mi kalsın (Crowns & Doodles), yoksa bilim/uzayda daha ciddi mi?
+1. **Kategori seti açık:** "Kanalımızı bozmayacak, onu viral bir kanal hâline getirecek her konu olabilir." İlk 6
+   kategori başlangıçtır; seçici bunların dışında kalan konuyu reddetmez, en yakın tarifi önerir ve yeni kategori
+   adayı olarak kaydeder. Ölçüt kanal uyumu + viral potansiyel: bir soru ("How did…?"), tek bir inanılmaz an, çizimle
+   anlatılabilirlik.
+2. **Emin olamazsa sahibe sorar:** kategori güveni eşiğin altındaysa AYAS üretime başlamadan önce sahibe tek soru
+   sorar (önerdiği kategori + gerekçe + 2. aday); cevap gelmeden sipariş beklemede kalır.
+3. **Ton kararı Claude'a bırakıldı** ("izleyen sıkılmasın, bilgili bir şekilde eğlenebilsin"). Karar:
+   - Her kategoride varsayılan **eğlenceli bilgi**: mizah karakterlerden, durumdan ve ironiden gelir; olgular asla
+     şakaya kurban edilmez, rakamlar ve tarihler kaynaklı kalır.
+   - Tarifte `mizahDozu`: `tarih-olay`, `ekonomi`, `siyaset` (tarihî) → yüksek; `bilim`, `uzay` → orta (merak ve
+     hayranlık + karakter esprisi; "wow" anı şakadan önce gelir); `tarih-savas` → bugünkü gibi.
+   - **Kırmızı çizgi:** gerçek kurbanlarla (ölüler, felaket mağdurları, soykırım) şaka yapılmaz; mizah failin
+     kibrine ya da durumun absürtlüğüne yönelir. Süren savaşlar ve güncel siyaset: ton ciddi, dağıtım riski uyarısı
+     (bkz. Iran Short).
