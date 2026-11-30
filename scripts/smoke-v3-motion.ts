@@ -36,7 +36,6 @@ const MAP_UNITS: string = "../remotion-v3/src/scene/MapUnits";
 // MapCloseGround.tsx imports "remotion" too: loaded at run time like MapUnits.
 type CloseGroundProps = { close: NonNullable<V3GeoMap["close"]>; frame: number; fps: number; era: V3GeoMap["era"]; label: (text: string, size: number) => unknown; k: number; up?: (x: number, y: number, node: unknown) => unknown; layer?: "ground" | "upright"; keep?: (text: string, size: number, x: number, y: number, mx: number, my: number) => { x: number; y: number; alpha: number } };
 const MAP_CLOSE_GROUND: string = "../remotion-v3/src/scene/MapCloseGround";
-<<<<<<< HEAD
 // MapSiege.tsx imports "remotion" as well: loaded at run time.
 type SiegeVehicle = NonNullable<V3GeoMap["vehicles"]>[number];
 interface MapSiegeModule {
@@ -57,10 +56,9 @@ interface MapSiegeModule {
   FirePall: (p: { anchors: readonly { x: number; y: number; delay: number }[]; u: number; since: number; seed: number }) => unknown;
 }
 const MAP_SIEGE: string = "../remotion-v3/src/scene/MapSiege";
-=======
+
 // MapVehicles.tsx imports "remotion" too: loaded at run time like MapUnits.
 const MAP_VEHICLES: string = "../remotion-v3/src/scene/MapVehicles";
->>>>>>> claude/short-uc-gercek-gorsel
 
 const FPS = 30;
 /** A battery fires for 6 s (MapVehicles' FIRE_S) from its first frame. */
@@ -1183,7 +1181,6 @@ async function main() {
     assert.ok(!upright.includes("data-veil") && upright.includes("Roman camp"), "the upright layer carries the names only");
   });
 
-<<<<<<< HEAD
   await scenario("Z3 a siege's sight (owner, 27 Nov 2026: 'kuşatmaları daha kaliteli yap — efektleri, hareketleri'): the guns' earthwork, powder smoke over the battery, dust and chips where a shot lands on the wall, the wall cracking until it gives way, the breach's rubble and dust, smoke over the burning town — all pure functions of the frame, none without their cause", async () => {
     const fs = await import("node:fs");
     const siege = (await import(MAP_SIEGE)) as MapSiegeModule;
@@ -1274,7 +1271,8 @@ async function main() {
     assert.ok(!ground(land + 50, null).includes("#2b241b"), "and only when the guns are known");
     assert.ok(!ground(419).includes("#cdbf9f") && ground(425).includes("#cdbf9f") && ground(425).includes("#1f1912"), "the breach's ruin from the frame it opens");
     assert.ok(!ground(419).includes("rgb(") && ground(420 + 6 * FPS).includes("rgb("), "the town's smoke from the frame it burns");
-=======
+  });
+
   await scenario("AA naval and air battles (owner, 27 Nov 2026: \"gemi savaşlarını, uçak savaşlarını daha kaliteli yap — konumlandırmaları, efektleri, hareketleri\"): planes fly in a V and bank, torpedo planes hold off their ship under flak, shells strike or splash, a hit ship burns, lists and settles into the sea and leaves smoke and a slick", async () => {
     const S = 30;
     const sea = "M4000 4000 L6000 4000 L6000 6000 L4000 6000 Z";
@@ -1358,7 +1356,6 @@ async function main() {
     // A ship under way leaves its wake: the bow wave, foam arms and a long faint pair.
     const sailing = draw(map([{ kind: "gemi", color: "#b3263a", count: 1, start: 0, path: [{ x: 100, y: 500 }, { x: 700, y: 500 }], moveStart: 0 }]), 20);
     assert.ok(sailing.includes('stroke-opacity="0.22"') && sailing.includes('stroke-opacity="0.55"'), "a wake of two layers behind a moving ship");
->>>>>>> claude/short-uc-gercek-gorsel
   });
 
   console.log(`V3 motion smoke: PASS (${scenarios} scenarios)`);
