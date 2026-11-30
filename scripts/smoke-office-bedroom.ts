@@ -32,8 +32,8 @@ const ROOM_SPOTS: { name: string; spot: Spot }[] = [
 const nearlyEqual = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 scenario("grid is bigger than before (8 columns, 5 rows) and every staff room has the same size", () => {
-  assert.equal(COLUMNS, 8);
-  assert.equal(ROW_Z0.length, 5);
+  assert.equal(COLUMNS, 8, "assert.equal(COLUMNS, 8)");
+  assert.equal(ROW_Z0.length, 5, "assert.equal(ROW_Z0.length, 5)");
   assert.ok(BUILDING_X1 - BUILDING_X0 > 34 && BUILDING_Z1 - BUILDING_Z0 > 16.4, "larger than the old 34 x 16.4 building");
   for (const [id, cell] of Object.entries(STAFF_CELLS)) {
     const found = officeCell(cell.col, cell.row);
@@ -49,9 +49,9 @@ scenario("every staff cell is unique, inside the building and not inside AYAS's 
     const key = cellKey(cell.col, cell.row);
     assert.ok(!seen.has(key), `${id} shares a room`);
     seen.add(key);
-    assert.ok(cell.col >= 0 && cell.col < COLUMNS && cell.row >= 0 && cell.row <= 3);
+    assert.ok(cell.col >= 0 && cell.col < COLUMNS && cell.row >= 0 && cell.row <= 3, "assert.ok(cell.col >= 0 && cell.col < COLUMNS && cell.row >= 0 && cell.row <= 3)");
     const found = officeCell(cell.col, cell.row);
-    assert.ok(found.x0 >= ROOMS_X0 && found.x1 <= ROOMS_X1);
+    assert.ok(found.x0 >= ROOMS_X0 && found.x1 <= ROOMS_X1, "assert.ok(found.x0 >= ROOMS_X0 && found.x1 <= ROOMS_X1)");
     const overlapsAyas = found.x1 > AYAS_ROOM.x0 + 1e-6 && found.x0 < AYAS_ROOM.x1 - 1e-6 && found.z1 > AYAS_ROOM.z0 + 1e-6 && found.z0 < AYAS_ROOM.z1 - 1e-6;
     assert.ok(!overlapsAyas, `${id} room overlaps AYAS's office`);
     if (cell.row === 1 || cell.row === 2) assert.ok(cell.col !== 0 && cell.col !== COLUMNS - 1, `${id} sits in the lounge or meeting room`);
@@ -60,37 +60,37 @@ scenario("every staff cell is unique, inside the building and not inside AYAS's 
 });
 
 scenario("roster: every preview brain has a profile, a roster entry, a room and exactly one desk", () => {
-  assert.equal(ALL_IDS.length, 21);
-  assert.equal(OFFICE_ROSTER.length, ALL_IDS.length);
+  assert.equal(ALL_IDS.length, 21, "assert.equal(ALL_IDS.length, 21)");
+  assert.equal(OFFICE_ROSTER.length, ALL_IDS.length, "assert.equal(OFFICE_ROSTER.length, ALL_IDS.length)");
   for (const id of ALL_IDS) {
     const entry = getRosterEntry(id);
-    assert.equal(getPreviewBrain(id).id, id);
+    assert.equal(getPreviewBrain(id).id, id, "assert.equal(getPreviewBrain(id).id, id)");
     const room = getRoom(entry.roomSlug);
     assert.ok(room, `${id} room page`);
-    assert.equal(room.opens?.href, entry.opens.href);
-    assert.ok(roomMembers(entry.roomSlug).some((member) => member.id === id));
+    assert.equal(room.opens?.href, entry.opens.href, "assert.equal(room.opens?.href, entry.opens.href)");
+    assert.ok(roomMembers(entry.roomSlug).some((member) => member.id === id), "assert.ok(roomMembers(entry.roomSlug).some((member) => member.id === id))");
     assert.ok(id === "ayas" || id in STAFF_CELLS, `${id} has a cell`);
   }
   const slugs = OFFICE_ROOMS.map((room) => room.slug);
   assert.equal(new Set(slugs).size, slugs.length, "room slugs are unique");
   for (const slug of ["beceri", "depo", "yatakhane", "muhasebe"] as const) assert.ok(getRoom(slug), `${slug} room`);
-  assert.equal(roomHref("yatakhane"), "/studio/office-preview/oda/yatakhane");
+  assert.equal(roomHref("yatakhane"), "/studio/office-preview/oda/yatakhane", "assert.equal(roomHref(\"yatakhane\"), \"/studio/office-preview/oda/yatakhane\")");
 });
 
 scenario("new workers: Beceri and Depo are valid, live (built 30 Nov) and each has its own room", () => {
   for (const id of ["beceri", "depo"] as const) {
     const brain = getPreviewBrain(id);
-    assert.equal(brain.liveStatus, "mevcut");
-    assert.ok(brain.mission.length > 20 && brain.allowed.length >= 2 && brain.forbidden.length >= 2 && brain.qualityChecks.length >= 2);
-    assert.ok(brain.profileFile.endsWith(`brains/${id}.ts`));
+    assert.equal(brain.liveStatus, "mevcut", "assert.equal(brain.liveStatus, \"mevcut\")");
+    assert.ok(brain.mission.length > 20 && brain.allowed.length >= 2 && brain.forbidden.length >= 2 && brain.qualityChecks.length >= 2, "assert.ok(brain.mission.length > 20 && brain.allowed.length >= 2 && brain.forbidden.length >= 2 && brain.qualityChecks.length >= 2)");
+    assert.ok(brain.profileFile.endsWith(`brains/${id}.ts`), "assert.ok(brain.profileFile.endsWith(`brains/${id}.ts`))");
     const entry = getRosterEntry(id);
-    assert.equal(entry.roomSlug, id);
+    assert.equal(entry.roomSlug, id, "assert.equal(entry.roomSlug, id)");
     assert.deepEqual(roomMembers(id).map((member) => member.id), [id], "the room is the worker's alone");
-    assert.ok(entry.auditor.questions.length >= 2 && entry.opens.href.startsWith("/brain"));
+    assert.ok(entry.auditor.questions.length >= 2 && entry.opens.href.startsWith("/brain"), "assert.ok(entry.auditor.questions.length >= 2 && entry.opens.href.startsWith(\"/brain\"))");
   }
-  assert.equal(getPreviewBrain("muhasebe").liveStatus, "planlanan");
+  assert.equal(getPreviewBrain("muhasebe").liveStatus, "planlanan", "assert.equal(getPreviewBrain(\"muhasebe\").liveStatus, \"planlanan\")");
   assert.equal(getRoom("muhasebe")?.slug, "muhasebe", "the planned accountant has a room");
-  assert.ok(STAFF_CELLS.muhasebe && STAFF_CELLS.beceri && STAFF_CELLS.depo);
+  assert.ok(STAFF_CELLS.muhasebe && STAFF_CELLS.beceri && STAFF_CELLS.depo, "assert.ok(STAFF_CELLS.muhasebe && STAFF_CELLS.beceri && STAFF_CELLS.depo)");
 });
 
 scenario("every room is reachable from every other room by the one router (door to door, axis-aligned)", () => {
@@ -121,16 +121,16 @@ scenario("every room is reachable from every other room by the one router (door 
 });
 
 scenario("bedroom: 21 beds, one per worker, inside the room, not overlapping and not blocking a door", () => {
-  assert.equal(BEDS.length, 21);
-  assert.equal(CREW_ORDER.length, 21);
-  assert.equal(new Set(CREW_ORDER).size, 21);
+  assert.equal(BEDS.length, 21, "assert.equal(BEDS.length, 21)");
+  assert.equal(CREW_ORDER.length, 21, "assert.equal(CREW_ORDER.length, 21)");
+  assert.equal(new Set(CREW_ORDER).size, 21, "assert.equal(new Set(CREW_ORDER).size, 21)");
   const owned = new Set<number>();
   for (const id of ALL_IDS) {
     const bed = bedOf(id);
     assert.ok(!owned.has(bed.index), `${id} shares a bed`);
     owned.add(bed.index);
   }
-  assert.equal(owned.size, 21);
+  assert.equal(owned.size, 21, "assert.equal(owned.size, 21)");
   const half = (value: number) => value / 2;
   for (const bed of BEDS) {
     assert.ok(bed.x - half(BED_LENGTH) > BEDROOM.x0 && bed.x + half(BED_LENGTH) < BEDROOM.x1, `bed ${bed.index} inside the room (x)`);
@@ -146,7 +146,7 @@ scenario("bedroom: 21 beds, one per worker, inside the room, not overlapping and
     const overlap = Math.abs(a.x - b.x) < BED_LENGTH && Math.abs(a.z - b.z) < BED_WIDTH;
     assert.ok(!overlap, `beds ${a.index} and ${b.index} overlap`);
   }
-  assert.ok(BEDROOM.doors.every((door) => door.corrZ === CORRIDOR_Z[2] && door.wallZ === BEDROOM.z0));
+  assert.ok(BEDROOM.doors.every((door) => door.corrZ === CORRIDOR_Z[2] && door.wallZ === BEDROOM.z0), "assert.ok(BEDROOM.doors.every((door) => door.corrZ === CORRIDOR_Z[2] && door.wallZ === BEDROOM.z0))");
 });
 
 scenario("every worker walks desk -> bed -> desk through the router, and the bed is reached through a bedroom door", () => {
@@ -158,14 +158,14 @@ scenario("every worker walks desk -> bed -> desk through the router, and the bed
     assert.ok(BEDROOM.doors.some((door) => there.some(([x, z]) => nearlyEqual(x, door.x) && nearlyEqual(z, door.wallZ))), `${id} enters through a bedroom door`);
     const back = routeBetween(bed, desk, [bed.x, bed.z]);
     assert.deepEqual(back[back.length - 1], [desk.x, desk.z], `${id} walks back to its desk`);
-    assert.ok(pathLength(there) > 3 && pathLength(there) < 120);
+    assert.ok(pathLength(there) > 3 && pathLength(there) < 120, "assert.ok(pathLength(there) > 3 && pathLength(there) < 120)");
   }
 });
 
 scenario("day cycle: night phase is about 17:40-06:20 and the sleepers' windows lie inside it", () => {
   for (const hour of [0, 2, 4, 5, 6, 18, 19, 21, 23]) assert.ok(isNightPhase(hour), `${hour}:00 is night`);
   for (const hour of [8, 10, 12, 13, 15, 16]) assert.ok(!isNightPhase(hour), `${hour}:00 is day`);
-  assert.ok(dayAmount(13) > 0.99 && dayAmount(0) < 0.01);
+  assert.ok(dayAmount(13) > 0.99 && dayAmount(0) < 0.01, "assert.ok(dayAmount(13) > 0.99 && dayAmount(0) < 0.01)");
   for (let slot = 0; slot < 21; slot += 1) {
     assert.ok(isNightPhase(bedtimeHour(slot)) && bedtimeHour(slot) >= 19 && bedtimeHour(slot) <= 21.5, `bedtime of ${slot}`);
     assert.ok(isNightPhase(wakeHour(slot)) && wakeHour(slot) >= 4.8 && wakeHour(slot) <= 6.2, `wake-up of ${slot}`);
@@ -189,19 +189,19 @@ scenario("placement: night + idle -> bed; day or working -> desk; no record coun
 
 scenario("placement: a worker is called back when work arrives and wakes in the morning", () => {
   const slot = 5;
-  assert.equal(whereShouldWorkerBe({ hour: 23, status: "bekliyor", slot }), "bed");
+  assert.equal(whereShouldWorkerBe({ hour: 23, status: "bekliyor", slot }), "bed", "assert.equal(whereShouldWorkerBe({ hour: 23, status: \"bekliyor\", slot }), \"bed\")");
   assert.equal(whereShouldWorkerBe({ hour: 23, status: "calisiyor", slot }), "desk", "work arrives at night");
-  assert.equal(whereShouldWorkerBe({ hour: wakeHour(slot) - 0.01, status: "bekliyor", slot }), "bed");
+  assert.equal(whereShouldWorkerBe({ hour: wakeHour(slot) - 0.01, status: "bekliyor", slot }), "bed", "assert.equal(whereShouldWorkerBe({ hour: wakeHour(slot) - 0.01, status: \"bekliyor\", slot }), \"bed\")");
   assert.equal(whereShouldWorkerBe({ hour: wakeHour(slot) + 0.01, status: "bekliyor", slot }), "desk", "morning");
-  assert.equal(whereShouldWorkerBe({ hour: bedtimeHour(slot) - 0.01, status: "bekliyor", slot }), "desk");
-  assert.equal(whereShouldWorkerBe({ hour: bedtimeHour(slot) + 0.01, status: "bekliyor", slot }), "bed");
+  assert.equal(whereShouldWorkerBe({ hour: bedtimeHour(slot) - 0.01, status: "bekliyor", slot }), "desk", "assert.equal(whereShouldWorkerBe({ hour: bedtimeHour(slot) - 0.01, status: \"bekliyor\", slot }), \"desk\")");
+  assert.equal(whereShouldWorkerBe({ hour: bedtimeHour(slot) + 0.01, status: "bekliyor", slot }), "bed", "assert.equal(whereShouldWorkerBe({ hour: bedtimeHour(slot) + 0.01, status: \"bekliyor\", slot }), \"bed\")");
 });
 
 scenario("clock: a held hour never moves, a running one wraps after the 240 s day", () => {
-  assert.deepEqual(startHourFrom("23", new Date(2026, 10, 30, 9, 30)), { hour: 23, held: true });
-  assert.deepEqual(startHourFrom("-1", new Date(2026, 10, 30, 9, 30)), { hour: 23, held: true });
-  assert.deepEqual(startHourFrom(null, new Date(2026, 10, 30, 9, 30)), { hour: 9.5, held: false });
-  assert.equal(officeHourAt(23, true, 500), 23);
+  assert.deepEqual(startHourFrom("23", new Date(2026, 10, 30, 9, 30)), { hour: 23, held: true }, "assert.deepEqual(startHourFrom(\"23\", new Date(2026, 10, 30, 9, 30)), { hour: 23, held: true })");
+  assert.deepEqual(startHourFrom("-1", new Date(2026, 10, 30, 9, 30)), { hour: 23, held: true }, "assert.deepEqual(startHourFrom(\"-1\", new Date(2026, 10, 30, 9, 30)), { hour: 23, held: true })");
+  assert.deepEqual(startHourFrom(null, new Date(2026, 10, 30, 9, 30)), { hour: 9.5, held: false }, "assert.deepEqual(startHourFrom(null, new Date(2026, 10, 30, 9, 30)), { hour: 9.5, held: false })");
+  assert.equal(officeHourAt(23, true, 500), 23, "assert.equal(officeHourAt(23, true, 500), 23)");
   assert.ok(nearlyEqual(officeHourAt(23, false, 10), 0), "23:00 + 10 s is one hour later, 00:00");
   assert.ok(nearlyEqual(officeHourAt(6, false, 120), 18), "half a day is 120 s");
 });
