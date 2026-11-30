@@ -10,11 +10,11 @@ import path from "node:path";
 import { openai } from "../src/lib/ai/client";
 import type { AIProvider, AIProviderResult } from "../src/lib/ai/providers/AIProvider";
 import { BRAIN_NAMES, chiefItems, CouncilLog, councilMarkdown, isMeasureBrain, MEASURE_BRAINS, readInbox, writeCouncilReport } from "../src/lib/v3/council/Council";
-import { designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameExamples, frameKindAt, judgeFrame, layoutReview, layoutSkip, narratedSpans, pixelSkip, qualityPrompt, qualityTimes, teachFrame } from "../src/lib/v3/council/QualityBrain";
+import { designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameExamples, frameKindAt, judgeFrame, layoutReview, layoutSkip, narratedSpans, pixelSkip, plannedCuts, qualityPrompt, qualityTimes, teachFrame } from "../src/lib/v3/council/QualityBrain";
 import { mapFramingFaults } from "../src/lib/v3/council/MapFramingCheck";
 import { cutSides, layoutFaults, MIN_PROBES, overlapShare } from "../src/lib/v3/council/LayoutCheck";
 import { examScore, eyeQuestion, faultsAt, type FrameQuestion, MIN_EYE_QUESTIONS, questionProblems } from "../src/lib/v3/council/QualityExam";
-import { BAND_MIN_FRAMES, frameStats, PIXEL_H, PIXEL_W, pixelFaults } from "../src/lib/v3/council/PixelCheck";
+import { BAND_MIN_FRAMES, frameDiff, frameStats, PIXEL_H, PIXEL_W, pixelFaults, POP_MIN_DIFF, popFaults } from "../src/lib/v3/council/PixelCheck";
 import type { V3LayoutBox } from "../src/lib/v3/render/RenderPlanTypes";
 import { decideRepair, describeRepair, knownRemedy, parseRepair, type RepairContext } from "../src/lib/v3/council/RepairBrain";
 import { type ExamManifest, type ExamQuestion, gradeAnswer } from "../src/lib/v3/council/BrainExam";
@@ -383,6 +383,35 @@ async function main() {
     // Nothing is judged twice: a character who only comes back later adds no frame of its own.
     const again = { fps: 30, shots: [shot(0, ["a"], "kes"), shot(900, ["a"], "kes"), shot(1800, ["a"], "kes")] } as unknown as Plan;
     assert.equal(qualityTimes(again, 90, 3, 28.7).length, 3);
+  });
+
+  await scenario("P2 the pop detector (30 Nov 2026): one isolated frame that jumps is a warning; planned cuts, runs, ramps and quiet video are not; never part of pixelFaults", () => {
+    const calm = { sea: 0, dark: 0 };
+    const scan = (diffs: (i: number) => number, n = 90) => Array.from({ length: n }, (_, i) => ({ t: i / 30, s: calm, ...(i ? { diff: diffs(i) } : {}) }));
+    assert.equal(frameDiff(new Uint8Array([0, 10, 20, 30]), new Uint8Array([5, 10, 10, 30])), 15 / 4);
+    assert.equal(frameDiff(new Uint8Array([]), new Uint8Array([])), 0);
+    assert.deepEqual(popFaults(scan(() => 0.2)), [], "a quiet video has none");
+    const one = popFaults(scan((i) => (i === 40 ? 12 : 0.2)));
+    assert.deepEqual(one.map((f) => [f.tur, Math.round(f.from * 30)]), [["sicrama", 40]]);
+    assert.ok(one[0]!.ayrinti.includes("12.0"), one[0]!.ayrinti);
+    assert.deepEqual(popFaults(scan((i) => (i === 40 ? 12 : 0.2)), (t) => t >= 39 / 30 && t < 42 / 30), [], "a skipped moment is not judged");
+    // The same jump at a planned shot start (and the transition after it) is a cut, not a pop.
+    assert.deepEqual(popFaults(scan((i) => (i === 40 ? 12 : 0.2)), undefined, [{ from: 40 / 30, to: 40 / 30 }]), []);
+    assert.deepEqual(popFaults(scan((i) => (i === 41 ? 12 : 0.2)), undefined, [{ from: 40 / 30, to: 42 / 30 }]), []);
+    assert.equal(popFaults(scan((i) => (i === 40 ? 12 : 0.2)), undefined, [{ from: 60 / 30, to: 60 / 30 }]).length, 1, "a cut elsewhere does not excuse it");
+    // A slow ramp, a designed snap (two big diffs in a row) and a fast move (a long run) are not isolated.
+    assert.deepEqual(popFaults(scan((i) => (i >= 20 && i < 50 ? 0.2 + ((i - 20) * 2.8) / 30 : 0.2))), [], "a ramp 0.2 -> 3");
+    assert.deepEqual(popFaults(scan((i) => (i === 40 || i === 41 ? 12 : 0.2))), [], "two in a row: a snap");
+    assert.deepEqual(popFaults(scan((i) => (i >= 30 && i < 60 ? 9 : 0.2))), [], "a long fast move");
+    // Busy video: the limit follows the typical change (3 x median + 1); a diff of 12 among 5s is no pop, one of 20 is.
+    assert.deepEqual(popFaults(scan((i) => (i === 40 ? 12 : 5))), []);
+    assert.equal(popFaults(scan((i) => (i === 40 ? 20 : 5))).length, 1);
+    assert.ok(POP_MIN_DIFF >= 4);
+    // Warning only: pixelFaults never reports it, whatever the diffs.
+    assert.deepEqual(pixelFaults(scan((i) => (i === 40 ? 200 : 0.2))), []);
+    // The plan's own cuts: shot starts with their transition, period pictures and cards.
+    const cuts = plannedCuts({ fps: 30, shots: [{ start: 0, duration: 60, transitionIn: "kes", titleCards: [] }, { start: 60, duration: 60, transitionIn: "kaydir", inserts: [{ start: 30, end: 45 }], titleCards: [{ start: 50, end: 59 }] }] } as unknown as Parameters<typeof plannedCuts>[0]);
+    assert.deepEqual(cuts.map((c) => [Math.round(c.from * 30), Math.round(c.to * 30)]), [[0, 0], [60, 72], [90, 90], [105, 105], [110, 110], [119, 119]]);
   });
 
   await scenario("L the layout check (owner, 2 Nov 2026): a box cut by the edge or printed over another, only when it lasts; covers and skipped frames", () => {
