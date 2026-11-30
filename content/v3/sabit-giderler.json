@@ -1,0 +1,58 @@
+{
+  "aciklama": "Kodun bilemeyeceği sabit giderler (abonelik, kredi yüklemesi, elektrik...). Gider tablosu (npx tsx scripts/v3/giderler.ts) bunları gerçek kayıtların yanına koyar. Sahibi doldurur: tutar null = 'bilinmiyor' (hiçbir rakam uydurulmaz). Alanlar: ad; kategori (serbest yazı; içinde 'kredi' geçen OpenAI kredi yüklemesi gibi NAKİT çıkışlar aylık toplama katılmaz, çünkü harcadığı kullanım zaten ayrı satırlarda); tutar (sayı ya da null); para_birimi ('USD' | 'TRY' | null); donem ('aylik' = her ay | 'tek' = tek sefer); baslangic ('YYYY-AA' = ilk ay / tek seferin ayı, null = henüz yazılmadı, aylara konamaz); bitis (isteğe bağlı 'YYYY-AA', aylık giderin son ayı); durum (isteğe bağlı: 'gerceklesen' varsayılan | 'tahmin' = planlanan tutar, gerçekleşenden ayrı gösterilir); not. Tek seferlik bir kredi yüklemesi birden fazlaysa her yükleme için ayrı bir satır ekleyin.",
+  "giderler": [
+    {
+      "ad": "Claude aboneliği",
+      "kategori": "Abonelik",
+      "tutar": null,
+      "para_birimi": "USD",
+      "donem": "aylik",
+      "baslangic": null,
+      "not": "Claude Code çağrı başına ücretlenmez; aylık abonelik ücreti buraya yazılır."
+    },
+    {
+      "ad": "OpenAI kredi yüklemesi",
+      "kategori": "Kredi yüklemesi",
+      "tutar": null,
+      "para_birimi": "USD",
+      "donem": "tek",
+      "baslangic": null,
+      "not": "Hesaba yüklenen para (nakit). Çağrı başına harcama tabloda ayrıca görünür; ikisi toplanmaz. Her yükleme için ayrı satır."
+    },
+    {
+      "ad": "Canva",
+      "kategori": "Abonelik",
+      "tutar": null,
+      "para_birimi": null,
+      "donem": "aylik",
+      "baslangic": null,
+      "not": "Para birimi (USD ya da TRY) ve tutar yazılmadı."
+    },
+    {
+      "ad": "Elektrik (PC ve GPU)",
+      "kategori": "Elektrik",
+      "tutar": null,
+      "para_birimi": "TRY",
+      "donem": "aylik",
+      "baslangic": null,
+      "not": "Faturadan stüdyoya düşen pay; ölçülmediyse boş kalır."
+    },
+    {
+      "ad": "Alan adı / alan adı barındırma",
+      "kategori": "Alan adı",
+      "tutar": null,
+      "para_birimi": null,
+      "donem": "aylik",
+      "baslangic": null,
+      "not": "Yıllık ödeniyorsa 'tek' ve ödeme ayıyla yazın."
+    },
+    {
+      "ad": "İnternet bağlantısı",
+      "kategori": "İnternet",
+      "tutar": null,
+      "para_birimi": "TRY",
+      "donem": "aylik",
+      "baslangic": null
+    }
+  ]
+}
