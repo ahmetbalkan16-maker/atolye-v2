@@ -7,7 +7,8 @@
   Japon hattı anlatılan satırda kola dönüp durunca ateş ediyor, varınca iz yok.
 - claude/v3-kusatma → 2aa8f08a (Sonnet alt ajanı): wip'te yarım kod yoktu (ownWord: gedik/yangın kelimesi yalnız kendi
   satırında), smoke-v3-motion çakışması iki taraf korunarak çözüldü. Konstantinopolis s3 önce/sonra: topların önünde siper,
-  başka değişiklik yok. Bağdat s5 ve gedikli sahne karesi henüz görülmedi.
+  başka değişiklik yok. Bağdat s5 (gedikli): toplar artık sur halkasının dışında (önceden içerideydi), barut dumanı ve gedikte toz
+  var, şehir 4. sn yerine gedikten sonra (8. sn) yanıyor.
 - İkisi claude/short-uc-gercek-gorsel'e çakışmasız birleşti; birleşik dalda tsc kök+remotion, lint 0/0, 27 smoke-v3.
 - Araştırma (Sonnet alt ajanı, owner isteği): 11 araç (EVREN, TopView, Unslop, founder skill, Napkin, Ponytail, Awesome
   Design MD, Open Generative AI, Claude Animated Shorts, FreeLLMAPI, Everything Claude Code) →
