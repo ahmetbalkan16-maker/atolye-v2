@@ -29,6 +29,7 @@ import { apprenticePolicy, examCandidates, examCapUsd, examDayDue, examSpendToda
 import { listGrades, listWriteExams, modelUnreached, readiness, writeReadiness } from "../../src/lib/v3/council/DevBrain";
 import { developerLock } from "../../src/lib/v3/council/Developer";
 import { developerWindow, nextJob } from "../../src/lib/v3/council/DevQueue";
+import { ingestDepo } from "../../src/lib/v3/depo/DepoIngest";
 import { learnAyasCode, learnCommitLessons, learnRefs } from "../../src/lib/v3/council/CommitLessons";
 import { learnFromCommits, researchQueue, runDevJob } from "../../src/lib/v3/council/DevResearch";
 import { runSkillCycle, syncSkillDecisions } from "../../src/lib/v3/skills/SkillCycle";
@@ -182,7 +183,9 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     const taught = await learnCommitLessons(learn);
     const ayas = await learnAyasCode(learn);
     const exam = await writingExam(paths, research);
-    const extra = `; ${taught.ozet}; ${ayas.ozet}`;
+    // Depo agent (owner, 30 Nov 2026): the end of "ogren" records what was done; a failure is told, never breaks the task.
+    const depo = await ingestDepo({ repoRoot: paths.repoRoot, workRoot: paths.workRoot, contentRoot: paths.contentRoot, log }).then((d) => d.ozet, (e: Error) => { log(`  depo alımı yapılamadı: ${e.message}`); return `depo alımı yapılamadı: ${e.message.slice(0, 120)}`; });
+    const extra = `; ${taught.ozet}; ${ayas.ozet}; ${depo}`;
     if (!r.okunan && !taught.ders && !taught.vaka && !ayas.kod && !exam.yapildi) return skip(`${r.ozet}${extra}; yazma sınavı: ${exam.satir}`);
     return ok(`${r.okunan ? `${r.ozet}; ${readiness(await listGrades(paths.workRoot)).ozet}` : r.ozet}${extra}; yazma sınavı: ${exam.satir}`);
   }

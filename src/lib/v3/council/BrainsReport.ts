@@ -1,6 +1,7 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { ayasCodeBuildHash, ayasCodeLaneRefusals } from "../../brain/autonomy/AyasCodeChangeLane";
+import { type DepoView, loadDepoView } from "../depo/DepoStore";
 import { listOrders } from "../orders/ProductionOrders";
 import { type BrainCouncilView, loadBrainCouncil } from "./BrainCouncilFeed";
 import { BRAIN_NAMES } from "./Council";
@@ -46,6 +47,8 @@ export interface AtolyeBrainsView {
   readonly kuyruk: readonly QueueRow[];
   /** The developer brain (DevBrain): its report card, what it knows, its lessons and notes. */
   readonly gelistirici?: DevBrainView;
+  /** The Depo agent's record book (DepoStore): counts by type and the last records; absent until something was recorded. */
+  readonly depo?: DepoView;
   /** The brains' council for AYAS's homepage (BrainCouncilFeed): who works now and their latest words. */
   readonly meclis: BrainCouncilView;
 }
@@ -154,6 +157,8 @@ export async function loadAtolyeBrainsView(workRoot: string): Promise<AtolyeBrai
     const proposals = (await listProposals(workRoot)).map((x) => x.proposal);
     const kurul = await latestCouncil(workRoot).catch(() => undefined);
     const gelistirici = await loadDevBrainView(workRoot).catch(() => undefined);
+    // Read-only extra block: if the record book cannot be read the rest of the view is still shown (the CLI `depo.ts ozet` names the fault).
+    const depo = await loadDepoView(workRoot).catch(() => undefined);
     const meclis = await loadBrainCouncil(workRoot, kurul).catch((): BrainCouncilView => ({ beyinler: [], akis: [] }));
     const degisiklikler = [
       ...Object.entries(tuning.ekler).flatMap(([b, list]) => (list ?? []).map((a) => ({ tarih: a.tarih, metin: `${BRAIN_NAMES[b as keyof typeof BRAIN_NAMES] ?? b} istem eki ${a.durum === "kalici" ? "kalıcı" : a.durum === "geri_alindi" ? "geri alındı" : "deneniyor"}: "${a.metin}" (sınav %${a.olcumOnce ?? "?"} → %${a.olcumSonra ?? "?"})` }))),
@@ -175,6 +180,7 @@ export async function loadAtolyeBrainsView(workRoot: string): Promise<AtolyeBrai
       kararlar: proposals.filter((p) => p.karar).sort((a, b) => (b.karar?.tarih ?? "").localeCompare(a.karar?.tarih ?? "")).slice(0, 5).map((p) => ({ baslik: p.baslik, durum: p.durum })),
       kuyruk: queueRows(proposals),
       ...(gelistirici ? { gelistirici } : {}),
+      ...(depo ? { depo } : {}),
       meclis,
     };
   } catch (e) {
