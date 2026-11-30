@@ -259,6 +259,11 @@ async function main() {
       assert.ok(r.beyin in BRAIN_NAMES, r.beyin);
       assert.ok(r.metin.length <= 300 && r.konu.length > 0, r.metin);
     }
+    // Owner, 30 Nov 2026: "bu kurallar unutulmayacak" — no brain may hold more checked-in rules than one prompt recalls.
+    for (const beyin of new Set(file.kurallar.map((r) => r.beyin))) {
+      const n = file.kurallar.filter((r) => r.beyin === beyin).length;
+      assert.ok(n <= MAX_RULES, `${beyin}: ${n} owner rules, a prompt recalls ${MAX_RULES}; the oldest would be forgotten`);
+    }
     const fresh = mkdtempSync(path.join(os.tmpdir(), "v3-tohum-"));
     assert.equal(await seedRules(fresh, file.kurallar), file.kurallar.length);
     assert.equal(await seedRules(fresh, file.kurallar), 0, "a second seed adds nothing");

@@ -232,9 +232,12 @@ async function cosines(workRoot: string, query: string, texts: readonly string[]
 
 /**
  * At most this many standing rules go into one prompt (the newest when there are more). 12 since 3 Nov 2026: the
- * editing brain holds 12 owner rules, and at 8 the oldest (an empty stage, map labels) had quietly dropped out.
+ * editing brain holds 12 owner rules, and at 8 the oldest (an empty stage, map labels) had quietly dropped out. 40 since
+ * 30 Nov 2026 (owner: "genişlet, bu kurallar unutulmayacak"): the editing brain was full at 12 when the monetization
+ * rules came; 40 rules of at most 300 characters stay under 12,000 characters. The council smoke fails when a brain's
+ * checked-in rules pass this cap, so an owner rule can never drop out unseen.
  */
-export const MAX_RULES = 12;
+export const MAX_RULES = 40;
 
 /**
  * A brain's lessons about `konu`, most relevant first (meaning when meaning search is on, else shared words; newer
