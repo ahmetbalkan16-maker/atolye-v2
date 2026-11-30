@@ -1,3 +1,20 @@
+## 30 Kasım 2026 (2) — Atölye ofisi büyütüldü: 8×5 oda, yatakhane, Beceri ve Depo ajanı odaları, telefona sığan kamera (claude/ofis-buyut; canlıda DEĞİL)
+
+- Owner: "ofisi büyüt, bir de yatak odası ekle; çalışanlar gece olunca gidip orada uyusunlar, iş yokken … hem telefondan hem de PC'den rahatça hepsi gözüksün"; iki yeni çalışan: Beceri ajanı ve Depo ajanı.
+- Izgara 7×4 -> 8×5 oda (bina 34 m -> 38,4 m geniş, 3 koridor; AYAS 3 -> 4 oda genişliğinde, ortada). Yerleşim ve tek yürüme yönlendiricisi
+  (routeBetween) src/lib/office-preview/officeLayout.ts içine taşındı; gündüz/gece + "nerede olmalı" saf fonksiyonları officeSchedule.ts.
+- Yatakhane: ayrı koridorda 21 yatak (çalışan başına 1, sol-sağ sıralı), 2 kapı. Gece (yaklaşık 17:40-06:20) ve iş yokken (canlı durum
+  calisiyor/denetliyor/yonetiyor değilse) çalışan yatağına yürür (routeBetween), yatar, "z z" levhası; sabah ya da iş gelince masasına döner.
+  Yatma/kalkma saati çalışana göre kaydırılır (19:00-21:30 / 04:50-06:15). Sayfa geceyi açarsa uyuyanlar zaten yatakta.
+- Yeni çalışanlar (liveStatus "planlanan"): beceri (Beceri ajanı) ve depo (Depo ajanı): brains/beceri.ts, brains/depo.ts, roster + oda sayfaları
+  /studio/office-preview/oda/{beceri,depo,yatakhane}. Muhasebe yardımcısının odası zaten vardı.
+- Kamera: bina köşelerinden sığdırma (açılışta, yeniden boyutta, yön değişiminde); dar ekranda yandan görünüm; etiketler oda piksel genişliğine göre
+  (tam / kısa ad / yalnız çalışanlar) ve uyuyanların etiketi gizli. Telefonda ofis çerçevesi dikey (ofis ve ana sayfa CSS). Yeni kart/yazı yok.
+- Kanıt: scripts/smoke-office-bedroom.ts PASS (11), tsc, lint 0/0, ayas-owner-ui-v2 / homepage-v2 / action-firewall PASS, ekran görüntüleri
+  D:ÜRETİMprivate	empofis-onizlemeuyut-2026-11-30, ayas-ui-audit.
+- Beceri ve Depo gerçek ajanlar başka dallarda kuruluyor; ofiste "planlanan" kalır.
+- Sıradaki: owner isterse toplu canlı alma.
+
 ## 30 Kasım 2026 — Yarım kalan gemi/uçak dizilişi ve kuşatma dalları bitirildi, birleştirildi (canlıda DEĞİL, toplu canlı almayı bekliyor)
 
 - claude/v3-deniz-hava → 325cbd2e (ben): gözden geçirmede 3 açık kapatıldı — miks `yerler` adımlarının rotasını ve ateşini
