@@ -107,6 +107,24 @@ Liste veriyle büyür: yeni kategori = yeni JSON + smoke senaryosu; kod değişm
 Her aşama ayrı commit (Ders + Vaka satırlarıyla), feature dalında; canlıya toplu alma kuralı geçerli.
 Token az kalırsa aşama 1–2 ilk oturumun işi; 3–6 sonraki oturumlar ya da geliştirici kuyruğu.
 
+## Para kazanma güvenliği (YouTube politikaları, 30 Kas 2026'da okundu)
+
+Kaynak: YouTube reklamverene uygun içerik yönergeleri (support.google.com/youtube/answer/6162278) ve YPP para kazanma
+politikaları (answer/1311392). Kategori seçici her konuya bir `reklamRiski` verir; riskli konuda sahibe sorar.
+
+- **Tam reklam (güvenli):** eğitsel/belgesel çerçevede savaş (grafik değilse), suç belgeselleri (soygun,
+  dolandırıcılık), uyuşturucu ticareti tarihi, felaketlerin istismarsız anlatımı, bilim, uzay, icat, ekonomi tarihi.
+- **Sınırlı reklam:** yaralı/parçalanmış ceset görüntüsü (tarih kanalında bile), grafik trajedi betimi, intihar/
+  istismar gibi konular ana konu olunca, grafik kapak.
+- **Reklam yok — bağlam ne olursa olsun:** **infaz ve işkence** görüntüsü (tarihî infazlar dahil: kazığa oturtma,
+  giyotin anı vb. gösterilmez, anlatılır), grafik ölüm/yara içeren savaş görüntüsü, olayın trafik için istismarı
+  (Ukrayna savaşı açıkça), trajedi inkârı, seçim/sağlık/iklim yanlış bilgisi.
+- **Kanal düzeyinde en büyük risk konu değil, "inauthentic content" (Temmuz 2025):** birbirinin kopyası şablon
+  videolar, aynı hikâye kalıbı, az anlatılı resim slaytı, "seri üretim izlenimi veren" AI içerik, sağlık/hukuk/finans/
+  siyasette uzman kılığında AI persona. **Kabul edilen:** AI/otomasyonun yaratıcı vizyona yardımcı olması, kendi
+  çizdiğimiz özgün karakterler, her videonun kendi odağı, aynı intro/outro. → Kategori tarifleri yapıyı videodan
+  videoya değiştirmeli (aynı 4 sahne kalıbı her konuda tekrar etmemeli); anlatıcı finans/sağlık tavsiyesi vermez.
+
 ## Sahibin kararları (30 Kas 2026)
 
 1. **Kategori seti açık:** "Kanalımızı bozmayacak, onu viral bir kanal hâline getirecek her konu olabilir." İlk 6
