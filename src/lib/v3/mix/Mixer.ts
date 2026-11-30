@@ -190,12 +190,15 @@ export function sfxLibraryFiles(sfxDir: string, id: SfxId): string[] {
 type SceneOf = Episode["sahneler"][number];
 
 /** Whether vehicle `vi`'s target lies on a ship of another vehicle group (the renderer's shipTargeted, in km). */
-function aimsAtShip(scene: SceneOf, vi: number): boolean {
+function aimsAtShip(scene: SceneOf, vi: number, aim?: readonly [number, number]): boolean {
   const map = scene.harita;
   const a = map?.araclar?.[vi];
-  if (!map || !a?.hedef) return false;
+  const target = aim ?? a?.hedef;
+  if (!map || !a || !target) return false;
   const reach = (map.genislik_km ?? 0) * SHIP_REACH;
-  return (map.araclar ?? []).some((o, oi) => oi !== vi && WATER_VEHICLES.has(o.tur) && [o.konum, ...(o.yol ?? [])].some((q) => kmApart(q, a.hedef!) <= reach));
+  // Every place the other group is drawn at: its first route and its later steps (mapEffects.shipTargeted reads the legs too).
+  const placesOf = (o: NonNullable<typeof map.araclar>[number]) => [o.konum, ...(o.yol ?? []), ...(o.yerler ?? []).flatMap((y) => [...(y.konum ? [y.konum] : []), ...(y.yol ?? [])])];
+  return (map.araclar ?? []).some((o, oi) => oi !== vi && WATER_VEHICLES.has(o.tur) && placesOf(o).some((q) => kmApart(q, target) <= reach));
 }
 
 /**
@@ -205,11 +208,12 @@ function aimsAtShip(scene: SceneOf, vi: number): boolean {
  * picture splashes). A plane at a ship: a splash as the torpedo drops, the strike as it runs in; a plane over land: a blast
  * as each bomb lands. All inside the scene.
  */
-export function vehicleFireCues(scene: SceneOf, vi: number, start: number, sceneEnd: number): SfxCue[] {
+export function vehicleFireCues(scene: SceneOf, vi: number, start: number, sceneEnd: number, aim?: readonly [number, number]): SfxCue[] {
   const a = scene.harita?.araclar?.[vi];
   if (!a) return [];
   const out: SfxCue[] = [];
-  const ship = aimsAtShip(scene, vi);
+  // `aim`: a later step's target (araclar[].yerler[].hedef); without it the group's own "hedef".
+  const ship = aimsAtShip(scene, vi, aim);
   const plane = a.tur === "ucak";
   const t0 = start + drawnRand(vi * 13) * 0.3;
   if (plane && ship) {
@@ -236,7 +240,9 @@ export function flakCues(scene: SceneOf, vi: number, lineAt: (li: number) => { r
   const a = scene.harita?.araclar?.[vi];
   const ships = (scene.harita?.araclar ?? []).filter((o) => WATER_VEHICLES.has(o.tur) && o.renk !== a?.renk);
   if (!a || !ships.length) return [];
-  const fireAt = a.hedef ? lineAt(a.ates_satir ?? a.yol_satir ?? a.satir)?.start : undefined;
+  // The raid is its first fire line, or a later step's (mapEffects.raidOf reads the legs the same way).
+  const step = (a.yerler ?? []).find((y) => y.hedef);
+  const fireAt = a.hedef ? lineAt(a.ates_satir ?? a.yol_satir ?? a.satir)?.start : step ? lineAt(step.ates_satir ?? step.satir)?.start : undefined;
   const sunkAt = ships.flatMap((o) => (o.kayip_satir !== undefined && (o.kayip ?? 0) > 0 ? [(lineAt(o.kayip_satir)?.start ?? Infinity) + unitLossDelaysS(1)[0]!] : [])).sort((x, y) => x - y)[0];
   const raid = fireAt ?? sunkAt;
   if (raid === undefined || !Number.isFinite(raid)) return [];
@@ -343,6 +349,14 @@ export function sfxCues(episode: Episode, timeline: EpisodeTimeline, opts: SfxCu
       if (go && sound) cues.push({ t: go.start + 0.2, id: sound });
       const fire = a.hedef && gun ? lineAt(a.ates_satir ?? a.yol_satir ?? a.satir) : undefined;
       if (fire) cues.push(...vehicleFireCues(scene, vi, fire.start, sceneEnd));
+      // Its later steps (araclar[].yerler, 27 Nov 2026: ships and planes move as told): the sea or the rush as it sets off on
+      // a new route, and its fire at the step's target, on the line that tells it, as the map draws them.
+      for (const y of a.yerler ?? []) {
+        const stepGo = y.konum || y.yol?.length ? lineAt(y.satir) : undefined;
+        if (stepGo && sound) cues.push({ t: stepGo.start + 0.2, id: sound });
+        const stepFire = y.hedef && gun ? lineAt(y.ates_satir ?? y.satir) : undefined;
+        if (stepFire) cues.push(...vehicleFireCues(scene, vi, stepFire.start, sceneEnd, y.hedef));
+      }
       if (gun && a.tur === "ucak") cues.push(...flakCues(scene, vi, lineAt, sceneEnd, st?.start ?? 0));
       // Each one lost goes down with its sound, at the tokens' pace: a ship's splash, a blast (a fall before gunpowder).
       const lost = a.kayip_satir !== undefined ? Math.min(Math.max(1, Math.min(6, Math.round(a.sayi ?? 1))), Math.max(0, Math.round(a.kayip ?? 0))) : 0;
