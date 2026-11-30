@@ -1813,6 +1813,11 @@ export function mapActionLines(map: SceneMap): number[] {
     if (a.yol?.length) at(a.yol_satir ?? a.satir);
     if (a.hedef) at(a.ates_satir ?? a.yol_satir ?? a.satir);
     if (a.kayip_satir !== undefined && (a.kayip ?? 0) > 0) at(a.kayip_satir);
+    // Its later steps (narratedVehicles: a new route, a turn, a new arrangement, other fire) act on their lines too.
+    for (const y of a.yerler ?? []) {
+      if (y.konum || y.yol?.length || y.dizilis) at(y.satir);
+      if (y.hedef) at(y.ates_satir ?? y.satir);
+    }
   }
   for (const o of map.oklar ?? []) if (o.stil !== "plan") at(o.satir);
   for (const w of map.savaslar ?? []) at(w.satir);

@@ -4066,6 +4066,11 @@ async function main() {
     assert.ok(vehiclePoints(built.vehicles![1]!).length > built.vehicles![1]!.path.length);
     assert.deepEqual(vehicleMoveFrames(built.vehicles![1]!), [b!.moveStart, b!.legs![0]!.start]);
     assert.ok(actionFrames(built).includes(b!.legs![0]!.start), "the camera can act on a later step");
+    // A later step's line is an acting line (mapActionLines → toldNotShown does not ask for what the step already shows);
+    // a step's own fire line too. An old group's lines are as before.
+    assert.deepEqual(mapActionLines(map([british])), [1, 3]);
+    assert.deepEqual(mapActionLines(map([{ ...british, yerler: [{ satir: 2, hedef: [159.9, -9.2] as [number, number], ates_satir: 3 }] }])), [1, 3]);
+    assert.deepEqual(mapActionLines(map([oldGroup, italian])), [1]);
     // The episode validator accepts the new fields and refuses a wrong arrangement.
     const ok = validateEpisode({ ...sampleEpisode(), sahneler: [{ ...sampleEpisode().sahneler[0]!, harita: map([british]) }] } as never);
     assert.ok(ok.ok || !ok.errors.some((e) => /dizilis|yerler|araclar\[0\]\.ad/.test(e.path)), ok.ok ? "" : ok.errors.map((e) => `${e.path}: ${e.message}`).join(" | "));

@@ -1285,6 +1285,11 @@ async function main() {
     assert.ok(underway.every((m) => near(m) < 4), `every ship is on the leader's path: ${underway.map((m) => near(m).toFixed(1))}`);
     assert.ok(underway[1]!.y > underway[0]!.y + 1, "the second is still short of the bend, further south");
     assert.ok(underway.every((m, i) => i === 0 || Math.hypot(m.x - underway[i - 1]!.x, m.y - underway[i - 1]!.y) > COLUMN_GAP * S * 0.7), "spacing kept round the bend");
+    // The whole column is under way while its leader is, and stops with it: no wake behind a column that has arrived
+    // (Guadalcanal preview, 30 Nov 2026: the followers kept their wakes after the column stopped).
+    assert.ok(underway.every((m) => m.going), "under way together");
+    const arrived = fleetMembers(turn, lead, 600, FPS, S);
+    assert.ok(!lead(600).moving && arrived.every((m) => !m.going), `stopped together: ${arrived.map((m) => m.going)}`);
     // Its heading turns smoothly onto the new leg (TURN_S), never in one frame.
     let worst = 0;
     for (let f = 150; f < 330; f++) worst = Math.max(worst, Math.abs(turnToward(lead(f).heading, lead(f + 1).heading, 1) - lead(f).heading));

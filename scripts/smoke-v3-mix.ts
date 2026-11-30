@@ -300,6 +300,23 @@ async function main() {
     const d = unitLossDelaysS(1)[0]!;
     assert.ok(down.some((c) => c.id === "su" && r1(c.t) === r1(5 + d)));
     assert.ok(down.some((c) => c.id === "dusus" && c.gain === 0.5 && c.t > 5 + d), "the hull settling");
+
+    // A later step (araclar[].yerler, 27 Nov 2026): the group sails off on the line that tells it and fires at the step's
+    // target there — a ship the other group only reaches in its own step still counts as a ship (splashes at the misses).
+    const stepped = sc([
+      veh({ yerler: [{ satir: 1, yol: [[10.05, 40.02]] }, { satir: 2, hedef: [10.2, 40.1] }] }),
+      veh({ renk: "#00c", konum: [10.5, 40.5], yerler: [{ satir: 1, konum: [10.2, 40.1] }] }),
+    ]);
+    const stepCues = sfxCues(stepped, tl, LONG);
+    assert.ok(stepCues.some((c) => c.id === "dalga" && r1(c.t) === r1(5.2)), "the sea as it sets off on line 1");
+    const stepBooms = stepCues.filter((c) => c.id === "top_atisi").map((c) => r1(c.t));
+    assert.equal(stepBooms.length, 6, `six shells from line 2: ${stepBooms}`);
+    assert.ok(stepBooms.every((t) => t >= 10 && t < 10 + 6 * SHOT_EVERY_S + 0.31));
+    assert.ok(stepCues.some((c) => c.id === "su" && c.t > 10), "a miss splashes beside the ship that sailed there in its step");
+    // A plane group whose only attack is a step: the flak follows that step's fire line.
+    const stepRaid = sc([veh({ renk: "#00c", konum: [10, 40] }), veh({ tur: "ucak", konum: [9.8, 40], yerler: [{ satir: 2, hedef: [10.01, 40.01] }] })]);
+    const stepFlak = sfxCues(stepRaid, tl, LONG).filter((c) => c.gain === 0.25);
+    assert.ok(stepFlak.length >= 5 && stepFlak[0]!.t === 7, `flak from 3 s before the step's raid: ${stepFlak.map((c) => r1(c.t))}`);
   });
 
   await scenario("F samples land on the exact sample and anything past the end is dropped", () => {

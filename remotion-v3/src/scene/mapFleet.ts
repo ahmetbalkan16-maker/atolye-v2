@@ -191,7 +191,9 @@ function columnPlace(i: number, leader: (frame: number) => FleetState, frame: nu
     const seg = Math.hypot(prev.p.x - cur.p.x, prev.p.y - cur.p.y);
     if (acc + seg >= need && seg > 1e-6) {
       const w = (need - acc) / seg;
-      return { x: prev.p.x + (cur.p.x - prev.p.x) * w, y: prev.p.y + (cur.p.y - prev.p.y) * w, heading: Math.atan2(prev.p.y - cur.p.y, prev.p.x - cur.p.x), going: prev.moving || cur.moving, t: cur.t, leg: cur.leg };
+      // A column ship moves exactly while its leader does (its place is a fixed way behind on the leader's path): reading
+      // `moving` off the trail kept the wakes on after the column had stopped (Guadalcanal preview, 30 Nov 2026).
+      return { x: prev.p.x + (cur.p.x - prev.p.x) * w, y: prev.p.y + (cur.p.y - prev.p.y) * w, heading: Math.atan2(prev.p.y - cur.p.y, prev.p.x - cur.p.x), going: now.moving, t: cur.t, leg: cur.leg };
     }
     acc += seg;
     prev = cur;
@@ -199,5 +201,5 @@ function columnPlace(i: number, leader: (frame: number) => FleetState, frame: nu
   }
   // Not that far along yet: in a line straight back from where the trail ends, on the heading it had there.
   const rest = need - acc;
-  return { x: prev.p.x - Math.cos(prev.heading) * rest, y: prev.p.y - Math.sin(prev.heading) * rest, heading: prev.heading, going: prev.moving, t: prev.t, leg: prev.leg };
+  return { x: prev.p.x - Math.cos(prev.heading) * rest, y: prev.p.y - Math.sin(prev.heading) * rest, heading: prev.heading, going: now.moving, t: prev.t, leg: prev.leg };
 }
