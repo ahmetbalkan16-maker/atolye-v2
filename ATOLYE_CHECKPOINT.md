@@ -1,3 +1,32 @@
+## 30 Kasım 2026 (3) — Beceri ajanı, Depo ajanı, ofis büyütme (8×5 + yatakhane); toplu canlı alma
+
+- Owner: "beceri ajanı … her birimle bağlantılı; depo ajanı bu yaptıklarımızı kayıt altına alsın; ofisi baya genişlet, yatak odası
+  ekle … telefondan ve PC'den rahatça gözüksün"; kararlar: her beceri sahibin onayıyla, ücretsiz şablon (model yok), önce V3 beyinleri +
+  geliştirme işleri (AYAS sohbeti ve .claude/skills terfisi sonra). Sonradan: "beceri ve skill onayı da AYAS öneriyor'a düşsün".
+  Tasarım: D:\ÜRETİM\handover\SESSION_2026-11-30\BECERI_DEPO_TASARIM.md. Sabahki Sonnet ajanları 429 ile kesilmişti; yeniden verildi.
+- Beceri ajanı (Sonnet) ac5775ef: src/lib/v3/skills/ (SkillDetect kümeleme ≥3 vaka/≥2 commit/≥2 gün, SkillDraft şablon, SkillValidator
+  kapalı-hata, SkillStore onayHash, SkillApply remember "beceri:<id>"/forgetSource, SkillProposal + SkillCycle). Taslak → tek
+  "AYAS ÖNERİYOR · Beceri ajanı" kartı (otomatikOnay "kapalı", grace onaylayamaz); ONAYLA → her boşta döngü başında syncSkillDecisions
+  etkinleştirir, kart "yapildi"; REDDET → konu bir daha önerilmez. DevQueue/DevResearch beceri kartlarını iş almaz. 24 saatlik `beceri`
+  görevi; DevSkills aktif becerileri tetiklerle seçer, paketlerde beceriSection ≤2000. CLI `npx tsx scripts/v3/beceri.ts liste|goster|
+  onayla|reddet|geri-al|uygula|calistir [--kuru]`. Gerçek kuru çalıştırma: 8 aday, ilk sıradaki "siege close map hand patch" (12 vaka,
+  8 commit) — geniş küme, ilk kartı owner gözle görmeli. Hiçbir beceri etkinleştirilmedi.
+- Depo ajanı (Sonnet) 30145f78: src/lib/v3/depo/DepoStore.ts (yalnız fs/path/crypto, yıllık kayit-<yyyy>.jsonl, id=sha1 → ikilenmez),
+  DepoIngest (commit, vaka, checkpoint başlığı, el raporu, video+maliyet, yayın, araştırma, canlıya alma, aylık gider USD/TRY ayrı),
+  `scripts/v3/depo.ts al [--tumu] [--ana-dal] | ara | son | ozet | ekle`; `ogren` sonunda otomatik; Gelişim Merkezi Atölye Beyinleri'nde
+  salt-okunur "Depo" bloğu. SpendSources.ts gider okuyucularını giderler.ts ile paylaşır (çıktı aynı). Gerçek geri doldurma 2590 kayıt
+  (commit 1723, vaka 319, oturum 411, el raporu 14, video 24, yayın 6, araştırma 38, canlı 50, gider 5); ikinci `al` 0 yeni.
+- Ofis (Sonnet) dce3035b: ızgara 7×4 → 8×5 oda, AYAS 4 oda genişliğinde ortada, yerleşim + tek yönlendirici officeLayout.ts, "nerede olmalı"
+  officeSchedule.ts; yatakhane 21 yatak, gece ve iş yokken çalışan yatağa yürür ("z z"), sabah/iş gelince döner; Beceri ve Depo odaları
+  (/studio/office-preview/oda/{beceri,depo,yatakhane}); kamera açılışta/yeniden boyutta sığdırır, telefonda dikey çerçeve, etiketler
+  zoom'a göre. Ben: Beceri/Depo profilleri "planlanan" → "mevcut", görevleri gerçek işe göre yazıldı. Ekranlar:
+  D:\ÜRETİM\private\temp\ofis-onizleme\buyut-2026-11-30.
+- Açık kalan: ayas-ui-audit /studio/office-preview 18 dk'da bitmedi (3D + SwiftShader yavaşlığı olabilir; shot.mjs ile hata yok);
+  telefonda oda sayfaları (Beceri, Muhasebe…) sağ kenardan taşıyor — önceden de vardı.
+- Doğrulama (birleşik dal): tsc kök+remotion, lint 0/0, smoke-v3-* hepsi, smoke-v3-beceri 21, smoke-v3-depo 14, smoke-office-bedroom 11,
+  homepage-v2 14, owner-ui-v2 36, action-firewall-closure 13, security-watch, technology-proposals PASS.
+- Owner: "bitirince gereken dosyaları güncelle ve canlıya al" → bu partiyle toplu canlı alma.
+
 ## 30 Kasım 2026 (2) — Araştırmadan alınanlar + gider tablosu + sağlayıcı kapalı-hata; toplu canlı alma
 
 - Owner: "dene dediklerini yap, belki dediklerine bak, gerek yok dediklerinden kod alınacaksa al, sonra hepsini canlıya al".
@@ -16,8 +45,7 @@
 - Kararlar: FreeLLMAPI hayır; EVREN ücretsiz dönem uzarsa (1 Ara bitiyor) video üretiminde destek olarak denenir;
   settings.local.json bypassPermissions izni kalıyor.
 - Doğrulama: tsc kök+remotion, lint 0/0, 27 smoke-v3 + giderler + ai-provider PASS. Toplu canlı alma bu girişle.
-- Çalışıyor (sonraki parti): ofis büyütme + yatakhane + Beceri/Depo odaları (claude/ofis-buyut, Sonnet); Beceri ajanı ve
-  Depo ajanı tasarımı → D:\ÜRETİM\handover\SESSION_2026-11-30\BECERI_DEPO_TASARIM.md (owner onayı bekleyecek).
+
 
 ## 30 Kasım 2026 — Yarım kalan gemi/uçak dizilişi ve kuşatma dalları bitirildi, birleştirildi (canlıda DEĞİL, toplu canlı almayı bekliyor)
 

@@ -7,6 +7,14 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { getPreviewBrain } from "@/lib/office-preview/brains";
 import { getRosterEntry, roomHref, type OfficeRoomSlug } from "@/lib/office-preview/officeRoster";
 import type { PreviewBrainId } from "@/lib/office-preview/roleTypes";
+import {
+  AYAS_CX, AYAS_DESK_Z, AYAS_DOORS, AYAS_FIRST_COL, AYAS_COLS, AYAS_OWN_SPOT, AYAS_ROOM, AYAS_SEAT, BEDROOM, BEDS, BED_LENGTH, BED_WIDTH,
+  BUILDING_CX, BUILDING_CZ, BUILDING_X0, BUILDING_X1, BUILDING_Z0, BUILDING_Z1, COLUMNS, CORRIDOR_Z, END_CORRIDOR_X, INNER_X0, INNER_X1,
+  LOUNGE_ROOM, LOUNGE_SEATS, MEETING_ROOM, MEETING_SEATS, MEETING_TABLE, REPORT_SPOTS, ROOMS_X0, ROOMS_X1, ROOM_D, ROOM_W, ROW_Z0,
+  CREW_ORDER, STAFF_CELLS, ayasApproach, bedOf, bedSpot, cellKey, corridorOfRow, loungeSpot, meetingSpot, officeCell, routeBetween,
+  CORRIDOR_W, LOUNGE_SOFA, type Door, type OfficeCell, type Spot, type XZ,
+} from "@/lib/office-preview/officeLayout";
+import { officeHourAt, startHourFrom, sunElevation, dayAmount, whereShouldWorkerBe } from "@/lib/office-preview/officeSchedule";
 
 type Props = {
   selectedBrainId: PreviewBrainId;
@@ -17,7 +25,7 @@ type Props = {
   sourceLabel?: string;
 };
 
-type Stage = "work" | "rest" | "rise" | "walk-out" | "inspect" | "wait" | "talk" | "coffee" | "lounge" | "meeting" | "walk-back" | "sit";
+type Stage = "work" | "rest" | "rise" | "walk-out" | "inspect" | "wait" | "talk" | "coffee" | "lounge" | "meeting" | "walk-back" | "sit" | "lie" | "sleep" | "wake";
 type DeskOptions = { wide?: boolean; ledgers?: boolean; audio?: boolean; costume?: boolean };
 type WorkerSpec = {
   key: string;
@@ -59,6 +67,7 @@ type WorkerRig = {
   chair?: THREE.Group;
   selectedRing: THREE.Mesh;
   statusDisc: THREE.Mesh;
+  contactShadow: THREE.Mesh;
   spec: WorkerSpec;
   stage: Stage;
   stageAt: number;
@@ -71,7 +80,11 @@ type WorkerRig = {
   taskTripsSinceBreak: number;
   loungeQueued: boolean;
   loungeSeatIndex?: number;
-  tripKind: "task" | "lounge" | "meeting";
+  tripKind: "task" | "lounge" | "meeting" | "bed";
+  /** The sleeper's own bed (set once; the bedroom has one per worker). */
+  bed?: (typeof BEDS)[number];
+  /** The yaw the sleeper had when it started to lie down (it turns to the bed's direction while lying). */
+  lieYaw?: number;
   meetingSeatIndex?: number;
   /** The facing the worker turns to on arriving (a meeting chair, the sofa, a cabinet, AYAS's desk). */
   arrivalYaw?: number;
@@ -94,132 +107,25 @@ const LOUNGE_BREAK_SECONDS = 12;
 const MEETING_SECONDS = 16;
 
 /**
- * Owner 2026-11-27: "otoparkı ve arabaları kaldır yola kadar ofisi genişlet herkese bir oda ver ve odalar aynı
- * büyüklükte olsun sadece ayasın kendi odası farklı olsun diğerlerinden daha gösterişli ve büyük olsun".
- * The building now runs to the right-hand street where the car park was (x −12 … 22). Inside are four rows of equal
- * rooms (4.4 m × 3.24 m) on two corridors that meet at both ends of the building. The two middle rows hold AYAS's
- * office in the centre (three rooms wide and both rows deep), the lounge on the left and the meeting room on the right.
+ * Owner 2026-11-30: "ofisi büyüt, bir de yatak odası ekle … ofisi baya genişlet, ama hem telefondan hem de PC'den
+ * rahatça hepsi gözüksün". The floor plan (8 columns × 5 rows of equal rooms, AYAS's four-room-wide office in the centre,
+ * the lounge and meeting room at the two ends of the middle band, the bedroom on its own corridor in the front row) and
+ * the one walking router live in `src/lib/office-preview/officeLayout.ts`; this file only draws them and moves the workers.
  */
-const BUILDING_X0 = -12;
-const BUILDING_X1 = 22;
-const BUILDING_CX = (BUILDING_X0 + BUILDING_X1) / 2;
-const INNER_X0 = -11.9;
-const INNER_X1 = 21.9;
-const ROOM_W = 4.4;
-const ROOM_D = 3.24;
-const COLUMNS = 7;
-const ROOMS_X0 = -10.4;
-const ROOMS_X1 = ROOMS_X0 + ROOM_W * COLUMNS;
-const ROW_Z0 = [-7.98, -3.24, 0, 4.74] as const;
-const CORRIDOR_Z = [-3.99, 3.99] as const;
-const CORRIDOR_W = 1.5;
-const END_CORRIDOR_X = [(INNER_X0 + ROOMS_X0) / 2, (ROOMS_X1 + INNER_X1) / 2] as const;
-const DOOR_DX = 1.3;
-const DOOR_W = 1.1;
+const SLEEP_TILT = -Math.PI / 2;
+/** Head to the left (−x): a lying figure's head points to local −z after the tilt, so the yaw that turns it to −x is +π/2. */
+const SLEEP_YAW = Math.PI / 2;
+/** The mattress top; a sleeper rests on it with its back (0.19 of its own scale) touching, so it lies on the bed, not in it. */
+const MATTRESS_TOP = 0.5;
+/** A lying figure's feet end 0.85 m from the bed's centre (its head to the pillow at the other end). */
+const SLEEP_FEET_DX = 0.85;
+const LIE_DOWN_SECONDS = 1.3;
+const WAKE_UP_SECONDS = 1.1;
+const sleepY = (worker: { root: THREE.Object3D }) => MATTRESS_TOP + 0.19 * worker.root.scale.y;
 
-type XZ = readonly [number, number];
-/** A door: its centre along the wall, the wall's z and the corridor line it opens onto. */
-type Door = { x: number; wallZ: number; corrZ: number; width: number };
-
-type OfficeCell = {
-  col: number; row: number; cx: number; x0: number; x1: number; z0: number; z1: number; door: Door;
-  deskX: number; deskZ: number; seatZ: number; cabinet: XZ; inspect: XZ;
-};
-
-/**
- * One of the equal rooms. Rows 0 and 2 open forward onto their corridor, rows 1 and 3 backward. The worker sits on the
- * desk's +z side facing it; the lane from the chair to the door (x = door) never crosses the desk or the cabinet.
- */
-function officeCell(col: number, row: number): OfficeCell {
-  const x0 = ROOMS_X0 + ROOM_W * col;
-  const cx = x0 + ROOM_W / 2;
-  const z0 = ROW_Z0[row]!;
-  const z1 = z0 + ROOM_D;
-  const opensForward = row === 0 || row === 2;
-  const door: Door = { x: cx + DOOR_DX, wallZ: opensForward ? z1 : z0, corrZ: CORRIDOR_Z[row < 2 ? 0 : 1], width: DOOR_W };
-  const deskZ = opensForward ? z0 + 1.0 : z0 + 1.6;
-  const cabinetX = opensForward ? cx + 1.6 : cx - 1.6;
-  return {
-    col, row, cx, x0, x1: x0 + ROOM_W, z0, z1, door, deskX: cx - 0.55, deskZ, seatZ: deskZ + 0.75,
-    cabinet: [cabinetX, z0 + 0.35], inspect: [cabinetX, z0 + 0.96],
-  };
-}
-const cellKey = (col: number, row: number) => `cell:${col}:${row}`;
-
-/** A two-row shared room in the middle band (the lounge, the meeting room) with a door on each corridor. */
-function sharedRoom(col: number) {
-  const x0 = ROOMS_X0 + ROOM_W * col;
-  const cx = x0 + ROOM_W / 2;
-  const doors: readonly Door[] = [
-    { x: cx + DOOR_DX, wallZ: ROW_Z0[1], corrZ: CORRIDOR_Z[0], width: DOOR_W },
-    { x: cx + DOOR_DX, wallZ: ROW_Z0[2] + ROOM_D, corrZ: CORRIDOR_Z[1], width: DOOR_W },
-  ];
-  return { x0, x1: x0 + ROOM_W, cx, z0: ROW_Z0[1], z1: ROW_Z0[2] + ROOM_D, doors };
-}
-const LOUNGE_ROOM = sharedRoom(0);
-const MEETING_ROOM = sharedRoom(6);
-
-const AYAS_ROOM = { x0: ROOMS_X0 + ROOM_W * 2, x1: ROOMS_X0 + ROOM_W * 5, z0: ROW_Z0[1], z1: ROW_Z0[2] + ROOM_D };
-const AYAS_CX = (AYAS_ROOM.x0 + AYAS_ROOM.x1) / 2;
-/** AYAS's office: a wide double door onto the front corridor and a side door onto the back one. */
-const AYAS_DOORS: readonly Door[] = [
-  { x: AYAS_CX, wallZ: AYAS_ROOM.z1, corrZ: CORRIDOR_Z[1], width: 2.0 },
-  { x: AYAS_CX + 3, wallZ: AYAS_ROOM.z0, corrZ: CORRIDOR_Z[0], width: DOOR_W },
-];
-// AYAS sits behind his desk facing the room (and the camera), not with his back to it like the staff.
-const AYAS_SEAT: XZ = [AYAS_CX, AYAS_ROOM.z0 + 0.89];
-const AYAS_DESK_Z = AYAS_SEAT[1] + 0.75;
-const AYAS_SIDE_X = AYAS_CX + 1.6;
-
-/**
- * A place a worker can walk to: in a room (`room` key) or on a corridor (`corridor:<0|1>`). `approach` lists the
- * in-room steps from a door's lane to the place (null: that door does not lead there); `via` the steps from the
- * worker's own seat when the place is in its own room.
- */
-type Spot = {
-  room: string; x: number; z: number; yaw?: number;
-  approach?: (door: Door) => readonly XZ[] | null;
-  via?: readonly XZ[];
-};
-
-const ROOM_DOORS = new Map<string, readonly Door[]>([
-  ["ayas", AYAS_DOORS], ["lounge", LOUNGE_ROOM.doors], ["meeting", MEETING_ROOM.doors],
-]);
-for (let col = 0; col < COLUMNS; col += 1) for (const row of [0, 1, 2, 3]) ROOM_DOORS.set(cellKey(col, row), [officeCell(col, row).door]);
-
-const ayasApproach = (door: Door): readonly XZ[] => door.wallZ > 0
-  ? [[door.x, 0.6], [AYAS_SIDE_X, 0.6], [AYAS_SIDE_X, AYAS_SEAT[1]]]
-  : [[door.x, AYAS_SEAT[1]]];
-/** AYAS's own short walk: round the desk to look over the office. */
-const AYAS_OWN_SPOT: Spot = { room: "ayas", x: AYAS_CX + 2.2, z: -1.0, yaw: 0, via: [[AYAS_SIDE_X, AYAS_SEAT[1]], [AYAS_SIDE_X, -1.0]] };
-/** Where the staff who report to AYAS stand in front of his desk. */
-const REPORT_SPOTS: readonly Spot[] = [-0.75, 0, 0.75].map((dx) => ({ room: "ayas", x: AYAS_CX + dx, z: dx === 0 ? -0.3 : -0.45, yaw: Math.PI }));
-
-const MEETING_TABLE: XZ = [MEETING_ROOM.cx - 0.2, 0];
-const MEETING_SEATS = [-1.3, 0, 1.3].flatMap((dx) => [
-  { x: MEETING_TABLE[0] + dx, z: 1.07, yaw: Math.PI },
-  { x: MEETING_TABLE[0] + dx, z: -1.07, yaw: 0 },
-]);
-// The lounge sofa stands against the lounge's left wall facing +x; its two seats face the coffee table.
-const LOUNGE_SOFA: XZ = [LOUNGE_ROOM.x0 + 0.65, 0];
-const LOUNGE_SEATS = [
-  { x: LOUNGE_SOFA[0] + 0.4, z: -0.9, yaw: Math.PI / 2 },
-  { x: LOUNGE_SOFA[0] + 0.4, z: 0.9, yaw: Math.PI / 2 },
-] as const;
-/** Seats behind a table or a sofa are reached from the door on their own side, round the furniture. */
-const sideApproach = (seat: { x: number; z: number }, aisleZ: number, aisleX: number) => (door: Door): readonly XZ[] | null =>
-  (door.wallZ > 0) === (seat.z > 0) ? [[door.x, Math.sign(seat.z) * aisleZ], [aisleX, Math.sign(seat.z) * aisleZ]] : null;
-const meetingSpot = (index: number): Spot => {
-  const seat = MEETING_SEATS[index]!;
-  return { room: "meeting", ...seat, approach: sideApproach(seat, 1.85, seat.x) };
-};
-const loungeSpot = (index: number): Spot => {
-  const seat = LOUNGE_SEATS[index]!;
-  return { room: "lounge", ...seat, approach: sideApproach(seat, 1.35, LOUNGE_SOFA[0] + 0.8) };
-};
-
-function cellWorker(key: string, brainId: PreviewBrainId, col: number, row: number, accent: string, firstMove: number,
+function cellWorker(key: string, brainId: Exclude<PreviewBrainId, "ayas">, accent: string, firstMove: number,
   extra: Partial<WorkerSpec> = {}): WorkerSpec {
+  const { col, row } = STAFF_CELLS[brainId];
   const cell = officeCell(col, row);
   return {
     key, brainId, x: cell.deskX, z: cell.seatZ, deskX: cell.deskX, deskZ: cell.deskZ, accent, firstMove,
@@ -228,32 +134,38 @@ function cellWorker(key: string, brainId: PreviewBrainId, col: number, row: numb
   };
 }
 
-// The order is the old one so every worker keeps its face, hair and height.
+// The order is the old one so every worker keeps its face, hair and height (the two new workers are appended).
 const WORKERS: readonly WorkerSpec[] = [
   { key: "ayas-director", brainId: "ayas", x: AYAS_SEAT[0], z: AYAS_SEAT[1], deskX: AYAS_SEAT[0], deskZ: AYAS_DESK_Z, accent: "#41d9de",
     homeYaw: 0, firstMove: 9, room: "ayas", approach: ayasApproach, solo: AYAS_OWN_SPOT },
-  cellWorker("researcher", "arastirma", 1, 0, "#6dd7ff", 7, { pair: "research-review", pairSlot: 0, desk: { wide: true } }),
-  cellWorker("editor", "kurgu", 3, 0, "#ffbd70", 13, { pair: "creative-review", pairSlot: 0 }),
-  cellWorker("humorist", "mizah", 4, 0, "#ed76d5", 13, { pair: "creative-review", pairSlot: 1 }),
-  cellWorker("costumer", "kostum", 5, 0, "#f3a58e", 18, { pair: "costume-review", pairSlot: 0, desk: { costume: true } }),
-  cellWorker("environment", "ortam", 2, 0, "#81d49c", 7, { pair: "research-review", pairSlot: 1, desk: { wide: true } }),
-  cellWorker("accountant", "muhasebe", 5, 2, "#e2c578", 19, { desk: { ledgers: true } }),
-  cellWorker("developer", "gelistirici", 5, 3, "#82b4ff", 15, { pair: "development", pairSlot: 0, desk: { wide: true } }),
-  cellWorker("apprentice", "cirak", 6, 3, "#a5a7ff", 15, { pair: "development", pairSlot: 1, desk: { wide: true } }),
-  cellWorker("sound", "ses", 0, 3, "#8ed5d2", 23, { pair: "sound-review", pairSlot: 0, desk: { audio: true } }),
-  cellWorker("auditor", "denetci", 1, 3, "#70e4c0", 23, { pair: "sound-review", pairSlot: 1 }),
-  cellWorker("quality", "kalite", 6, 0, "#54d8ad", 18, { pair: "costume-review", pairSlot: 1 }),
-  cellWorker("repair", "onarim", 4, 3, "#f0a85f", 27, { pair: "repair-watch", pairSlot: 1, desk: { wide: true } }),
+  cellWorker("researcher", "arastirma", "#6dd7ff", 7, { pair: "research-review", pairSlot: 0, desk: { wide: true } }),
+  cellWorker("editor", "kurgu", "#ffbd70", 13, { pair: "creative-review", pairSlot: 0 }),
+  cellWorker("humorist", "mizah", "#ed76d5", 13, { pair: "creative-review", pairSlot: 1 }),
+  cellWorker("costumer", "kostum", "#f3a58e", 18, { pair: "costume-review", pairSlot: 0, desk: { costume: true } }),
+  cellWorker("environment", "ortam", "#81d49c", 7, { pair: "research-review", pairSlot: 1, desk: { wide: true } }),
+  cellWorker("accountant", "muhasebe", "#e2c578", 19, { desk: { ledgers: true } }),
+  cellWorker("developer", "gelistirici", "#82b4ff", 15, { pair: "development", pairSlot: 0, desk: { wide: true } }),
+  cellWorker("apprentice", "cirak", "#a5a7ff", 15, { pair: "development", pairSlot: 1, desk: { wide: true } }),
+  cellWorker("sound", "ses", "#8ed5d2", 23, { pair: "sound-review", pairSlot: 0, desk: { audio: true } }),
+  cellWorker("auditor", "denetci", "#70e4c0", 23, { pair: "sound-review", pairSlot: 1 }),
+  cellWorker("quality", "kalite", "#54d8ad", 18, { pair: "costume-review", pairSlot: 1 }),
+  cellWorker("repair", "onarim", "#f0a85f", 27, { pair: "repair-watch", pairSlot: 1, desk: { wide: true } }),
   // Owner 2026-11-26 "yeni ajanlar eklemen gerekiyorsa ekle … gerekli odalara ekle": the history gate, the update
   // radar, the publisher, the channel analyst and the observer. Those who report to AYAS walk to his office to report.
-  cellWorker("historian", "tarih", 1, 1, "#c99a52", 31, { solo: REPORT_SPOTS[1], desk: { ledgers: true } }),
-  cellWorker("radar", "radar", 0, 0, "#5fb8d8", 35, { solo: REPORT_SPOTS[0] }),
-  cellWorker("publisher", "yayinci", 5, 1, "#e8604a", 39),
-  cellWorker("analyst", "analist", 1, 2, "#f0a060", 43, { solo: REPORT_SPOTS[2] }),
-  cellWorker("watcher", "gozcu", 3, 3, "#6f7fa6", 27, { pair: "repair-watch", pairSlot: 0 }),
+  cellWorker("historian", "tarih", "#c99a52", 31, { solo: REPORT_SPOTS[1], desk: { ledgers: true } }),
+  cellWorker("radar", "radar", "#5fb8d8", 35, { solo: REPORT_SPOTS[0] }),
+  cellWorker("publisher", "yayinci", "#e8604a", 39),
+  cellWorker("analyst", "analist", "#f0a060", 43, { solo: REPORT_SPOTS[2] }),
+  cellWorker("watcher", "gozcu", "#6f7fa6", 27, { pair: "repair-watch", pairSlot: 0 }),
   // Owner 2026-11-26: the security brain (Bekçi).
-  cellWorker("security", "guvenlik", 2, 3, "#c0392b", 51),
+  cellWorker("security", "guvenlik", "#c0392b", 51),
+  // Owner 2026-11-30: two new workers, planned (not built yet): the skill agent (learns from experience, linked to every
+  // unit, so it reports to AYAS) and the storage agent (records everything the studio does).
+  cellWorker("skills", "beceri", "#b98cf0", 55, { solo: REPORT_SPOTS[1], desk: { wide: true } }),
+  cellWorker("archive", "depo", "#c2a37a", 59, { desk: { ledgers: true } }),
 ];
+/** A worker's place in the crew (bedtimes are staggered by it). */
+const CREW_SLOT = new Map<PreviewBrainId, number>(WORKERS.map((worker, index) => [worker.brainId, index]));
 
 /** Sample-only status shown above each worker; the preview page derives it from the scripted scenario step. */
 export type OfficeWorkerStatus = "bekliyor" | "calisiyor" | "denetliyor" | "yonetiyor" | "bitti";
@@ -268,6 +180,7 @@ const SHORT_NAME: Record<PreviewBrainId, string> = {
   ayas: "AYAS", arastirma: "Araştırma", kurgu: "Kurgu", mizah: "Mizah", kostum: "Kostüm", ortam: "Ortam", ses: "Ses",
   kalite: "Kalite", onarim: "Onarım", gelistirici: "Geliştirici", cirak: "Çırak", denetci: "Denetçi", muhasebe: "Muhasebe",
   tarih: "Tarih Hakemi", yayinci: "Yayıncı", analist: "Kanal Analisti", gozcu: "Gözcü", radar: "Radar", guvenlik: "Bekçi",
+  beceri: "Beceri", depo: "Depo",
 };
 const STATUS_COLOR: Record<OfficeWorkerStatus, string> = {
   bekliyor: "#9aa4ad",
@@ -283,7 +196,16 @@ const ROOM_TAG: Record<OfficeRoomSlug, string> = {
   yonetim: "AYAS · YÖNETİM", arastirma: "ARAŞTIRMA", radar: "RADAR", kurgu: "KURGU", mizah: "MİZAH", kostum: "KOSTÜM",
   kalite: "KALİTE", tarih: "TARİH HAKEMİ", ortam: "ORTAM & GÖRSEL", yayinci: "YAYIN", analist: "KANAL ANALİZİ",
   muhasebe: "MUHASEBE", onarim: "ONARIM", gozcu: "NÖBET", guvenlik: "GÜVENLİK", denetci: "DENETİM", ses: "SES STÜDYOSU",
-  gelistirme: "GELİŞİM MERKEZİ", cirak: "ÇIRAK", toplanti: "TOPLANTI", dinlenme: "DİNLENME",
+  gelistirme: "GELİŞİM MERKEZİ", cirak: "ÇIRAK", beceri: "BECERİ", depo: "DEPO · ARŞİV", toplanti: "TOPLANTI",
+  dinlenme: "DİNLENME", yatakhane: "YATAKHANE",
+};
+/** The short names a small screen shows (every one fits inside its room's width on a phone). */
+const ROOM_TAG_SHORT: Record<OfficeRoomSlug, string> = {
+  yonetim: "AYAS", arastirma: "ARAŞTIR.", radar: "RADAR", kurgu: "KURGU", mizah: "MİZAH", kostum: "KOSTÜM",
+  kalite: "KALİTE", tarih: "TARİH", ortam: "ORTAM", yayinci: "YAYIN", analist: "ANALİZ",
+  muhasebe: "MUHASEBE", onarim: "ONARIM", gozcu: "NÖBET", guvenlik: "GÜVENLİK", denetci: "DENETİM", ses: "SES",
+  gelistirme: "GELİŞİM", cirak: "ÇIRAK", beceri: "BECERİ", depo: "DEPO", toplanti: "TOPLANTI",
+  dinlenme: "DİNLENME", yatakhane: "YATAKHANE",
 };
 type SceneRoom = { slug: OfficeRoomSlug; x: number; z: number; sx: number; sz: number; floor: string; gold?: boolean };
 const roomFloor = (accent: string) => "#" + new THREE.Color("#f1ece2").lerp(new THREE.Color(accent), 0.32).getHexString();
@@ -295,6 +217,7 @@ const ROOMS: readonly SceneRoom[] = [
   { slug: "yonetim", x: AYAS_CX, z: 0, sx: AYAS_ROOM.x1 - AYAS_ROOM.x0, sz: AYAS_ROOM.z1 - AYAS_ROOM.z0, floor: "#ecd9a6", gold: true },
   { slug: "dinlenme", x: LOUNGE_ROOM.cx, z: 0, sx: ROOM_W, sz: LOUNGE_ROOM.z1 - LOUNGE_ROOM.z0, floor: "#eee2cf" },
   { slug: "toplanti", x: MEETING_ROOM.cx, z: 0, sx: ROOM_W, sz: MEETING_ROOM.z1 - MEETING_ROOM.z0, floor: "#e8e3d7" },
+  { slug: "yatakhane", x: (BEDROOM.x0 + BEDROOM.x1) / 2, z: (BEDROOM.z0 + BEDROOM.z1) / 2, sx: BEDROOM.x1 - BEDROOM.x0, sz: ROOM_D, floor: "#e3dcee" },
 ];
 
 /** Pair partners meet on the corridor between their two doors. */
@@ -305,7 +228,7 @@ for (const worker of WORKERS) {
   const first = members.find((member) => (member.pairSlot ?? 0) === 0)?.cell;
   const second = members.find((member) => member.pairSlot === 1)?.cell;
   if (!first || !second) continue;
-  const corridor = first.row < 2 ? 0 : 1;
+  const corridor = corridorOfRow(first.row);
   const mid = (first.door.x + second.door.x) / 2;
   const side = first.door.x <= second.door.x ? 1 : -1;
   const at = (dx: number): Spot => ({ room: `corridor:${corridor}`, x: mid + dx, z: CORRIDOR_Z[corridor] });
@@ -316,56 +239,17 @@ function homeSpot(spec: WorkerSpec): Spot {
   return { room: spec.room, x: spec.x, z: spec.z, approach: spec.approach };
 }
 
-function doorsOf(spot: Spot): readonly Door[] {
-  if (spot.room.startsWith("corridor:")) {
-    const z = CORRIDOR_Z[Number(spot.room.slice("corridor:".length))]!;
-    return [{ x: spot.x, wallZ: z, corrZ: z, width: 0 }];
-  }
-  return ROOM_DOORS.get(spot.room) ?? [];
-}
-
 function cleanPath(points: THREE.Vector3[]): THREE.Vector3[] {
   return points.filter((point, index) => index === 0 || point.distanceTo(points[index - 1]!) > 0.14);
 }
 
-/**
- * The walking route between two places: out of the room along its door lane, along the corridor (round one end of the
- * building when the two doors open onto different corridors) and in through the other room's door. Of every pair of
- * usable doors the shortest route wins. Within one room the worker walks its own lane (or the place's `via`).
- */
-function routeBetween(from: Spot, to: Spot, start: THREE.Vector3): THREE.Vector3[] {
-  const point = ([x, z]: XZ) => new THREE.Vector3(x, FLOOR_Y, z);
-  const goal = point([to.x, to.z]);
-  if (from.room === to.room) {
-    const lane = doorsOf(to)[0]?.x ?? to.x;
-    const steps: readonly XZ[] = to.via ?? [[lane, from.z], [lane, to.z]];
-    return cleanPath([start.clone(), ...steps.map(point), goal]);
-  }
-  const approach = (spot: Spot, door: Door): readonly XZ[] | null => spot.approach ? spot.approach(door) : [[door.x, spot.z]];
-  let best: THREE.Vector3[] | null = null;
-  let bestLength = Infinity;
-  for (const exit of doorsOf(from)) {
-    const out = approach(from, exit);
-    if (!out) continue;
-    for (const entry of doorsOf(to)) {
-      const inward = approach(to, entry);
-      if (!inward) continue;
-      const steps: XZ[] = [...[...out].reverse(), [exit.x, exit.wallZ], [exit.x, exit.corrZ]];
-      if (exit.corrZ !== entry.corrZ) {
-        const cost = (x: number) => Math.abs(exit.x - x) + Math.abs(entry.x - x);
-        const end = END_CORRIDOR_X.reduce((pick, x) => (cost(x) < cost(pick) ? x : pick));
-        steps.push([end, exit.corrZ], [end, entry.corrZ]);
-      }
-      steps.push([entry.x, entry.corrZ], [entry.x, entry.wallZ], ...inward);
-      const points = cleanPath([start.clone(), ...steps.map(point), goal]);
-      let length = 0;
-      for (let i = 1; i < points.length; i += 1) length += points[i]!.distanceTo(points[i - 1]!);
-      if (length < bestLength) { best = points; bestLength = length; }
-    }
-  }
-  return best ?? [start.clone(), goal];
+/** The router's route (`officeLayout.routeBetween`, the only one) as scene points. */
+function routeVectors(from: Spot, to: Spot, start: THREE.Vector3): THREE.Vector3[] {
+  return routeBetween(from, to, [start.x, start.z]).map(([x, z], index) => index === 0 ? start.clone() : new THREE.Vector3(x, FLOOR_Y, z));
 }
 
+/** The two columns of the middle band that hold staff rooms (the lounge and the meeting room are the outer columns). */
+const STAFF_MIDDLE_COLS = [1, COLUMNS - 2] as const;
 const PARTITION_WALL = new THREE.MeshStandardMaterial({ color: "#f3eee5", roughness: 0.85 });
 const PARTITION_CAP = new THREE.MeshStandardMaterial({ color: "#b98f62", roughness: 0.55 });
 const mat = (color: THREE.ColorRepresentation, roughness = 0.78, metalness = 0) =>
@@ -994,10 +878,11 @@ function addCourtyardDecoration(
   // Owner 2026-11-27: the right side is the office now, up to the street; only the left keeps its garden strip.
   for (const side of [-1] as const) {
     const x = side * 12.48;
-    box(parent, "side courtyard stone path", x, 0.035, 0, 0.82, 0.07, 15.9, paving);
-    box(parent, "side raised planting bed", side * 13.08, 0.31, 0, 0.52, 0.62, 15.5, planterStone);
-    box(parent, "side planting soil", side * 13.08, 0.64, 0, 0.43, 0.06, 15.35, soil);
-    for (const z of [-6.2, -2.15, 2.15, 6.2]) {
+    const span = BUILDING_Z1 - BUILDING_Z0;
+    box(parent, "side courtyard stone path", x, 0.035, BUILDING_CZ, 0.82, 0.07, span - 0.3, paving);
+    box(parent, "side raised planting bed", side * 13.08, 0.31, BUILDING_CZ, 0.52, 0.62, span - 0.7, planterStone);
+    box(parent, "side planting soil", side * 13.08, 0.64, BUILDING_CZ, 0.43, 0.06, span - 0.85, soil);
+    for (const z of [-6.2, -2.15, 2.15, 6.2, 10.4]) {
       const treeX = side * 13.08;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.17, 1.3, 7), bark);
       trunk.name = "courtyard tapered tree trunk";
@@ -1013,23 +898,24 @@ function addCourtyardDecoration(
     }
   }
 
-  box(parent, "front courtyard walking path", BUILDING_CX, 0.035, 8.82, BUILDING_X1 - BUILDING_X0, 0.07, 1.35, paving);
-  for (const x of [-8.6, 5, 18.6]) {
-    box(parent, "front courtyard planter", x, 0.34, 8.72, 1.5, 0.64, 0.76, planterStone);
-    box(parent, "front planter soil", x, 0.68, 8.72, 1.34, 0.06, 0.62, soil);
+  const frontShift = BUILDING_Z1 - 8.1;
+  box(parent, "front courtyard walking path", BUILDING_CX, 0.035, 8.82 + frontShift, BUILDING_X1 - BUILDING_X0, 0.07, 1.35, paving);
+  for (const x of [-8.6, 6, 20.6]) {
+    box(parent, "front courtyard planter", x, 0.34, 8.72 + frontShift, 1.5, 0.64, 0.76, planterStone);
+    box(parent, "front planter soil", x, 0.68, 8.72 + frontShift, 1.34, 0.06, 0.62, soil);
     let shrubIndex = 0;
     for (const dx of [-0.45, 0, 0.45]) {
-      sphere(parent, "front planter shrub", x + dx, 0.98, 8.72, 0.34, foliage[shrubIndex % foliage.length]!, 9, 6);
+      sphere(parent, "front planter shrub", x + dx, 0.98, 8.72 + frontShift, 0.34, foliage[shrubIndex % foliage.length]!, 9, 6);
       shrubIndex += 1;
     }
   }
 
   const wood = mat("#75543c", 0.72);
   const metal = mat("#4f5149", 0.48, 0.2);
-  for (const x of [-1.6, 11.6]) {
-    box(parent, "courtyard bench seat", x, 0.48, 8.78, 1.9, 0.13, 0.54, wood);
-    box(parent, "courtyard bench back", x, 0.9, 8.52, 1.9, 0.68, 0.12, wood);
-    for (const dx of [-0.68, 0.68]) box(parent, "courtyard bench leg", x + dx, 0.25, 8.82, 0.1, 0.48, 0.1, metal);
+  for (const x of [-1.6, 13.6]) {
+    box(parent, "courtyard bench seat", x, 0.48, 8.78 + frontShift, 1.9, 0.13, 0.54, wood);
+    box(parent, "courtyard bench back", x, 0.9, 8.52 + frontShift, 1.9, 0.68, 0.12, wood);
+    for (const dx of [-0.68, 0.68]) box(parent, "courtyard bench leg", x + dx, 0.25, 8.82 + frontShift, 0.1, 0.48, 0.1, metal);
   }
 }
 
@@ -1245,7 +1131,7 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
   const lawn = new THREE.Mesh(new THREE.PlaneGeometry(120, 90), mat("#93ad7c", 0.98));
   lawn.name = "site lawn ground";
   lawn.rotation.x = -Math.PI / 2;
-  lawn.position.set(4, -0.02, 4);
+  lawn.position.set(BUILDING_CX, -0.02, BUILDING_CZ);
   parent.add(lawn);
   const asphalt = mat("#4d5156", 0.9);
   const paint = mat("#f2f0e6", 0.7);
@@ -1253,10 +1139,12 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
   // Owner 2026-11-26 ("diğer tarafına da yol yap, ofis şehir içindeymiş hissi versin"): the building sits on a city
   // block — streets on all four sides with crossings, and city blocks beyond them (tall behind and on the left, low
   // shops on the two sides facing the camera so nothing hides the office).
-  const ROAD_FROM = -48;
-  const ROAD_TO = 52;
-  const xRoads = [12.4, -12.8];
-  const zRoads = [-16.6, 25.6];
+  const ROAD_FROM = -50;
+  const ROAD_TO = 62;
+  // Owner 2026-11-30: the office grew to the front and to the right, so the front street and the right street moved out
+  // with it (the front street was 4.3 beyond the building, the right one 3.6).
+  const xRoads = [BUILDING_Z1 + 4.3, -12.8];
+  const zRoads = [-16.6, BUILDING_X1 + 3.6];
   const roadX = (z: number) => {
     box(parent, "street asphalt road", (ROAD_FROM + ROAD_TO) / 2, 0.01, z, ROAD_TO - ROAD_FROM, 0.02, 3.6, asphalt);
     for (const side of [-1, 1]) box(parent, "street sidewalk", (ROAD_FROM + ROAD_TO) / 2, 0.03, z + side * 2.4, ROAD_TO - ROAD_FROM, 0.06, 1.2, curb);
@@ -1320,14 +1208,14 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
       z = end + 0.3;
     }
   };
-  rowAlongX(-24.5, -16.6, -46, 50, 5, 15); // behind the back street: tall
-  rowAlongZ(-27, -20, -9.4, 9.2, 4, 13); // beyond the left street: tall
-  rowAlongX(16.6, 22, -46, 50, 1.8, 3.2); // across the front street: low shops
-  rowAlongZ(29.4, 35, -9.4, 9.2, 1.8, 3.4); // beyond the right street: low
+  rowAlongX(-24.5, -16.6, -46, 62, 5, 15); // behind the back street: tall
+  rowAlongZ(-27, -20, -9.4, BUILDING_Z1 + 1.1, 4, 13); // beyond the left street: tall
+  rowAlongX(xRoads[0]! + 4.2, xRoads[0]! + 9.6, -46, 62, 1.8, 3.2); // across the front street: low shops
+  rowAlongZ(zRoads[1]! + 3.8, zRoads[1]! + 9.4, -9.4, BUILDING_Z1 + 1.1, 1.8, 3.4); // beyond the right street: low
   // Street trees on the back and left sidewalks.
   const bark = mat("#5f4a37", 0.95);
   const leaf = mat("#5f8a52", 0.95);
-  for (let x = -12; x <= 22; x += 4.5) {
+  for (let x = -12; x <= BUILDING_X1; x += 4.5) {
     box(parent, "street tree trunk", x, 0.7, -10.25, 0.16, 1.4, 0.16, bark);
     const crown = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 7), leaf);
     crown.name = "street tree crown";
@@ -1338,24 +1226,25 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
   // Owner 2026-11-27 ("otoparkı ve arabaları kaldır"): the car park and its parked cars are gone; the office stands there.
   // Street lamps along the sidewalk.
   const pole = mat("#3d4248", 0.5, 0.4);
-  for (const x of [-12, -4, 4, 12, 20]) {
-    box(parent, "street lamp pole", x, 1.6, 9.55, 0.1, 3.2, 0.1, pole);
-    box(parent, "street lamp arm", x, 3.15, 9.85, 0.08, 0.08, 0.7, pole);
+  const lampShift = BUILDING_Z1 - 8.1;
+  for (const x of [-12, -4, 4, 12, 20, 28]) {
+    box(parent, "street lamp pole", x, 1.6, 9.55 + lampShift, 0.1, 3.2, 0.1, pole);
+    box(parent, "street lamp arm", x, 3.15, 9.85 + lampShift, 0.08, 0.08, 0.7, pole);
     // A faint emissive the day/night cycle turns up after dusk.
-    box(parent, "street lamp head", x, 3.08, 10.2, 0.3, 0.1, 0.42,
+    box(parent, "street lamp head", x, 3.08, 10.2 + lampShift, 0.3, 0.1, 0.42,
       new THREE.MeshStandardMaterial({ color: "#fff4d0", roughness: 0.3, emissive: "#ffd890", emissiveIntensity: 0.05 }));
   }
   // Traffic: cars on all four streets, keeping to their lane, looping along the street.
   const traffic: { axis: "x" | "z"; lane: number; dir: 1 | -1; speed: number; offset: number; color: string }[] = [
-    { axis: "x", lane: 11.55, dir: 1, speed: 3.4, offset: 0, color: "#d9a238" },
-    { axis: "x", lane: 13.25, dir: -1, speed: 2.8, offset: 30, color: "#4b7a5a" },
-    { axis: "x", lane: 11.55, dir: 1, speed: 3.0, offset: 55, color: "#8e3b57" },
+    { axis: "x", lane: xRoads[0]! - 0.85, dir: 1, speed: 3.4, offset: 0, color: "#d9a238" },
+    { axis: "x", lane: xRoads[0]! + 0.85, dir: -1, speed: 2.8, offset: 30, color: "#4b7a5a" },
+    { axis: "x", lane: xRoads[0]! - 0.85, dir: 1, speed: 3.0, offset: 55, color: "#8e3b57" },
     { axis: "x", lane: -13.65, dir: -1, speed: 3.1, offset: 12, color: "#e6e6e3" },
     { axis: "x", lane: -11.95, dir: 1, speed: 2.6, offset: 64, color: "#2f6ea5" },
     { axis: "z", lane: -15.75, dir: 1, speed: 3.2, offset: 20, color: "#c0392b" },
     { axis: "z", lane: -17.45, dir: -1, speed: 2.9, offset: 70, color: "#34383d" },
-    { axis: "z", lane: 24.75, dir: 1, speed: 2.7, offset: 45, color: "#7d8c4a" },
-    { axis: "z", lane: 26.45, dir: -1, speed: 3.3, offset: 5, color: "#b7b9bc" },
+    { axis: "z", lane: zRoads[1]! - 0.85, dir: 1, speed: 2.7, offset: 45, color: "#7d8c4a" },
+    { axis: "z", lane: zRoads[1]! + 0.85, dir: -1, speed: 3.3, offset: 5, color: "#b7b9bc" },
   ];
   const moving = traffic.map((item) => {
     const car = mergeStaticMeshes(makeCar(box, item.color));
@@ -1415,15 +1304,16 @@ function addFloorAndZones(
   const slab = mat("#d9d0c0", 0.92);
   const trim = mat("#9c8a72", 0.62, 0.06);
   const width = BUILDING_X1 - BUILDING_X0;
-  box(parent, "single open-plan office floor", BUILDING_CX, -0.12, 0, width, 0.24, 16.4, slab);
-  box(parent, "floor front trim", BUILDING_CX, -0.22, 8.05, width, 0.11, 0.16, trim);
-  box(parent, "floor left trim", BUILDING_X0 + 0.08, -0.22, 0, 0.16, 0.11, 16.2, trim);
-  box(parent, "floor right trim", BUILDING_X1 - 0.08, -0.22, 0, 0.16, 0.11, 16.2, trim);
+  const depth = BUILDING_Z1 - BUILDING_Z0;
+  box(parent, "single open-plan office floor", BUILDING_CX, -0.12, BUILDING_CZ, width, 0.24, depth + 0.2, slab);
+  box(parent, "floor front trim", BUILDING_CX, -0.22, BUILDING_Z1 - 0.05, width, 0.11, 0.16, trim);
+  box(parent, "floor left trim", BUILDING_X0 + 0.08, -0.22, BUILDING_CZ, 0.16, 0.11, depth, trim);
+  box(parent, "floor right trim", BUILDING_X1 - 0.08, -0.22, BUILDING_CZ, 0.16, 0.11, depth, trim);
   for (const room of ROOMS) addRoomPanel(box, parent, textures, carpetTexture, room.x, room.z, room.sx, room.sz, room.floor);
   // Two corridors along the building and one across each end, so every door is reachable from every other.
   const aisle = mat("#cdbfa6", 0.94);
   for (const z of CORRIDOR_Z) box(parent, "main walking aisle", (INNER_X0 + INNER_X1) / 2, 0.008, z, INNER_X1 - INNER_X0, 0.015, CORRIDOR_W, aisle);
-  for (const x of END_CORRIDOR_X) box(parent, "cross walking aisle", x, 0.009, 0, ROOMS_X0 - INNER_X0, 0.016, 15.96, aisle);
+  for (const x of END_CORRIDOR_X) box(parent, "cross walking aisle", x, 0.009, BUILDING_CZ, ROOMS_X0 - INNER_X0, 0.016, depth - 0.24, aisle);
 
   const glass = new THREE.MeshStandardMaterial({ color: "#d4ebe8", transparent: true, opacity: 0.2, roughness: 0.18, metalness: 0.05, depthWrite: false });
   const frame = mat("#cfc5b4", 0.5, 0.08);
@@ -1435,35 +1325,41 @@ function addFloorAndZones(
   const cellsOf = (row: number) => Array.from({ length: COLUMNS }, (_, col) => officeCell(col, row));
   addPartition(box, parent, "x", ROW_Z0[0] + ROOM_D, ROOMS_X0, ROOMS_X1, cellsOf(0).map((cell) => gap(cell.door)), glass, frame);
   addPartition(box, parent, "x", ROW_Z0[3], ROOMS_X0, ROOMS_X1, cellsOf(3).map((cell) => gap(cell.door)), glass, frame);
+  // The front staff row has no door on its south wall (its rooms open onto the middle corridor); the bedroom has its own
+  // wall onto its corridor, with the two bedroom doors.
+  addPartition(box, parent, "x", ROW_Z0[3] + ROOM_D, ROOMS_X0, ROOMS_X1, [], glass, frame);
+  addPartition(box, parent, "x", BEDROOM.z0, BEDROOM.x0, BEDROOM.x1, BEDROOM.doors.map(gap), glass, frame);
   for (const [wallZ, row] of [[ROW_Z0[1], 1], [ROW_Z0[2] + ROOM_D, 2]] as const) {
     const onWall = (doors: readonly Door[]) => doors.filter((door) => door.wallZ === wallZ).map(gap);
     addPartition(box, parent, "x", wallZ, LOUNGE_ROOM.x0, LOUNGE_ROOM.x1, onWall(LOUNGE_ROOM.doors), glass, frame);
     addPartition(box, parent, "x", wallZ, AYAS_ROOM.x0, AYAS_ROOM.x1, onWall(AYAS_DOORS), glass, goldFrame, goldCap, ayasWall);
     addPartition(box, parent, "x", wallZ, MEETING_ROOM.x0, MEETING_ROOM.x1, onWall(MEETING_ROOM.doors), glass, frame);
-    for (const col of [1, 5]) {
+    for (const col of STAFF_MIDDLE_COLS) {
       const cell = officeCell(col, row);
       addPartition(box, parent, "x", wallZ, cell.x0, cell.x1, [gap(cell.door)], glass, frame);
     }
   }
-  for (const col of [1, 5]) addPartition(box, parent, "x", ROW_Z0[2], officeCell(col, 1).x0, officeCell(col, 1).x1, [], glass, frame);
+  for (const col of STAFF_MIDDLE_COLS) addPartition(box, parent, "x", ROW_Z0[2], officeCell(col, 1).x0, officeCell(col, 1).x1, [], glass, frame);
   for (let line = 0; line <= COLUMNS; line += 1) {
     const x = ROOMS_X0 + ROOM_W * line;
     addPartition(box, parent, "z", x, ROW_Z0[0], ROW_Z0[0] + ROOM_D, [], glass, frame);
     addPartition(box, parent, "z", x, ROW_Z0[3], ROW_Z0[3] + ROOM_D, [], glass, frame);
-    if (line === 3 || line === 4) continue;
-    const gold = line === 2 || line === 5;
+    if (line === 0 || line === COLUMNS) addPartition(box, parent, "z", x, BEDROOM.z0, BEDROOM.z1, [], glass, frame);
+    // No wall inside AYAS office; its two outer walls are the gold ones.
+    if (line > AYAS_FIRST_COL && line < AYAS_FIRST_COL + AYAS_COLS) continue;
+    const gold = line === AYAS_FIRST_COL || line === AYAS_FIRST_COL + AYAS_COLS;
     addPartition(box, parent, "z", x, ROW_Z0[1], ROW_Z0[2] + ROOM_D, [], glass, gold ? goldFrame : frame,
       gold ? goldCap : PARTITION_CAP, gold ? ayasWall : PARTITION_WALL);
   }
   // Doll-house cut: the far (left) side keeps full-height glass; the two sides facing the camera are low sills so
   // nothing tall stands between the viewer and the people inside.
-  addGlassEnclosureWallAlongZ(box, parent, BUILDING_X0 + 0.08, -8.05, 8.05, glass, frame);
+  addGlassEnclosureWallAlongZ(box, parent, BUILDING_X0 + 0.08, BUILDING_Z0 + 0.05, BUILDING_Z1 - 0.05, glass, frame);
   // Owner 2026-11-26 ("diğer yerler cam çerçeve"): the two sides facing the camera are framed glass, kept low and very
   // clear; the entrances are at the two ends of the front, where the end corridors meet the street side.
   const frontGlass = new THREE.MeshStandardMaterial({ color: "#cfe6ec", transparent: true, opacity: 0.16, roughness: 0.08, metalness: 0.1, depthWrite: false });
   const darkFrame = mat("#3b4148", 0.45, 0.35);
-  addFramedGlassWall(box, parent, "x", 8.05, BUILDING_X0 + 0.02, BUILDING_X1 - 0.02, END_CORRIDOR_X, 1.3, frontGlass, darkFrame);
-  addFramedGlassWall(box, parent, "z", BUILDING_X1 - 0.08, -8.05, 8.05, [], 0, frontGlass, darkFrame);
+  addFramedGlassWall(box, parent, "x", BUILDING_Z1 - 0.05, BUILDING_X0 + 0.02, BUILDING_X1 - 0.02, END_CORRIDOR_X, 1.3, frontGlass, darkFrame);
+  addFramedGlassWall(box, parent, "z", BUILDING_X1 - 0.08, BUILDING_Z0 + 0.05, BUILDING_Z1 - 0.05, [], 0, frontGlass, darkFrame);
 }
 
 function addBookshelf(box: ReturnType<typeof makeBoxFactory>, parent: THREE.Object3D, x: number, z: number, width: number) {
@@ -1588,7 +1484,7 @@ function addAyasOffice(
   box(parent, "owner checkpoint light", AYAS_CX + 1.5, 0.23, z1 - 0.45, 0.13, 0.08, 0.13, mat("#fff2aa", 0.32, 0.1));
   // Chandeliers instead of the staff rooms' strip lights.
   const glow = new THREE.MeshStandardMaterial({ color: "#fff3d0", emissive: "#ffd27a", emissiveIntensity: 0.8, roughness: 0.3 });
-  for (const x of [AYAS_CX - 4.2, AYAS_CX, AYAS_CX + 4.2]) {
+  for (const x of [AYAS_CX - 6.6, AYAS_CX - 2.2, AYAS_CX + 2.2, AYAS_CX + 6.6]) {
     box(parent, "chandelier cable", x, 3.55, -0.3, 0.025, 0.5, 0.025, brass);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.035, 8, 32), brass);
     ring.name = "brass chandelier ring";
@@ -1624,6 +1520,44 @@ function addLounge(
   addPlant(box, sphere, parent, LOUNGE_ROOM.cx + 0.7, LOUNGE_ROOM.z1 - 0.4);
 }
 
+/**
+ * The bedroom (yatakhane): two rows of beds lying along x, head to the left, an aisle between them; the two doors stand
+ * where a bed slot of the near row is left empty. One bed per worker, its blanket in the worker's own colour. Everything
+ * here is still, opaque and drawn with the shared box factory, so `mergeRoomStatics` bakes the 21 beds into a handful of
+ * meshes (a phone draws them for the price of a few).
+ */
+function addBedroom(
+  box: ReturnType<typeof makeBoxFactory>, sphere: ReturnType<typeof makeSphereFactory>, parent: THREE.Object3D,
+  workers: readonly WorkerSpec[],
+) {
+  const wood = mat("#7a5a3e", 0.62);
+  const sheet = mat("#f3efe8", 0.9);
+  const pillow = mat("#fbf8f2", 0.95);
+  const accentOf = new Map(workers.map((worker) => [worker.brainId, worker.accent]));
+  const blanketOf = new Map<string, THREE.MeshStandardMaterial>();
+  for (const bed of BEDS) {
+    const owner = CREW_ORDER[bed.index];
+    const accent = (owner && accentOf.get(owner)) || "#9aa4ad";
+    let blanket = blanketOf.get(accent);
+    if (!blanket) {
+      blanket = mat("#" + new THREE.Color(accent).lerp(new THREE.Color("#ffffff"), 0.18).getHexString(), 0.92);
+      blanketOf.set(accent, blanket);
+    }
+    box(parent, "bed frame", bed.x, 0.2, bed.z, BED_LENGTH, 0.26, BED_WIDTH, wood);
+    box(parent, "bed headboard", bed.x - BED_LENGTH / 2 + 0.04, 0.55, bed.z, 0.08, 0.72, BED_WIDTH, wood);
+    box(parent, "bed mattress", bed.x + 0.02, 0.38, bed.z, BED_LENGTH - 0.12, 0.2, BED_WIDTH - 0.1, sheet);
+    box(parent, "bed pillow", bed.x - BED_LENGTH / 2 + 0.34, 0.55, bed.z, 0.48, 0.12, 0.62, pillow);
+    box(parent, "bed blanket", bed.x + 0.52, 0.68, bed.z, 0.95, 0.4, BED_WIDTH - 0.12, blanket);
+  }
+  // A wardrobe in the slot the far row gives up, plants at both ends, a runner on the aisle and ceiling lights.
+  box(parent, "bedroom wardrobe", BEDROOM.wardrobeX, 1.05, BEDROOM.farRowZ + 0.1, 1.5, 2.1, 0.7, mat("#8c6a4a", 0.6));
+  box(parent, "bedroom wardrobe door line", BEDROOM.wardrobeX, 1.05, BEDROOM.farRowZ - 0.26, 0.02, 1.9, 0.02, mat("#5c4330", 0.6));
+  box(parent, "bedroom aisle runner", (BEDROOM.x0 + BEDROOM.x1) / 2, 0.034, BEDROOM.aisleZ, BEDROOM.x1 - BEDROOM.x0 - 1.6, 0.012, 0.7, mat("#a99bc0", 0.95));
+  addPlant(box, sphere, parent, BEDROOM.x0 + 0.5, BEDROOM.z1 - 0.45);
+  addPlant(box, sphere, parent, BEDROOM.x1 - 0.5, BEDROOM.z0 + 0.45);
+  for (const slot of [1, 5, 10]) addOfficeLinearLight(box, parent, BEDROOM.slotX(slot), BEDROOM.aisleZ);
+}
+
 function makeHumanWorker(
   box: ReturnType<typeof makeBoxFactory>,
   sphere: ReturnType<typeof makeSphereFactory>,
@@ -1636,6 +1570,8 @@ function makeHumanWorker(
   root.name = `worker:${spec.key}`;
   root.position.set(spec.x, FLOOR_Y, spec.z);
   root.scale.setScalar([1.16, 1.2, 1.24, 1.19, 1.22][index % 5]!);
+  // Yaw first, then the tilt of a sleeper lying down (so a tilted figure still turns about the vertical).
+  root.rotation.order = "YXZ";
   root.rotation.y = spec.homeYaw ?? Math.PI;
   parent.add(root);
 
@@ -1659,6 +1595,7 @@ function makeHumanWorker(
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.48, 14), shadowMat);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.015;
+  shadow.name = "worker contact shadow";
   root.add(shadow);
 
   const capsule = (parent: THREE.Object3D, name: string, x: number, y: number, z: number, radius: number, length: number, material: THREE.Material) => {
@@ -1885,7 +1822,7 @@ function makeHumanWorker(
     leftElbow: leftArm.elbow, rightElbow: rightArm.elbow,
     leftLeg: leftLeg.leg, rightLeg: rightLeg.leg,
     leftKnee: leftLeg.knee, rightKnee: rightLeg.knee,
-    chair, selectedRing, statusDisc, spec, stage: initialStage, stageAt: now,
+    chair, selectedRing, statusDisc, contactShadow: shadow, spec, stage: initialStage, stageAt: now,
     nextMoveAt: now + spec.firstMove + (index % 4) * 0.35,
     path: [], pathIndex: 0, gait: index * 0.7, talkStarted: false,
     taskTripsSinceBreak: 0, loungeQueued: false, tripKind: "task",
@@ -2094,6 +2031,17 @@ function computePose(worker: WorkerRig, stage: Stage, progress: number, now: num
     worker.leftElbow.rotation.x = -0.45;
     worker.rightElbow.rotation.x = -0.5;
     worker.mouth.scale.y = speaking ? 1 + Math.abs(Math.sin(now * 7 + worker.gait)) * 3 : 1;
+  } else if (stage === "lie" || stage === "sleep" || stage === "wake") {
+    // On its back, arms along the body, eyes shut, a slow breath (a sleeper never blinks or fidgets).
+    const breath = Math.sin(now * 1.25 + worker.gait);
+    worker.body.rotation.x = breath * 0.012;
+    worker.head.rotation.x = -0.05;
+    worker.leftArm.rotation.set(0.02, 0, -0.1);
+    worker.rightArm.rotation.set(0.02, 0, 0.1);
+    worker.leftElbow.rotation.x = -0.25;
+    worker.rightElbow.rotation.x = -0.25;
+    const eyesShut = stage === "sleep" ? 1 : stage === "lie" ? ease(progress) : 1 - ease(progress);
+    for (const eye of worker.eyes) eye.scale.y = Math.max(0.06, eyeOpening * (1 - eyesShut));
   } else if (stage === "lounge") {
     sitPose(worker, 1);
     worker.body.rotation.x = 0.07 + Math.sin(now * 0.55 + worker.gait) * 0.012;
@@ -2108,12 +2056,32 @@ function computePose(worker: WorkerRig, stage: Stage, progress: number, now: num
   else if (stage === "rest" || stage === "work" || stage === "meeting") worker.root.position.y = FLOOR_Y + seatOffset;
   else if (stage === "rise") worker.root.position.y = FLOOR_Y + seatOffset * (1 - ease(progress));
   else if (stage === "sit") worker.root.position.y = FLOOR_Y + seatOffset * ease(progress);
+  else if (stage === "sleep") worker.root.position.y = FLOOR_Y + sleepY(worker);
+  else if (stage === "lie") worker.root.position.y = FLOOR_Y + sleepY(worker) * ease(progress);
+  else if (stage === "wake") worker.root.position.y = FLOOR_Y + sleepY(worker) * (1 - ease(progress));
   // The walk keeps its own small step bob (set above); it used to be overwritten here.
   else if (stage !== "walk-out" && stage !== "walk-back") worker.root.position.y = FLOOR_Y;
   // The chair rolls back behind the worker: +z for the staff (facing −z), −z for AYAS (facing the room).
   const chairBack = -Math.cos(worker.spec.homeYaw ?? Math.PI) * 0.4;
   if (worker.chair) worker.chair.position.z = worker.spec.z + (stage === "rise" ? ease(progress) * chairBack : stage === "sit" ? (1 - ease(progress)) * chairBack : 0);
   return key;
+}
+
+/**
+ * Puts a sleeper between standing at the bedside (`t` 0) and lying on its bed (`t` 1): the feet slide to the bed, the
+ * body tips back onto the mattress and the head turns to the pillow. Walking up to the bed and getting up are the same
+ * move run forwards and backwards, so the two never disagree about where the sleeper stands.
+ */
+function layOnBed(worker: WorkerRig, t: number) {
+  const bed = worker.bed;
+  if (!bed) return;
+  const e = ease(t);
+  worker.root.position.x = bed.standX + (bed.x + SLEEP_FEET_DX - bed.standX) * e;
+  worker.root.position.z = bed.standZ + (bed.z - bed.standZ) * e;
+  worker.root.rotation.x = SLEEP_TILT * e;
+  const from = worker.lieYaw ?? worker.root.rotation.y;
+  const diff = Math.atan2(Math.sin(SLEEP_YAW - from), Math.cos(SLEEP_YAW - from));
+  worker.root.rotation.y = from + diff * e;
 }
 
 function facingYaw(dx: number, dz: number): number {
@@ -2154,7 +2122,6 @@ function moveOnPath(worker: WorkerRig, dt: number): boolean {
  * darkens, lamps, screens and street lights glow brighter and the wall sign lights the brick. `?saat=<0–24>` in the
  * address holds one hour (for a look at the night, or a screenshot).
  */
-const DAY_CYCLE_S = 240;
 const SKY_DAY = new THREE.Color("#e9ede6");
 const SKY_DUSK = new THREE.Color("#f1c9a2");
 const SKY_NIGHT = new THREE.Color("#1a2236");
@@ -2164,13 +2131,41 @@ const MOON = new THREE.Color("#9fb4e6");
 const HEMI_DAY = new THREE.Color("#fffaf0");
 const HEMI_NIGHT = new THREE.Color("#55648f");
 
+/** The office's one clock: the hour now (a held `?saat=` hour never moves). Lamps, sky and the sleepers all read it. */
+/** The small "z z" a sleeper wears: two letters of different size on a transparent card. */
+function makeZSignTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.textBaseline = "middle";
+    context.lineJoin = "round";
+    context.lineWidth = 6;
+    context.strokeStyle = "rgba(20, 30, 70, 0.85)";
+    context.fillStyle = "#f4f7ff";
+    context.font = "800 30px Segoe UI, Arial, sans-serif";
+    context.strokeText("z", 22, 44);
+    context.fillText("z", 22, 44);
+    context.font = "800 44px Segoe UI, Arial, sans-serif";
+    context.strokeText("z", 62, 28);
+    context.fillText("z", 62, 28);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  return texture;
+}
+
+function makeOfficeClock() {
+  const { hour, held } = startHourFrom(new URLSearchParams(window.location.search).get("saat"), new Date());
+  return { held, hourAt: (seconds: number) => officeHourAt(hour, held, seconds) };
+}
+
 function makeDayNightCycle(
   scene: THREE.Scene, renderer: THREE.WebGLRenderer, skyLight: THREE.HemisphereLight, keyLight: THREE.DirectionalLight,
-  fillLight: THREE.DirectionalLight, sign: ReturnType<typeof addWallSign>,
+  fillLight: THREE.DirectionalLight, sign: ReturnType<typeof addWallSign>, clock: ReturnType<typeof makeOfficeClock>,
 ) {
-  const held = Number.parseFloat(new URLSearchParams(window.location.search).get("saat") ?? "");
-  const startDate = new Date();
-  const startHour = Number.isFinite(held) ? ((held % 24) + 24) % 24 : startDate.getHours() + startDate.getMinutes() / 60;
   // Every lit material (lamps, screens, status lights, street lamps) keeps its day glow and gains more after dusk.
   const glowing: { material: THREE.MeshStandardMaterial; base: number }[] = [];
   const seen = new Set<THREE.Material>();
@@ -2189,12 +2184,12 @@ function makeDayNightCycle(
   let lastNight = -1;
   let lastHour = -1;
   return (now: number) => {
-    const hour = Number.isFinite(held) ? startHour : (startHour + (now / DAY_CYCLE_S) * 24) % 24;
+    const hour = clock.hourAt(now);
     if (Math.abs(hour - lastHour) < 0.004) return;
     lastHour = hour;
     const angle = ((hour - 6) / 24) * Math.PI * 2;
-    const elevation = Math.sin(angle); // 1 at noon, 0 at 06/18, −1 at midnight
-    const day = THREE.MathUtils.smoothstep(elevation, -0.12, 0.3);
+    const elevation = sunElevation(hour); // 1 at noon, 0 at 06/18, −1 at midnight
+    const day = dayAmount(hour);
     const night = 1 - day;
     const dusk = Math.max(0, 1 - Math.abs(elevation) / 0.32) * (1 - night * 0.4);
     // Sky: day blue-grey → warm at dusk/dawn → deep navy at night.
@@ -2202,7 +2197,7 @@ function makeDayNightCycle(
     // The sun crosses east → west; at night the same light is the moon, low and cool.
     const sunUp = Math.max(0.25, Math.abs(elevation));
     const across = Math.cos(angle) * (elevation >= 0 ? 1 : -1);
-    keyLight.position.set(BUILDING_CX + across * 18, 8 + sunUp * 20, 12);
+    keyLight.position.set(BUILDING_CX + across * 22, 8 + sunUp * 22, BUILDING_CZ + 12);
     sunColor.copy(MOON).lerp(SUN_DAY, day).lerp(SUN_DUSK, dusk * 0.8);
     keyLight.color.copy(sunColor);
     keyLight.intensity = THREE.MathUtils.lerp(0.42, 1.7, day);
@@ -2231,29 +2226,72 @@ function buildOfficeScene(
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#e9ede6");
   const camera = new THREE.OrthographicCamera(-12, 12, 6.75, -6.75, 0.1, 120);
-  // The camera looks at `viewTarget` from a fixed iso offset; wheel zoom and drag panning move only these two.
-  const CAMERA_OFFSET = new THREE.Vector3(18, 25, 25);
-  const HOME_VIEW = new THREE.Vector3(BUILDING_CX, 0.6, -0.4);
+  // The camera looks at `viewTarget` from an iso offset; wheel zoom and drag panning move only these two. A wide frame
+  // looks from the front corner; a tall (phone) frame looks along the building's long side so that side runs down the
+  // screen, where a portrait frame has room for it (owner 2026-11-30: "hem telefondan hem de PC'den rahatça hepsi gözüksün").
+  const CAMERA_WIDE = new THREE.Vector3(18, 25, 25);
+  const CAMERA_TALL = new THREE.Vector3(30, 28, 2);
+  const cameraOffset = CAMERA_WIDE.clone();
+  const HOME_VIEW = new THREE.Vector3(BUILDING_CX, 0.6, BUILDING_CZ);
   const viewTarget = HOME_VIEW.clone();
   // Goals the camera glides toward each frame (wheel, worker focus, double-click reset).
   const viewGoal = HOME_VIEW.clone();
   let zoomGoal = 1;
   const aimCamera = () => {
-    camera.position.copy(viewTarget).add(CAMERA_OFFSET);
+    camera.position.copy(viewTarget).add(cameraOffset);
     camera.lookAt(viewTarget);
     camera.updateMatrixWorld();
   };
   aimCamera();
+  // The size the whole building needs on screen (view-space width and height, with room for the labels above the heads).
+  const fitSize = { width: 40, height: 28 };
+  const buildingCorners: THREE.Vector3[] = [];
+  for (const x of [BUILDING_X0, BUILDING_X1]) for (const z of [BUILDING_Z0, BUILDING_Z1]) for (const y of [0, 4.2]) buildingCorners.push(new THREE.Vector3(x, y, z));
+  const fitHome = (tall: boolean) => {
+    cameraOffset.copy(tall ? CAMERA_TALL : CAMERA_WIDE);
+    HOME_VIEW.set(BUILDING_CX, 0.6, BUILDING_CZ);
+    const ahead = new THREE.Vector3(-cameraOffset.x, 0, -cameraOffset.z).normalize();
+    const side = new THREE.Vector3();
+    const upAxis = new THREE.Vector3();
+    const probe = new THREE.Vector3();
+    let minX = 0; let maxX = 0; let minY = 0; let maxY = 0;
+    for (let pass = 0; pass < 4; pass += 1) {
+      camera.position.copy(HOME_VIEW).add(cameraOffset);
+      camera.lookAt(HOME_VIEW);
+      camera.updateMatrixWorld();
+      minX = Infinity; maxX = -Infinity; minY = Infinity; maxY = -Infinity;
+      for (const corner of buildingCorners) {
+        probe.copy(corner).applyMatrix4(camera.matrixWorldInverse);
+        minX = Math.min(minX, probe.x); maxX = Math.max(maxX, probe.x); minY = Math.min(minY, probe.y); maxY = Math.max(maxY, probe.y);
+      }
+      const midX = (minX + maxX) / 2;
+      const midY = (minY + maxY) / 2;
+      if (Math.abs(midX) < 0.01 && Math.abs(midY) < 0.01) break;
+      side.setFromMatrixColumn(camera.matrixWorld, 0);
+      upAxis.setFromMatrixColumn(camera.matrixWorld, 1);
+      HOME_VIEW.addScaledVector(side, midX).addScaledVector(ahead, midY / Math.max(0.2, upAxis.dot(ahead)));
+      HOME_VIEW.y = 0.6;
+    }
+    fitSize.width = maxX - minX + 1.4;
+    fitSize.height = maxY - minY + 2.6;
+    viewTarget.copy(HOME_VIEW);
+    viewGoal.copy(HOME_VIEW);
+    zoomGoal = 1;
+    camera.zoom = 1;
+    aimCamera();
+  };
   // Bright, soft daylight: the key light sits on the camera side so the faces we see are lit, not the backs.
   const skyLight = new THREE.HemisphereLight("#fffaf0", "#b9ad98", 1.75);
   scene.add(skyLight);
   const keyLight = new THREE.DirectionalLight("#fff1dc", 1.7);
-  keyLight.position.set(BUILDING_CX + 14, 26, 12);
+  keyLight.position.set(BUILDING_CX + 14, 26, BUILDING_CZ + 12);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(4096, 4096);
-  Object.assign(keyLight.shadow.camera, { left: -24, right: 24, top: 18, bottom: -18, near: 1, far: 80 });
-  // The light aims at the middle of the widened building so its shadow box covers both ends.
-  keyLight.target.position.set(BUILDING_CX, 0, 0);
+  // A phone gets a quarter of the shadow pixels; the box covers the whole enlarged building on both.
+  const coarse = window.matchMedia("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 600;
+  keyLight.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096);
+  Object.assign(keyLight.shadow.camera, { left: -29, right: 29, top: 23, bottom: -23, near: 1, far: 90 });
+  // The light aims at the middle of the enlarged building so its shadow box covers both ends.
+  keyLight.target.position.set(BUILDING_CX, 0, BUILDING_CZ);
   scene.add(keyLight.target);
   keyLight.shadow.bias = -0.0004;
   keyLight.shadow.normalBias = 0.02;
@@ -2302,6 +2340,11 @@ function buildOfficeScene(
     const cell = worker.cell;
     if (!cell) continue;
     addDesk(box, room, cell.deskX, cell.deskZ, worker.accent, worker.desk ?? {});
+    if (worker.brainId === "depo") {
+      // The archive: a run of filing cabinets along the wall instead of one.
+      for (const dx of [-0.75, -0.1]) addFilingCabinet(box, room, cell.cx + dx, cell.z0 + 0.35, worker.accent);
+    }
+    if (worker.brainId === "beceri") addBookshelf(box, room, cell.cx - 0.95, cell.z0 + 0.26, 1.6);
     if (worker.brainId === "kostum") {
       const rail = new THREE.Group();
       rail.position.set(cell.cx + 1.85, 0, cell.z0 + 1.65);
@@ -2316,6 +2359,7 @@ function buildOfficeScene(
     addOfficeLinearLight(box, room, cell.cx, (cell.z0 + cell.z1) / 2);
   }
   addLounge(box, sphere, room, addContactShadow);
+  addBedroom(box, sphere, room, WORKERS);
   addContactShadow(room, MEETING_TABLE[0], MEETING_TABLE[1], 3.7, 1.85);
   addRug(room, MEETING_TABLE[0], MEETING_TABLE[1], 1.95, 1.7, "#9aada0");
   addMeetingTable(box, room, MEETING_TABLE[0], MEETING_TABLE[1], MEETING_ROOM.cx - 1.0);
@@ -2325,7 +2369,7 @@ function buildOfficeScene(
     addOfficeLinearLight(box, room, MEETING_ROOM.cx, z);
   }
   addAyasOffice(box, sphere, room, addContactShadow);
-  for (const x of END_CORRIDOR_X) addPlant(box, sphere, room, x, -7.5);
+  for (const x of END_CORRIDOR_X) { addPlant(box, sphere, room, x, -7.5); addPlant(box, sphere, room, x, BUILDING_Z1 - 0.6); }
 
   // Room names sit on the floor at each room's front edge (projected every frame into the overlay).
   const roomTags = ROOMS.map((item) => {
@@ -2337,7 +2381,7 @@ function buildOfficeScene(
     overlay.append(tag);
     // Staff rooms: the name sits at the front edge on the door-lane side, clear of the name tag over the seated worker.
     const dx = item.sx === ROOM_W && item.sz === ROOM_D ? 1.05 : 0;
-    return { tag, at: new THREE.Vector3(item.x + dx, 0.05, item.z + item.sz / 2 - 0.42) };
+    return { tag, slug: item.slug, at: new THREE.Vector3(item.x + dx, 0.05, item.z + item.sz / 2 - 0.42) };
   });
 
   const workerLayer = new THREE.Group();
@@ -2347,6 +2391,21 @@ function buildOfficeScene(
   for (const worker of workers) {
     mergeRigidParts(worker.root, new Set<THREE.Object3D>([worker.mouth, worker.selectedRing, worker.statusDisc]));
     if (worker.chair) mergeRigidParts(worker.chair, new Set());
+  }
+  // Every worker has its own bed. A small "z z" sign floats over a sleeper (one shared texture, one sprite each, hidden
+  // while its worker is up).
+  const zTexture = makeZSignTexture();
+  textures.push(zTexture);
+  const zMaterial = new THREE.SpriteMaterial({ map: zTexture, transparent: true, depthWrite: false, toneMapped: false });
+  const zSigns = new Map<WorkerRig, THREE.Sprite>();
+  for (const worker of workers) {
+    worker.bed = bedOf(worker.spec.brainId);
+    const sign = new THREE.Sprite(zMaterial);
+    sign.name = "sleeping z z sign";
+    sign.scale.set(0.9, 0.45, 1);
+    sign.visible = false;
+    workerLayer.add(sign);
+    zSigns.set(worker, sign);
   }
   const pairMembers = new Map<string, WorkerRig[]>();
   for (const worker of workers) {
@@ -2367,7 +2426,7 @@ function buildOfficeScene(
     tag.append(dot, name, state);
     tag.addEventListener("click", () => onSelectRef.current(worker.spec.brainId));
     overlay.append(tag);
-    return { worker, tag, state, status: "" as OfficeWorkerStatus | "" };
+    return { worker, tag, state, status: "" as OfficeWorkerStatus | "", asleep: false };
   });
   const headPoint = new THREE.Vector3();
   const projected = new THREE.Vector3();
@@ -2385,9 +2444,19 @@ function buildOfficeScene(
     lastTransform.set(element, transform);
     element.style.transform = transform;
   };
+  // Labels follow the on-screen size of one room: full names when a room is wide, short names and name-only tags when it is
+  // narrow (a phone), dots only when it is tiny; a sleeper's tag is hidden (its z z shows) unless it is selected.
+  let lastDensity = -1;
   const updateOverlay = () => {
     const width = overlayWidth;
     const height = overlayHeight;
+    const roomPixels = ROOM_W * (width / ((camera.right - camera.left) / camera.zoom));
+    const density = roomPixels >= 100 ? 0 : roomPixels >= 58 ? 1 : 2;
+    if (density !== lastDensity) {
+      lastDensity = density;
+      overlay.dataset.density = String(density);
+      for (const { tag, slug } of roomTags) tag.textContent = density === 0 ? ROOM_TAG[slug] : ROOM_TAG_SHORT[slug];
+    }
     for (const { tag, at } of roomTags) place(tag, at, width, height);
     for (const entry of workerTags) {
       const status = statusRef.current[entry.worker.spec.brainId] ?? "bekliyor";
@@ -2398,6 +2467,12 @@ function buildOfficeScene(
         const disc = entry.worker.statusDisc.material as THREE.MeshBasicMaterial;
         disc.color.set(STATUS_COLOR[status]);
         disc.opacity = status === "bekliyor" ? 0 : 0.5;
+      }
+      const asleep = entry.worker.stage === "sleep" || entry.worker.stage === "lie";
+      if (asleep !== entry.asleep) {
+        entry.asleep = asleep;
+        entry.tag.classList.toggle("is-asleep", asleep);
+        entry.state.textContent = asleep ? "uyuyor" : OFFICE_STATUS_LABEL[status];
       }
       const selected = entry.worker.spec.brainId === selectedRef.current;
       if (entry.tag.classList.contains("is-selected") !== selected) entry.tag.classList.toggle("is-selected", selected);
@@ -2413,7 +2488,8 @@ function buildOfficeScene(
     object.castShadow = !SHADOWLESS_NAME.test(object.name);
     object.receiveShadow = true;
   });
-  const applyDayNight = makeDayNightCycle(scene, renderer, skyLight, keyLight, fillLight, wallSign);
+  const clock = makeOfficeClock();
+  const applyDayNight = makeDayNightCycle(scene, renderer, skyLight, keyLight, fillLight, wallSign, clock);
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const selectable = workers.map((worker) => worker.root);
@@ -2423,13 +2499,17 @@ function buildOfficeScene(
   let previous = 0;
   let stopped = false;
   let lastSelected = selectedRef.current;
+  let lastTall: boolean | null = null;
   const clockStart = performance.now();
   const resize = () => {
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
     const aspect = width / height;
-    // A narrow (phone) frame keeps the whole office width in view instead of cutting its sides off.
-    const frustumHeight = Math.max(20.5, 36 / aspect);
+    // The frame always holds the whole building: a tall frame switches to the side view, and a change of shape (turning
+    // the phone) fits it again from the start.
+    const tall = aspect < 0.95;
+    if (tall !== lastTall) { lastTall = tall; fitHome(tall); }
+    const frustumHeight = Math.max(fitSize.height, fitSize.width / aspect);
     camera.left = (-frustumHeight * aspect) / 2;
     camera.right = (frustumHeight * aspect) / 2;
     camera.top = frustumHeight / 2;
@@ -2464,7 +2544,7 @@ function buildOfficeScene(
     worker.destination = new THREE.Vector3(to.x, FLOOR_Y, to.z);
     worker.arrivalYaw = to.yaw;
     worker.tripKind = kind;
-    worker.path = routeBetween(homeSpot(worker.spec), to, worker.root.position);
+    worker.path = routeVectors(homeSpot(worker.spec), to, worker.root.position);
     worker.pathIndex = 1;
     worker.stage = "rise";
     worker.stageAt = now;
@@ -2502,6 +2582,18 @@ function buildOfficeScene(
     worker.stageAt = now;
   };
 
+  /** Bedtime (or no work at night): the worker leaves its lounge queue and seat and walks to its own bed by the one router. */
+  const startBedTrip = (worker: WorkerRig, now: number) => {
+    worker.loungeQueued = false;
+    const queued = loungeQueue.indexOf(worker);
+    if (queued >= 0) loungeQueue.splice(queued, 1);
+    if (worker.loungeSeatIndex !== undefined) {
+      loungeAssignments.delete(worker.loungeSeatIndex);
+      worker.loungeSeatIndex = undefined;
+    }
+    startTrip(worker, now, bedSpot(worker.bed!), "bed");
+  };
+
   const startPairTalk = (worker: WorkerRig, now: number) => {
     if (worker.talkStarted) return;
     const mate = (pairMembers.get(worker.spec.pair ?? "") ?? []).find((candidate) => candidate !== worker);
@@ -2526,7 +2618,44 @@ function buildOfficeScene(
   };
 
   const updateWorker = (worker: WorkerRig, now: number, dt: number) => {
+    // Where the day/night cycle and the live status say this worker belongs: its bed (night, no work) or its desk.
+    const wantsBed = whereShouldWorkerBe({
+      hour: clock.hourAt(now), status: statusRef.current[worker.spec.brainId], slot: CREW_SLOT.get(worker.spec.brainId) ?? 0,
+    }) === "bed";
+    // A lying body tips the whole figure, so its floor ring, glow and shadow (flat discs) are hidden while it sleeps.
+    const down = worker.stage === "lie" || worker.stage === "sleep" || worker.stage === "wake";
+    worker.contactShadow.visible = !down;
+    worker.statusDisc.visible = !down;
+    worker.selectedRing.visible = !down && worker.spec.brainId === selectedRef.current;
     if (worker.stage !== "walk-out" && worker.stage !== "walk-back") turnTowardGoal(worker, dt);
+    // Work arrives (or the day starts) while the worker is still on its way to bed: it turns round.
+    if (worker.tripKind === "bed" && (worker.stage === "rise" || worker.stage === "walk-out") && !wantsBed) {
+      beginReturn(worker, now);
+      return;
+    }
+    if (worker.stage === "lie") {
+      const progress = Math.min(1, (now - worker.stageAt) / LIE_DOWN_SECONDS);
+      layOnBed(worker, progress);
+      setPose(worker, "lie", progress, now, 0);
+      if (progress >= 1) { worker.stage = "sleep"; worker.stageAt = now; }
+      return;
+    }
+    if (worker.stage === "sleep") {
+      layOnBed(worker, 1);
+      setPose(worker, "sleep", 1, now, 0);
+      if (!wantsBed) { worker.stage = "wake"; worker.stageAt = now; }
+      return;
+    }
+    if (worker.stage === "wake") {
+      const progress = Math.min(1, (now - worker.stageAt) / WAKE_UP_SECONDS);
+      layOnBed(worker, 1 - progress);
+      setPose(worker, "wake", progress, now, 0);
+      if (progress >= 1) {
+        worker.root.rotation.x = 0;
+        beginReturn(worker, now);
+      }
+      return;
+    }
     // Work given to a worker away from its desk (meeting, break, chat) calls it straight back to the desk.
     const called = statusRef.current[worker.spec.brainId];
     if ((called === "calisiyor" || called === "denetliyor" || called === "yonetiyor")
@@ -2536,6 +2665,7 @@ function buildOfficeScene(
       return;
     }
     if (worker.stage === "work" || worker.stage === "rest") {
+      if (wantsBed && worker.bed) { startBedTrip(worker, now); return; }
       const status = statusRef.current[worker.spec.brainId];
       if (status === "calisiyor" || status === "denetliyor" || status === "yonetiyor") {
         // Busy in the sample flow: stay seated and keep working; the ambient walk waits until it is over.
@@ -2574,7 +2704,12 @@ function buildOfficeScene(
       const arrived = moveOnPath(worker, dt);
       setPose(worker, "walk-out", 1, now, worker.gait);
       if (arrived) {
-        if (worker.tripKind === "meeting") {
+        if (worker.tripKind === "bed") {
+          worker.stage = "lie";
+          worker.stageAt = now;
+          worker.lieYaw = worker.root.rotation.y;
+          worker.yawGoal = undefined;
+        } else if (worker.tripKind === "meeting") {
           const seat = MEETING_SEATS[worker.meetingSeatIndex ?? 0]!;
           worker.stage = "meeting";
           worker.stageAt = now;
@@ -2667,6 +2802,22 @@ function buildOfficeScene(
       }
     }
   };
+
+  // Opening the page at night: those who belong in bed are already asleep (no crowd walking to the bedroom at first sight).
+  const fallAsleepAtOnce = (worker: WorkerRig) => {
+    worker.stage = "sleep";
+    worker.stageAt = 0;
+    worker.lieYaw = SLEEP_YAW;
+    worker.tripKind = "bed";
+    layOnBed(worker, 1);
+    setPose(worker, "sleep", 1, 0, 0);
+  };
+  for (const worker of workers) {
+    const goesToBed = whereShouldWorkerBe({
+      hour: clock.hourAt(0), status: statusRef.current[worker.spec.brainId], slot: CREW_SLOT.get(worker.spec.brainId) ?? 0,
+    }) === "bed";
+    if (goesToBed) fallAsleepAtOnce(worker);
+  }
 
   const onDoubleClick = () => { viewGoal.copy(HOME_VIEW); zoomGoal = 1; };
   const glideCamera = () => {
@@ -2833,7 +2984,14 @@ function buildOfficeScene(
     updateSelection();
     glideCamera();
     dispatchLoungeBreaks(now);
-    for (const worker of workers) updateWorker(worker, now, dt);
+    for (const worker of workers) {
+      updateWorker(worker, now, dt);
+      const sign = zSigns.get(worker);
+      if (!sign) continue;
+      const asleep = worker.stage === "sleep";
+      if (sign.visible !== asleep) sign.visible = asleep;
+      if (asleep) sign.position.set(worker.bed!.x - 0.78, 1.55 + Math.sin(now * 1.6 + worker.gait) * 0.07, worker.bed!.z - 0.05);
+    }
     if (timestamp - lastShadowAt >= SHADOW_EVERY_MS) { renderer.shadowMap.needsUpdate = true; lastShadowAt = timestamp; }
     renderer.render(scene, camera);
     updateOverlay();

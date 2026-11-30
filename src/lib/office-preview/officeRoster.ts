@@ -50,7 +50,7 @@ export interface OfficeRosterEntry {
 export type OfficeRoomSlug =
   | "yonetim" | "arastirma" | "radar" | "kurgu" | "mizah" | "kostum" | "kalite" | "tarih" | "ortam" | "yayinci"
   | "analist" | "muhasebe" | "onarim" | "gozcu" | "guvenlik" | "denetci" | "ses" | "gelistirme" | "cirak"
-  | "toplanti" | "dinlenme";
+  | "beceri" | "depo" | "toplanti" | "dinlenme" | "yatakhane";
 
 /** The link that drops the owner into the existing AYAS chat with voice started (BrainCoreConsole startConversation). */
 export const AYAS_VOICE_HREF = "/brain?panel=chat&konus=1";
@@ -117,6 +117,13 @@ export const OFFICE_ROSTER: readonly OfficeRosterEntry[] = [
   { id: "cirak", reportsTo: "gelistirici", authority: "uretir", roomSlug: "cirak", ownerGate: ["Her kod değişikliğini uygulama"],
     auditor: { name: "Kod denetçisi", questions: ["Sınav kodu gerçek değişiklikle aynı işi yapıyor mu?", "Sınırlı dosya kapsamında mı kaldı?"] },
     qualityGate: true, opens: { label: "Gelişim Merkezi", href: "/brain?panel=development" } },
+  // Owner 2026-11-30: two new workers are coming, each with its own room; both are planned, not built yet.
+  { id: "beceri", reportsTo: "ayas", authority: "uretir", roomSlug: "beceri", ownerGate: ["Yeni beceriyi canlıya alma", "Bir birimin kuralını değiştirme"],
+    auditor: { name: "Beceri denetçisi", questions: ["Beceri gerçek bir deneyime mi dayanıyor?", "Ayrı kopyada denendi, eski işleri bozdu mu?", "Hangi birimlere bağlandı?"] },
+    qualityGate: true, opens: { label: "Gelişim Merkezi", href: "/brain?panel=development" } },
+  { id: "depo", reportsTo: "ayas", authority: "okur", roomSlug: "depo", ownerGate: ["Kayıt silme", "Arşivi dışarı verme", "Saklama süresini değiştirme"],
+    auditor: { name: "Arşiv denetçisi", questions: ["Her iş eksiksiz kaydedildi mi?", "Eski kayıt sonradan değişti mi?", "Yedek geri yüklenerek denendi mi?"] },
+    qualityGate: true, opens: { label: "Sistem paneli", href: "/brain?panel=system" } },
 ];
 
 const BY_ID = new Map(OFFICE_ROSTER.map((entry) => [entry.id, entry]));
@@ -160,10 +167,14 @@ export const OFFICE_ROOMS: readonly OfficeRoom[] = [
   { slug: "onarim", name: "Onarım", summary: "Takılan adımları sabit çare listesinden kurtaran tamirci.", opens: opensOf("onarim") },
   { slug: "gelistirme", name: "Yazılım & Geliştirme · Gelişim Merkezi", summary: "Onaylı öneriler akşamları ayrı kopyada kodlanır, denetlenir ve sahibin tek tıkına bekler.", opens: { label: "Gelişim Merkezi", href: "/brain?panel=development" } },
   { slug: "cirak", name: "Çırak", summary: "Geliştiricinin yanında sınırlı dosya kapsamında kod yazan çırak.", opens: opensOf("cirak") },
+  { slug: "beceri", name: "Beceri", summary: "Sistemin deneyiminden yeni beceriler çıkaran ve her birime bağlayan çalışan; her beceri sahibin onayıyla etkinleşir.", opens: opensOf("beceri") },
+  { slug: "depo", name: "Depo · Arşiv", summary: "Yapılan her işi kaydeden, saklayan ve bulup getiren çalışan; kayıtlar yalnız eklenir.", opens: opensOf("depo") },
   { slug: "toplanti", name: "Toplantı Odası", summary: "Kurul toplantıları; boşta kalan çalışanlar burada toplanır.",
     emptyNote: "Bu odada sabit çalışan yok; boşta kalan çalışanlar sırayla buraya toplantıya gelir." },
   { slug: "dinlenme", name: "Dinlenme", summary: "İşi biten çalışanlar sırayla mola verir; iş yokken harcama sıfırdır.",
     emptyNote: "Bu odada sabit çalışan yok; işi biten çalışanlar sırayla buraya mola vermeye gelir." },
+  { slug: "yatakhane", name: "Yatakhane", summary: "Her çalışanın bir yatağı var: gece olunca ve iş yokken yatağına gidip uyur, sabah ya da iş gelince masasına döner.",
+    emptyNote: "Bu odada sabit masa yok; her çalışanın burada kendi yatağı var. Gece, işi olmayan çalışanlar buraya gelip uyur." },
 ];
 
 /** A room's page in the preview; workers of that room are listed there with their auditors. */
