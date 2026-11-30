@@ -106,6 +106,22 @@ complete: true, truncated: false }) } }, capUsd: 0 })` with `{ provider: "mock" 
 your change. Run: `npx tsc --noEmit`, `npx tsx scripts/smoke-v3-<area>.ts`, and `node scripts/lint-yerel.mjs`
 (never `npm run lint` on this machine).
 
+## Scope and root cause (before and while you change code)
+
+- Look for what already exists first (`grep` the function, the field, the word): extend it rather than add a twin.
+- List the scope before editing: who calls the code, which smokes and fixtures cover it, which config or data it reads,
+  what it exports. A new field must reach every reader of that structure (the renderer, Mixer cues, `mapActionLines`,
+  framing, labels, the vertical window, the validator) — the naval-steps wip of 27 Nov wired only the picture.
+- Fixing a bug: `grep` every caller of the function you touch and fix the cause once in the shared code, not at one
+  call site. What you grepped for is what goes into `Vaka-yakala`.
+- Moved or merged code keeps its error handling and its checks. Validation at a trust boundary, data-loss guards,
+  security and accessibility are never cut to make a change smaller.
+- No silent failures: no empty `catch {}`, no `.catch(() => [])` or default value that hides an error the caller must
+  see, no fallback to a mock or another provider on an unknown name (fail closed), a timeout on every network or child
+  process call, and an error message that names what failed.
+- A deliberate, bounded shortcut gets one comment in one form: `// shortcut: <its limit>; upgrade when <condition>`.
+- Reviewing: report a finding only with a concrete case that breaks (input, file, line); "might be cleaner" is not one.
+
 ## Traps of this machine
 
 - The repo lives under `D:\ÜRETİM`. `"ÜRETİM".toLowerCase()` becomes a different folder name (dotted i): never
@@ -168,6 +184,6 @@ Vaka-bolum: <video id, optional>
 
 ## Before you finish
 
-Summarise in Turkish what changed, in which files, and how it was tested, followed by the `Ders-…` lines and, for a
-fix, the `Vaka` block above. Keep
+Summarise in Turkish what changed, in which files, and how it was tested, then one or two lines of what was skipped,
+not checked, or is still a risk, followed by the `Ders-…` lines and, for a fix, the `Vaka` block above. Keep
 the change to the task.

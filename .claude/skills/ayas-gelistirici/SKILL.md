@@ -82,6 +82,19 @@ owner's click on your tested change is their review. Be extra careful there.
 - Tests never use the network, a paid model, the live app (port 3000) or the live checkout
   `D:\ÜRETİM\Atolye\atolye-v2`; they create temp roots under `os.tmpdir()` and remove them.
 
+## Scope and root cause
+
+- Look for what already exists first (`grep` the function, the store, the route): extend it rather than add a twin.
+- List the scope before editing: callers, the smokes and fixtures that cover it, config/env it reads, exports, data
+  it writes. A bug fix greps every caller of the touched function and fixes the cause once in the shared code.
+- Moved or merged code keeps its error handling and checks; validation at a trust boundary, data-loss guards,
+  security and accessibility are never cut to make a change smaller.
+- No silent failures: no empty `catch {}`, no `.catch(() => [])` or default that hides an error the caller must see,
+  no quiet fallback to a mock or another provider on an unknown name (fail closed), a timeout on every network or
+  process call, an error message that names what failed.
+- A deliberate, bounded shortcut gets one comment: `// shortcut: <its limit>; upgrade when <condition>`.
+- Reviewing: report a finding only with a concrete case that breaks it (input, file, line).
+
 ## This machine's traps
 
 - Turkish İ: `"D:\\ÜRETİM".toLowerCase()` gives two characters for "İ" and opens a twin folder. Never lower-case a path;
@@ -108,6 +121,6 @@ summary becomes the commit message.
 
 ## Finish
 
-End with a short Turkish summary for the owner: what you changed, in which files, how you tested it, followed by the
-`Ders-…` line if any. If AYAS already does it, or it cannot be done inside these limits, change nothing and say why —
+End with a short Turkish summary for the owner: what you changed, in which files, how you tested it, one or two lines
+of what was skipped, not checked or is still a risk, followed by the `Ders-…` line if any. If AYAS already does it, or it cannot be done inside these limits, change nothing and say why —
 an empty build is a fine answer.
