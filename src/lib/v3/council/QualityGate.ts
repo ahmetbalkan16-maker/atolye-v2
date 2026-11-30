@@ -240,6 +240,8 @@ const ROW_RULES: readonly RowRule[] = [
   { test: /^Açılış resmi:/, stage: "kurgu", area: "kanca", weight: 2 },
   // Told moves shown on their own line (owner, 27 Nov 2026: "anlatılanla senkronize; aynı anda değil, anlatılana göre").
   { test: /^Anlatım–harita senkronu:/, stage: "sahneler", area: "harita", weight: 3 },
+  // Stock AI phrasing in the narration (owner goal 30 Nov 2026, SlopCheck): a small deduction in the story area, never a blocker.
+  { test: /^Yapay zekâ kalıpları:/, stage: "senaryo", area: "hikaye", weight: 1 },
   { test: /^Soru başlık:/, stage: "senaryo", area: "tutma" },
   { test: /^Sahne planı/, stage: "sahneler", area: "hikaye" },
   { test: /^Short açılışı/, stage: "animasyon", area: "kanca" },

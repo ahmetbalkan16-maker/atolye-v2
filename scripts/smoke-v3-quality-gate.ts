@@ -4,6 +4,8 @@
  * for a phone, text under the Shorts player found, and a blocked video kept from YouTube unless the director overrides.
  * Pure, no network, no model.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import assert from "node:assert/strict";
 import { detectAyasVideoIntent } from "../src/lib/ayas/AyasVideoOrder";
 import { shortsUiCover, shortsUiFaults } from "../src/lib/v3/council/LayoutCheck";
@@ -160,6 +162,19 @@ scenario("the narrator over the music, from the mixer's stems: the dialogue-mute
   assert.ok(muted.includes("[dlg]volume=0[dlgm]"), "assert.ok(muted.includes(\"[dlg]volume=0[dlgm]\"))");
   assert.ok(muted.at(-1)!.startsWith("[dlgm][ducked][fx]amix"), "assert.ok(muted.at(-1)!.startsWith(\"[dlgm][ducked][fx]amix\"))");
   assert.deepEqual(mixGraph(g).filter((c) => !c.includes("dlgm")), mixGraph(g), "the normal mix is unchanged");
+});
+
+scenario("stock AI phrasing in the narration is a one-point deduction in the story area, never a blocker (unslop, 30 Nov 2026)", () => {
+  const row = qcRowCheck("- [ ] Yapay zekâ kalıpları: 2 kalıp satırda — s3 2. satır (\"a testament to\": \"a testament to\")", true)!;
+  assert.deepEqual([row.known, row.area, row.stage, row.weight, row.ok, row.block], [true, "hikaye", "senaryo", 1, false, undefined]);
+  assert.equal(qcRowCheck("- [x] Yapay zekâ kalıpları: anlatımda hazır yapay zekâ kalıbı yok", false)!.ok, true);
+  const story = (ok: boolean) => scoreGate([{ stage: row.stage, area: row.area, ok, weight: row.weight, text: row.text }]).areas.find((a) => a.area === "hikaye")!;
+  assert.equal(story(false).score, 9, "one failed row costs one point of ten");
+  assert.equal(story(true).score, 10);
+  assert.equal(scoreGate([{ stage: row.stage, area: row.area, ok: false, weight: row.weight, text: row.text }]).blockers.length, 0, "it never blocks publishing");
+  // The producer writes the row from the episode's own hits, outside the retouch cut-fault count.
+  const producer = readFileSync(path.join(process.cwd(), "scripts", "atolye-v3.ts"), "utf8");
+  assert.match(producer, /row\(!h\.length, `Yapay zekâ kalıpları:[^\n]*, false\)\)\(slopHits\(episode\)\)/);
 });
 
 console.log(`PASS (${scenarios} scenarios)`);

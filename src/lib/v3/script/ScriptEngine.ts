@@ -9,6 +9,7 @@ import { addToldCrowds, crowdProblems } from "./CrowdRules";
 import { hookFollowProblems, splitHookFollow } from "./HookFollow";
 import { questionFirst, questionProblems } from "./QuestionTitle";
 import { backstoryProblems } from "./ShortOpening";
+import { slopProblems } from "./SlopCheck";
 import { storyRuleProblems } from "./StoryRules";
 import { addToldStrengths } from "./ToldNumbers";
 import { fixFieldLimits, normalizeDraft } from "./DraftNormalizer";
@@ -680,7 +681,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // 2026 told 3 minutes in six character scenes and three still maps); a Short is asked its own (~70% map).
     // A Short's opening (the hook, the line after it, the first action) is asked first, beside errors too (openingProblems).
     const opening = shortShares ? draftOpeningProblems(value) : [];
-    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
+    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
   };
   let raw = first.result.content;
   let state = check(raw);
@@ -767,7 +768,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     }
     // A longer script that loses what the map rules won is no better: they are not asked again after these rounds.
     const opening = shortShares ? openingProblems(written).length : 0;
-    const before = mapProblems(written, rules).length + shareProblems(written, shortShares).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
+    const before = mapProblems(written, rules).length + shareProblems(written, shortShares).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + slopProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
     // A longer script that brings an opening fault back is not taken while the script is near its band (23 Nov 2026).
     const openingAfter = revised.quality.filter((q) => OPENING_ASK.test(q));
     if (openingAfter.length > opening && spokenWords(written) >= targetWords * band[0] * FAR_SHORT_SHARE) {
