@@ -125,6 +125,25 @@ politikaları (answer/1311392). Kategori seçici her konuya bir `reklamRiski` ve
   çizdiğimiz özgün karakterler, her videonun kendi odağı, aynı intro/outro. → Kategori tarifleri yapıyı videodan
   videoya değiştirmeli (aynı 4 sahne kalıbı her konuda tekrar etmemeli); anlatıcı finans/sağlık tavsiyesi vermez.
 
+## Sahibin kesin kuralları (30 Kas 2026) — Perşembe işine eklendi
+
+> "Para kazanmayı engelleyecek paylaşımlar yapılmayacak; ben söylersem bile AYAS bunu açıkça bana bildirecek ve başka
+> konu isteyecek. Shorts hazırlarken buradaki kurallara mutlaka uyulacak, YouTube her zaman kontrol edilecek. Depoda
+> yapılan iş tekrar yapılmayacak, kayıtlar tutulacak."
+
+**Bugün yapılan (veri, kod değil):** `content/v3/owner-kurallari.json`'a iki kural — `arastirma` (para kazandırmayan
+konu sahip istese de alınmaz; sebebi söylenir, iki güvenli konu önerilir) ve `kalite` (reklamverene uygun olmayan
+Short başarısız sayılır). Her üretimin başında beyinlerin hafızasına yazılır; toplu canlıya almadan sonra etkili olur.
+
+**Perşembe kurulacak (kod):**
+
+| İş | Nerede | Kanıt |
+|---|---|---|
+| **Para kazanma kapısı:** sipariş alınırken (AYAS sohbeti + `yapim.ts siparis`) konu `reklamRiski` ile ölçülür; `yasak` → sipariş **açılmaz**, AYAS sahibe açıkça sebebini yazar ve iki güvenli konu önerir; sahibin ısrarı kapıyı açmaz | `orders/` sipariş girişi, AYAS V3 sipariş eylemi | smoke: Ukrayna savaşı / infaz konusu reddedilir, Eyfel kabul edilir |
+| **Short uyum denetimi:** kalite kapısına reklamverene uygunluk satırı (infaz/işkence/kan görüntüsü, kanlı kapak, kurban esprisi, tavsiye) ve "son N videoyla aynı yapı" ölçüsü; başarısızsa YouTube onayı engellenir | kalite kapısı + `PublishApproval` | smoke |
+| **YouTube her zaman kontrol:** (a) yükleme öncesi ve sonrası API ile durum, kısıt, telif/yaş sınırı ve `madeForKids` okunur; (b) politika sayfaları (answer/6162278, /1311392, Shorts kuralları) boşta döngüde haftada bir okunur, değişiklik varsa sahibe bildirilir ve kurallar güncellenir | `publish/YoutubeAnalytics` + araştırma döngüsü | smoke (ağsız sahte cevap) |
+| **Depoda olan iş tekrar yapılmaz:** sipariş ve her adım başlamadan `depo` + `_kutuphane` sorgulanır — aynı konu daha önce yapıldıysa sahibe söylenir; bulunmuş dönem görseli, araştırma, harita, kostüm parçası yeniden aranmaz, kaydı yeniden kullanılır; her yeniden kullanım ve her yeni iş depoya kayıt düşer | `scripts/v3/depo.ts`, `depo/`, konu çözümü + görsel adımı | smoke: ikinci aynı sorgu ağa çıkmaz |
+
 ## Sahibin kararları (30 Kas 2026)
 
 1. **Kategori seti açık:** "Kanalımızı bozmayacak, onu viral bir kanal hâline getirecek her konu olabilir." İlk 6
