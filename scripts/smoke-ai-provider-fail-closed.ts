@@ -21,9 +21,9 @@ scenario("unset, blank and mock resolve to the mock default", () => {
 });
 
 scenario("known providers resolve, case and spaces forgiven", () => {
-  assert.equal(resolveAiProviderName(env("openai")), "openai");
-  assert.equal(resolveAiProviderName(env(" Ollama ")), "ollama");
-  assert.equal(resolveAiProviderName(env("openrouter")), "openrouter");
+  assert.equal(resolveAiProviderName(env("openai")), "openai", "assert.equal(resolveAiProviderName(env(\"openai\")), \"openai\")");
+  assert.equal(resolveAiProviderName(env(" Ollama ")), "ollama", "assert.equal(resolveAiProviderName(env(\" Ollama \")), \"ollama\")");
+  assert.equal(resolveAiProviderName(env("openrouter")), "openrouter", "assert.equal(resolveAiProviderName(env(\"openrouter\")), \"openrouter\")");
 });
 
 scenario("an unknown or misspelled name throws AI_PROVIDER_UNKNOWN, never a silent mock", () => {
@@ -31,7 +31,7 @@ scenario("an unknown or misspelled name throws AI_PROVIDER_UNKNOWN, never a sile
     assert.throws(() => resolveAiProviderName(env(v)), (e: unknown) => e instanceof AiProviderConfigError && e.code === "AI_PROVIDER_UNKNOWN" && e.message.includes(v));
     assert.equal(tryResolveAiProviderName(env(v)), undefined, "the reporting reader gets undefined");
   }
-  assert.equal(tryResolveAiProviderName(env("ollama")), "ollama");
+  assert.equal(tryResolveAiProviderName(env("ollama")), "ollama", "assert.equal(tryResolveAiProviderName(env(\"ollama\")), \"ollama\")");
 });
 
 scenario("the live getter and the router read the process value and fail closed too", () => {
@@ -41,7 +41,7 @@ scenario("the live getter and the router read the process value and fail closed 
     assert.throws(() => aiProviderConfig.provider, /AI_PROVIDER_UNKNOWN/);
     assert.throws(() => new AIRouter().getProvider(), /AI_PROVIDER_UNKNOWN/);
     process.env.AI_PROVIDER = "mock";
-    assert.ok(new AIRouter().getProvider());
+    assert.ok(new AIRouter().getProvider(), "assert.ok(new AIRouter().getProvider())");
     assert.throws(() => new AIRouter().getProvider("nonsense" as ProviderName), /AI_PROVIDER_UNKNOWN/);
   } finally {
     if (before === undefined) delete process.env.AI_PROVIDER;
