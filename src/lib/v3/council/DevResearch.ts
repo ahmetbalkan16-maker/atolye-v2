@@ -47,6 +47,7 @@ import { scopeOf } from "./DevQueue";
 import { develop, type DeveloperDeps } from "./Developer";
 import type { Embedder } from "./ExperienceMemory";
 import { cachedVectors, nearestByMeaning, vectorFile } from "./MeaningCache";
+import { isSkillProposal } from "../skills/SkillProposal";
 import type { DevProposal } from "./SelfImprovement";
 
 /**
@@ -342,7 +343,7 @@ export async function researchJob(p: DevProposal, d: ResearchDeps): Promise<DevG
 export async function researchQueue(proposals: readonly DevProposal[], d: ResearchDeps, max = 3): Promise<string[]> {
   const done: string[] = [];
   // Only the V3 studio's jobs: the developer brain knows no main-AYAS code (its research would be a paid wrong guess).
-  for (const p of proposals.filter((x) => scopeOf(x) === "v3" && (x.durum === "onaylandi" || x.durum === "yapilamadi"))) {
+  for (const p of proposals.filter((x) => !isSkillProposal(x) && scopeOf(x) === "v3" && (x.durum === "onaylandi" || x.durum === "yapilamadi"))) {
     if (done.length >= max) break;
     if (!(await needsResearch(d.workRoot, p))) continue;
     const g = await researchJob(p, d);

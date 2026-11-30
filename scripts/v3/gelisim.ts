@@ -3,7 +3,7 @@
  * watcher (`yapim.ts izle`) runs a cycle by itself when no order waits and the pause since the last one is over; a cycle
  * stops at the next task when an order comes in.
  *
- *   npx tsx scripts/v3/gelisim.ts dongu [--zorla] [--yalniz istekler,karsilastir,oneriler,benzer,pekistir,sinav,ayar,ogren,arastir,gelistir]
+ *   npx tsx scripts/v3/gelisim.ts dongu [--zorla] [--yalniz istekler,karsilastir,oneriler,benzer,pekistir,sinav,ayar,ogren,beceri,arastir,gelistir]
  *   npx tsx scripts/v3/gelisim.ts birlestir                # the same want in other words → counted on the earlier one
  *   npx tsx scripts/v3/gelisim.ts durum                    # last cycles, exams, the brains' own changes
  *   npx tsx scripts/v3/gelisim.ts oneriler                 # code proposals for the owner (Gelişim Merkezi)
@@ -31,6 +31,7 @@ import { developerLock } from "../../src/lib/v3/council/Developer";
 import { developerWindow, nextJob } from "../../src/lib/v3/council/DevQueue";
 import { learnAyasCode, learnCommitLessons, learnRefs } from "../../src/lib/v3/council/CommitLessons";
 import { learnFromCommits, researchQueue, runDevJob } from "../../src/lib/v3/council/DevResearch";
+import { runSkillCycle, syncSkillDecisions } from "../../src/lib/v3/skills/SkillCycle";
 import { allLessons, forgetSource, forgetWhere, remember } from "../../src/lib/v3/council/ExperienceMemory";
 import { localEmbedder } from "../../src/lib/v3/council/MeaningCache";
 import { mergeParaphrasedProposals } from "../../src/lib/v3/council/ProposalMerge";
@@ -184,6 +185,14 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     const extra = `; ${taught.ozet}; ${ayas.ozet}`;
     if (!r.okunan && !taught.ders && !taught.vaka && !ayas.kod && !exam.yapildi) return skip(`${r.ozet}${extra}; yazma sınavı: ${exam.satir}`);
     return ok(`${r.okunan ? `${r.ozet}; ${readiness(await listGrades(paths.workRoot)).ozet}` : r.ozet}${extra}; yazma sınavı: ${exam.satir}`);
+  }
+  if (task === "beceri") {
+    // The Beceri agent (owner, 30 Nov 2026): trials that are over are settled, and at most one skill draft is written out of
+    // the cases that keep coming back — by a template, no model, free; the owner activates it (Gelişim Merkezi card or
+    // `beceri.ts onayla`). A failure here is reported as this task's error and never stops the cycle.
+    const r = await runSkillCycle({ repoRoot: paths.repoRoot, workRoot: paths.workRoot });
+    const line = r.satirlar.filter((l) => !l.startsWith("aday ") || r.degisti).slice(0, 4).join(" · ");
+    return r.degisti ? ok(line) : skip(line || "yapılacak iş yok");
   }
   if (task === "arastir") {
     // By day the developer brain researches what waits for the evening (its guess is written before Claude builds).
@@ -527,6 +536,9 @@ async function cycle(paths: V3Paths): Promise<CycleRecord> {
   try {
     const only = arg("--yalniz")?.split(",").map((s) => s.trim()) as CycleTask[] | undefined;
     const cycles = await listCycles(paths.workRoot);
+    // The owner's decisions on skill cards (ONAYLA / REDDET in Gelişim Merkezi) are carried out at every cycle, whatever the
+    // 24-hour task says: cheap, model-free and idempotent; a failure is logged and never breaks the cycle.
+    await syncSkillDecisions(paths.workRoot).then((l) => l.forEach((x) => log(`  beceri: ${x}`))).catch((e: Error) => log(`  beceri kartları işlenemedi: ${e.message.slice(0, 200)}`));
     for (const task of CYCLE_TASKS) {
       if (only && !only.includes(task)) continue;
       if (!process.argv.includes("--zorla") && !taskDue(cycles, task)) continue;

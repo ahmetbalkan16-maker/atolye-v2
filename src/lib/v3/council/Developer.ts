@@ -7,7 +7,16 @@ import { runProcess } from "../util/Proc";
 import { BRAIN_NAMES } from "./Council";
 import { ayasPastChanges, similarCaseLines } from "./DevBrain";
 import { attemptProblems, AYAS_DEVELOPER_RULES, ayasTaskPacket, DEVELOPER_RULES, type DevJob, forbiddenChanges, LIMIT_PROBLEM, measuredFaults, scopeOf, taskPacket, usageLimitUntil } from "./DevQueue";
+import { activeSkillLines } from "../skills/SkillStore";
 import { type DevProposal, improvementDir, listProposals, updateProposal } from "./SelfImprovement";
+
+/**
+ * The rules of the studio's own active skills (Beceri agent) a job's words call for. A job must not fail for advice it could
+ * not read, so a broken skills folder gives none (SkillStore.readActive lists what it skipped; `beceri.ts liste` shows it).
+ */
+async function studioSkills(workRoot: string, text: string): Promise<string[]> {
+  return activeSkillLines(workRoot, text).catch(() => []);
+}
 
 /**
  * The studio's developer (DevQueue): builds one approved proposal in a git worktree of its own, branched from the
@@ -260,12 +269,12 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
     let packet: string;
     // Every job also gets the most similar past cases (symptom → cause → fix → files; the case library, no model).
     // An AYAS job also gets how the nearest past AYAS changes were done (the developer brain's Git-read code memory).
-    if (kapsam === "ayas") packet = ayasTaskPacket(p, p.is, undefined, await similarCaseLines(d.workRoot, `${p.baslik} ${p.neden}`)) + (await ayasPastChanges(d.workRoot, `${p.baslik} ${p.neden}`).catch(() => ""));
+    if (kapsam === "ayas") packet = ayasTaskPacket(p, p.is, undefined, await similarCaseLines(d.workRoot, `${p.baslik} ${p.neden}`), await studioSkills(d.workRoot, `${p.baslik} ${p.neden}`)) + (await ayasPastChanges(d.workRoot, `${p.baslik} ${p.neden}`).catch(() => ""));
     else {
       // The exact faults behind the idea: what its productions measured for this brain (their KURUL.md).
       const kurul = await Promise.all(p.kaynaklar.map((id) => fs.readFile(path.join(d.workRoot, "bolumler", id, "KURUL.md"), "utf8").catch(() => "")));
       const measured = [...new Set(kurul.flatMap((t) => measuredFaults(t, BRAIN_NAMES[p.beyin] ?? p.beyin)))].slice(0, 8);
-      packet = taskPacket(p, p.is, d.research, measured, await similarCaseLines(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")));
+      packet = taskPacket(p, p.is, d.research, measured, await similarCaseLines(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")), await studioSkills(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")));
     }
     await fs.writeFile(path.join(record, `gorev-${job.deneme}.md`), packet);
     d.log(`  geliştirici: "${p.baslik}"${kapsam === "ayas" ? " (ana AYAS)" : ""} — ${dir} içinde ${yazan === "cirak" ? "çırak" : "Claude"} çalışıyor (deneme ${job.deneme})`);

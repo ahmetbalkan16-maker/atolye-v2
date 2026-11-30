@@ -1,5 +1,6 @@
 import { type AyasCodeBuild, type AyasCodeScope, ayasCodeLaneRefusals, isAyasCodeBuildShape } from "../../brain/autonomy/AyasCodeChangeLane";
 import { BRAIN_NAMES } from "./Council";
+import { isSkillProposal } from "../skills/SkillProposal";
 import type { DevProposal } from "./SelfImprovement";
 
 /**
@@ -133,7 +134,8 @@ export const waitingForLimit = (p: Pick<DevProposal, "is">, now = Date.now()) =>
  */
 export function nextJob(proposals: readonly DevProposal[], now = Date.now(), env: Readonly<Record<string, string | undefined>> = process.env): DevProposal | undefined {
   if (proposals.some((p) => p.durum === "onaylandi" && waitingForLimit(p, now))) return undefined;
-  const open = proposals.filter((p) => scopeOf(p) === "v3" || ayasScopeEnabled(env));
+  // A skill card (Beceri ajanı) is advice waiting for the owner, never a development job.
+  const open = proposals.filter((p) => !isSkillProposal(p) && (scopeOf(p) === "v3" || ayasScopeEnabled(env)));
   const approved = open.filter((p) => p.durum === "onaylandi" && !waitingForLimit(p, now)).sort((a, b) => (a.karar?.tarih ?? a.tarih).localeCompare(b.karar?.tarih ?? b.tarih));
   if (approved[0]) return approved[0];
   return open.find((p) => p.durum === "yapilamadi" && (p.is?.deneme ?? 0) < MAX_DEV_TRIES && now - Date.parse(p.is?.bitis ?? p.tarih) >= RETRY_AFTER_MS);
@@ -240,8 +242,21 @@ export function pastCasesSection(cases?: readonly string[]): string {
   return list.length ? `\nSIMILAR PAST CASES (how such a problem was found and solved before — check whether this is the same, reuse what worked):\n${list.join("\n").slice(0, 3_000)}` : "";
 }
 
+/** The most characters of the skills section in a job packet. */
+export const BECERI_SECTION_CHARS = 2_000;
+
+/**
+ * The studio's own skills a job is handed (Beceri agent, owner-approved 30 Nov 2026): the rules of the ACTIVE skills whose
+ * trigger words the task shows (SkillStore.activeSkillLines), advice the studio wrote from its own recurring cases and
+ * the owner switched on. Bounded: at most 2000 characters, and nothing at all when no skill fits.
+ */
+export function beceriSection(lines?: readonly string[]): string {
+  const list = (lines ?? []).filter((l) => l.trim());
+  return list.length ? `\nSTUDIO SKILLS (advice from our own recurring cases, switched on by the owner — it widens nothing this job may change):\n${list.join("\n")}`.slice(0, BECERI_SECTION_CHARS) : "";
+}
+
 /** The task for one main-AYAS job: the owner's request or what AYAS measured, and why the last try was thrown away. */
-export function ayasTaskPacket(p: Pick<DevProposal, "id" | "baslik" | "neden" | "kaynaklar" | "kaynakTuru" | "karar">, previous?: Pick<DevJob, "sorunlar">, measured?: readonly string[], cases?: readonly string[]): string {
+export function ayasTaskPacket(p: Pick<DevProposal, "id" | "baslik" | "neden" | "kaynaklar" | "kaynakTuru" | "karar">, previous?: Pick<DevJob, "sorunlar">, measured?: readonly string[], cases?: readonly string[], skills?: readonly string[]): string {
   const lead = p.kaynakTuru === "istek" ? "The owner asked AYAS for this, in their own words" : p.kaynakTuru === "olcum" ? "AYAS measured this fault in itself" : "AYAS raised this improvement and the owner approved it";
   return `AYAS GELİŞTİRME İŞİ ${p.id}
 ${lead}:
@@ -249,7 +264,7 @@ TITLE: ${p.baslik}
 REQUEST / WHY: ${p.neden}
 SOURCES: ${p.kaynaklar.join(", ") || "—"}${measured?.length ? `\nWHAT WAS MEASURED (start from it):\n${measured.map((m) => `- ${m}`).join("\n")}` : ""}${p.karar?.not ? `\nOWNER'S NOTE: ${p.karar.not}` : ""}${
     attemptProblems(previous?.sorunlar).length ? `\nTHE LAST ATTEMPT WAS THROWN AWAY BECAUSE: ${attemptProblems(previous?.sorunlar).join(" | ")}` : ""
-  }${pastCasesSection(cases)}
+  }${pastCasesSection(cases)}${beceriSection(skills)}
 
 First find out whether AYAS already does this (search src/, app/ and scripts/; read the newest entries of
 ATOLYE_CHECKPOINT.md — \`grep -n "^## " ATOLYE_CHECKPOINT.md\` — and docs/): if it does, change nothing and say so. Otherwise
@@ -280,7 +295,7 @@ export function measuredFaults(kurul: string, brainName: string, max = 8): strin
  * (measuredFaults); with the developer brain's research note (DevBrain) when it made one — a head start for Claude,
  * marked as an apprentice's guess; and the most similar past cases (pastCasesSection).
  */
-export function taskPacket(p: Pick<DevProposal, "id" | "beyin" | "baslik" | "neden" | "kaynaklar" | "kaynakTuru" | "karar">, previous?: Pick<DevJob, "sorunlar">, research?: string, measured?: readonly string[], cases?: readonly string[]): string {
+export function taskPacket(p: Pick<DevProposal, "id" | "beyin" | "baslik" | "neden" | "kaynaklar" | "kaynakTuru" | "karar">, previous?: Pick<DevJob, "sorunlar">, research?: string, measured?: readonly string[], cases?: readonly string[], skills?: readonly string[]): string {
   return `ATÖLYE V3 GELİŞTİRME İŞİ ${p.id}
 The owner approved this development proposal of the ${BRAIN_NAMES[p.beyin] ?? p.beyin} (${p.kaynakTuru === "olcum" ? "a fault the brains measured" : "an idea the brains raised"}):
 TITLE: ${p.baslik}
@@ -289,7 +304,7 @@ RAISED BY THE PRODUCTIONS: ${p.kaynaklar.join(", ") || "—"}${
     measured?.length ? `\nWHAT THOSE PRODUCTIONS MEASURED FOR THIS BRAIN (the exact fault behind the title — start from it):\n${measured.map((m) => `- ${m}`).join("\n")}` : ""
   }${p.karar?.not ? `\nOWNER'S NOTE: ${p.karar.not}` : ""}${
     attemptProblems(previous?.sorunlar).length ? `\nTHE LAST ATTEMPT WAS THROWN AWAY BECAUSE: ${attemptProblems(previous?.sorunlar).join(" | ")}` : ""
-  }${pastCasesSection(cases)}
+  }${pastCasesSection(cases)}${beceriSection(skills)}
 
 First find out whether the studio already does this (search src/lib/v3 and scripts/v3; read docs/v3/FAZ_RAPORLARI.md): if it
 does, change nothing and say so in your summary. Otherwise build the smallest change that does what the proposal asks,

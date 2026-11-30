@@ -147,7 +147,7 @@ async function context(d: ResearchDeps, input: { readonly id: string; readonly g
     semboller: [...new Set([...(input.extraNames ?? []), ...(guess.semboller ?? [])])],
     benzer,
     dersler: relevantLessons(await listLessons(d.workRoot), input.gorev, 8).map((l) => l.metin),
-    rehber: skillsText(pickSkills(await listSkills(d.repoRoot), input.gorev, dosyalar)),
+    rehber: skillsText(pickSkills(await listSkills(d.repoRoot, d.workRoot), input.gorev, dosyalar)),
   };
 }
 
