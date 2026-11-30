@@ -76,12 +76,28 @@ export function frameStats(rgb: Uint8Array, w = PIXEL_W, h = PIXEL_H, outW = 192
   return { sea: sea / (w * h), dark: dark / (w * h), ...(band ? { band } : {}) };
 }
 
-/** Every frame of `video` (or of `from`–`to` seconds) at `fps`, measured. */
-export async function scanVideo(ffmpeg: string, video: string, opts: { readonly fps: number; readonly width?: number; readonly height?: number; readonly from?: number; readonly to?: number }): Promise<{ t: number; s: PixelStats }[]> {
+/** Mean absolute difference of two shrunk RGB frames, 0..255 (every byte counts the same): how much the picture moved between them. */
+export function frameDiff(a: Uint8Array, b: Uint8Array): number {
+  const n = Math.min(a.length, b.length);
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += Math.abs(a[i]! - b[i]!);
+  return n ? sum / n : 0;
+}
+
+/** One scanned frame: its time, its measures and `diff`, its difference from the frame before (none for the first). */
+export interface ScannedFrame {
+  readonly t: number;
+  readonly s: PixelStats;
+  readonly diff?: number;
+}
+
+/** Every frame of `video` (or of `from`–`to` seconds) at `fps`, measured, each with its difference from the frame before. */
+export async function scanVideo(ffmpeg: string, video: string, opts: { readonly fps: number; readonly width?: number; readonly height?: number; readonly from?: number; readonly to?: number }): Promise<ScannedFrame[]> {
   const from = opts.from ?? 0;
   const args = ["-v", "error", ...(opts.from !== undefined ? ["-ss", from.toFixed(3)] : []), ...(opts.to !== undefined ? ["-t", (opts.to - from).toFixed(3)] : []), "-i", video, "-vf", `fps=${opts.fps},scale=${PIXEL_W}:${PIXEL_H}:flags=area,format=rgb24`, "-f", "rawvideo", "pipe:1"];
   const size = PIXEL_W * PIXEL_H * 3;
-  const out: { t: number; s: PixelStats }[] = [];
+  const out: ScannedFrame[] = [];
+  let prev: Uint8Array | undefined;
   await new Promise<void>((resolve, reject) => {
     const child = spawn(ffmpeg, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     let pending: Buffer = Buffer.alloc(0);
@@ -89,7 +105,9 @@ export async function scanVideo(ffmpeg: string, video: string, opts: { readonly 
     child.stdout.on("data", (d: Buffer) => {
       pending = pending.length ? Buffer.concat([pending, d]) : d;
       while (pending.length >= size) {
-        out.push({ t: from + out.length / opts.fps, s: frameStats(pending.subarray(0, size), PIXEL_W, PIXEL_H, opts.width, opts.height) });
+        const frame = pending.subarray(0, size);
+        out.push({ t: from + out.length / opts.fps, s: frameStats(frame, PIXEL_W, PIXEL_H, opts.width, opts.height), ...(prev ? { diff: frameDiff(prev, frame) } : {}) });
+        prev = frame;
         pending = pending.subarray(size);
       }
     });
@@ -101,7 +119,7 @@ export async function scanVideo(ffmpeg: string, video: string, opts: { readonly 
 }
 
 export interface PixelFault {
-  readonly tur: "serit" | "zemin" | "karanlik";
+  readonly tur: "serit" | "zemin" | "karanlik" | "sicrama";
   readonly from: number;
   readonly to: number;
   readonly ayrinti: string;
@@ -181,4 +199,43 @@ export function pixelFaults(frames: readonly { t: number; s: PixelStats }[], ski
     closeFlash();
   }
   return faults.sort((a, b) => a.from - b.from);
+}
+
+/** A frame whose change from the one before is under this is never a pop (0..255 scale). */
+export const POP_MIN_DIFF = 4;
+/** A pop is this many times the typical change around it, plus one. */
+export const POP_MULT = 3;
+/** Frames in the rolling median of the changes (centred). */
+export const POP_WINDOW = 17;
+
+/**
+ * Pops: an isolated frame whose difference from the one before is above max(POP_MIN_DIFF, POP_MULT × the rolling median
+ * of POP_WINDOW differences + 1) and whose neighbours' differences are not — a picture or a puppet that appeared in one
+ * frame, a render piece's seam, an asset that loaded late (claude-animated-shorts comparison, 30 Nov 2026; the dark and
+ * sea checks above do not see these unless the frame is dark or sea-coloured). A run of big differences is a designed
+ * move or snap, not a pop. `skip(t)`: moments that change by design; `cuts`: the plan's own cuts, transitions and
+ * card starts (seconds, `from`–`to`), a frame inside one or the one after it is not judged. A WARNING only: it is not
+ * part of pixelFaults, so it never enters the retouch round's fault count or the delivery gate.
+ */
+export function popFaults(frames: readonly ScannedFrame[], skip?: (t: number) => boolean, cuts: readonly { readonly from: number; readonly to: number }[] = []): PixelFault[] {
+  const step = frames.length > 1 ? frames[1]!.t - frames[0]!.t : 1 / 30;
+  const d = frames.map((f) => f.diff ?? 0);
+  const planned = (t: number) => cuts.some((c) => t >= c.from - step * 0.5 && t <= c.to + step * 1.5);
+  const limitAt = (i: number) => {
+    const window = d.slice(Math.max(0, i - (POP_WINDOW >> 1)), i + (POP_WINDOW >> 1) + 1).sort((a, b) => a - b);
+    return Math.max(POP_MIN_DIFF, POP_MULT * window[window.length >> 1]! + 1);
+  };
+  const faults: PixelFault[] = [];
+  for (let i = 1; i < frames.length; i++) {
+    if (d[i]! <= POP_MIN_DIFF) continue;
+    const limit = limitAt(i);
+    if (d[i]! <= limit) continue;
+    // Isolated: the frame before and the one after changed no more than the limit allows.
+    if ((i > 1 && d[i - 1]! > limit) || (i + 1 < frames.length && d[i + 1]! > limit)) continue;
+    const t = frames[i]!.t;
+    if (skip && (skip(t) || skip(frames[i - 1]!.t))) continue;
+    if (planned(t) || planned(frames[i - 1]!.t)) continue;
+    faults.push({ tur: "sicrama", from: t, to: t + step, ayrinti: `bir karede ani sıçrama (kare farkı ${d[i]!.toFixed(1)}, çevresinde tipik ${((limit - 1) / POP_MULT).toFixed(1)})` });
+  }
+  return faults;
 }

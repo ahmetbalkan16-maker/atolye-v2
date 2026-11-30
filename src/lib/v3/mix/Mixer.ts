@@ -10,7 +10,7 @@ import type { EpisodeTimeline } from "../timeline/Timeline";
 import { runChecked } from "../util/Proc";
 import type { V3Paths } from "../V3Paths";
 import { cleanAudioFile, declickClip, decodeMono, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S, fadeClipEdges, hornProblems, ticks } from "./AudioQuality";
-import { parseMomentary, type VoiceOverBed, voiceOverBed } from "../council/QualityGate";
+import { BED_CLOSE_MAX_SHARE, parseMomentary, type VoiceOverBed, VOICE_OVER_BED_MIN_LU, voiceOverBed } from "../council/QualityGate";
 
 /**
  * V3 audio mix: dialogue and effects are placed sample-exactly in Node, music beds are cut, looped and
@@ -515,10 +515,13 @@ function duckChain(main: string, key: string, ratio: number, out: string, thresh
  * The mix graph around its inputs (0 = dialogue, 1 = effects; the music beds' chains end in `[m<i>]`, the ambience
  * beds' in `[o<i>]`, the battle bed's in `[bt0]`): speech ducks the music (8:1) and the battle (BATTLE_DUCK_RATIO), the
  * effects duck every bed (EFFECT_DUCK_RATIO), and the ambience stays steady under speech (a place does not breathe
- * with the narrator). Each key is split once per bed it moves, so no FFmpeg link is left open.
+ * with the narrator). Each key is split once per bed it moves, so no FFmpeg link is left open. `bedTrimDb` (above 0)
+ * cuts the music bed and the battle bed by that much before their speech duck — never the voice, the effects or the
+ * ambience; with 0 or nothing the graph is exactly the untrimmed one.
  */
-export function mixGraph(g: { readonly beds: readonly string[]; readonly ambience: readonly string[]; readonly battle?: string; readonly duration: number }, opts: { readonly muteDialogue?: boolean } = {}): string[] {
+export function mixGraph(g: { readonly beds: readonly string[]; readonly ambience: readonly string[]; readonly battle?: string; readonly duration: number }, opts: { readonly muteDialogue?: boolean; readonly bedTrimDb?: number } = {}): string[] {
   const dur = g.duration.toFixed(3);
+  const trim = opts.bedTrimDb !== undefined && opts.bedTrimDb > 0 ? `volume=-${opts.bedTrimDb}dB` : "";
   // `muteDialogue`: the same mix with the voices silenced after they keyed every duck — the bed exactly as the viewer
   // hears it under the narrator (MixResult.balans).
   const dlgOut = opts.muteDialogue ? "[dlgm]" : "[dlg]";
@@ -534,15 +537,44 @@ export function mixGraph(g: { readonly beds: readonly string[]; readonly ambienc
   }
   if (g.battle) {
     // The battle: under the narrator, but still heard (3:1 where the music gives way 8:1).
-    chains.push(g.battle, duckChain("bt0", "kb", BATTLE_DUCK_RATIO, "bt1"), duckChain("bt1", "fb", EFFECT_DUCK_RATIO, "bt", EFFECT_DUCK_THRESHOLD));
+    chains.push(g.battle, ...(trim ? [`[bt0]${trim}[bt0t]`] : []), duckChain(trim ? "bt0t" : "bt0", "kb", BATTLE_DUCK_RATIO, "bt1"), duckChain("bt1", "fb", EFFECT_DUCK_RATIO, "bt", EFFECT_DUCK_THRESHOLD));
     under.push("[bt]");
   }
   if (!g.beds.length) return [...chains, ...mute, `${dlgOut}[fx]${under.join("")}amix=inputs=${2 + under.length}:normalize=0:duration=first[mix]`];
   chains.push(`${g.beds.map((_, i) => `[m${i}]`).join("")}amix=inputs=${g.beds.length}:normalize=0:duration=longest,apad=whole_dur=${dur}[bed]`);
+  if (trim) chains.push(`[bed]${trim}[bedt]`);
   // Duck the bed under speech. A 5 ms attack moved the gain within one cycle of a low horn and added 7 dB more
   // distortion above 1.5 kHz than 20 ms (measured 26 Oct 2026); 20 ms still lands before the first syllable is heard.
-  chains.push(duckChain("bed", "km", 8, "bed1"), duckChain("bed1", "fm", EFFECT_DUCK_RATIO, "ducked", EFFECT_DUCK_THRESHOLD));
+  chains.push(duckChain(trim ? "bedt" : "bed", "km", 8, "bed1"), duckChain("bed1", "fm", EFFECT_DUCK_RATIO, "ducked", EFFECT_DUCK_THRESHOLD));
   return [...chains, ...mute, `${dlgOut}[ducked][fx]${under.join("")}amix=inputs=${3 + under.length}:normalize=0:duration=first[mix]`];
+}
+
+/** The most the mixer cuts the bed in its one self-repair pass (a bed cut further would leave a flat, empty mix). */
+export const BED_TRIM_MAX_DB = 6;
+
+/**
+ * How many dB to cut the music and battle beds so the narrator reads over them (owner, 27 Nov 2026, the quality
+ * standard: "Müzik anlatıcıyı bastırmamalı"). 0 when the margin passes — the very test the gate row makes (voice at
+ * least VOICE_OVER_BED_MIN_LU over the bed, the bed close to the voice in at most BED_CLOSE_MAX_SHARE of the speaking
+ * moments) or when it could not be measured; else the cut that takes the median one dB past the target (at most
+ * BED_TRIM_MAX_DB); 2 dB when only the share of close moments fails.
+ */
+export function bedTrimDb(b: VoiceOverBed | undefined): number {
+  if (!b) return 0;
+  if (b.farkLu >= VOICE_OVER_BED_MIN_LU) return b.yakinPay <= BED_CLOSE_MAX_SHARE ? 0 : 2;
+  return Math.min(BED_TRIM_MAX_DB, Math.max(1, Math.ceil(VOICE_OVER_BED_MIN_LU + 1 - b.farkLu)));
+}
+
+/** True when `after` is a better margin than `before`: the voice further over the bed, or as far with fewer close moments. */
+export function bedMarginImproved(before: VoiceOverBed, after: VoiceOverBed): boolean {
+  return after.farkLu > before.farkLu || (after.farkLu === before.farkLu && after.yakinPay < before.yakinPay);
+}
+
+/** The bed cut the mixer made once (`db`) and the median margin (LU, voice over bed) before and after it. */
+export interface MixBedTrim {
+  readonly db: number;
+  readonly once: number;
+  readonly sonra: number;
 }
 
 export interface MixResult {
@@ -559,6 +591,8 @@ export interface MixResult {
   readonly borazan: readonly MixHorn[];
   /** The voices against the bed under them (QualityGate.voiceOverBed); undefined when it could not be measured. */
   readonly balans?: VoiceOverBed;
+  /** Set when the bed was cut once to lift the narrator over it and the cut helped (`balans` is then the trimmed mix's). */
+  readonly bedTrim?: MixBedTrim;
 }
 
 /** A source the mixer would not play: its file name, what it was and why. */
@@ -681,17 +715,38 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
     args.push("-i", input.battle);
     battle = `[${input.music.length + ambience.length + 2}:a]aresample=${SAMPLE_RATE},aformat=channel_layouts=stereo,apad=whole_dur=${input.duration.toFixed(3)}[bt0]`;
   }
-  const chains = mixGraph({ beds, ambience: places, ...(battle ? { battle } : {}), duration: input.duration });
+  const graphInput = { beds, ambience: places, ...(battle ? { battle } : {}), duration: input.duration };
   const raw = path.join(tmp, "mix-raw.wav");
-  await runChecked(paths.ffmpeg, [...args, "-filter_complex", chains.join(";"), "-map", "[mix]", "-t", input.duration.toFixed(3), "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", raw], { timeoutMs: 30 * 60_000 });
+  const render = async (file: string, opts: { muteDialogue?: boolean; bedTrimDb?: number }) =>
+    runChecked(paths.ffmpeg, [...args, "-filter_complex", mixGraph(graphInput, opts).join(";"), "-map", "[mix]", "-t", input.duration.toFixed(3), "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", file], { timeoutMs: 30 * 60_000 });
+  await render(raw, {});
   // Music must not cover the narrator (owner, 27 Nov 2026, the quality standard): the bed rendered once more with the
   // voices silenced (same ducks), both measured moment by moment where someone speaks. A failed measure is no fault.
-  const balans = await (async () => {
-    const bedOnly = path.join(tmp, "bed-raw.wav");
-    await runChecked(paths.ffmpeg, [...args, "-filter_complex", mixGraph({ beds, ambience: places, ...(battle ? { battle } : {}), duration: input.duration }, { muteDialogue: true }).join(";"), "-map", "[mix]", "-t", input.duration.toFixed(3), "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", bedOnly], { timeoutMs: 30 * 60_000 });
-    const momentary = async (file: string) => parseMomentary((await runChecked(paths.ffmpeg, ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"])).stderr);
-    return voiceOverBed(await momentary(dlgFile), await momentary(bedOnly));
-  })().catch(() => undefined);
+  const bedOnly = path.join(tmp, "bed-raw.wav");
+  const momentary = async (file: string) => parseMomentary((await runChecked(paths.ffmpeg, ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"])).stderr);
+  const voiceMoments = await momentary(dlgFile).catch(() => undefined);
+  const measure = async (opts: { bedTrimDb?: number }): Promise<VoiceOverBed | undefined> => {
+    if (!voiceMoments) return undefined;
+    await render(bedOnly, { muteDialogue: true, ...opts });
+    return voiceOverBed(voiceMoments, await momentary(bedOnly));
+  };
+  let balans = await measure({}).catch(() => undefined);
+  // One self-repair pass (never a loop): where the voice is not clear enough over the bed the beds are cut by bedTrimDb and
+  // the mix and its measure made again; the trimmed mix stays only if its margin is better, else the first one is kept.
+  let bedTrim: MixBedTrim | undefined;
+  const trim = bedTrimDb(balans);
+  if (balans && trim > 0) {
+    const trimmedRaw = path.join(tmp, "mix-raw-trim.wav");
+    const after = await (async () => {
+      await render(trimmedRaw, { bedTrimDb: trim });
+      return measure({ bedTrimDb: trim });
+    })().catch(() => undefined);
+    if (after && bedMarginImproved(balans, after)) {
+      await fs.copyFile(trimmedRaw, raw);
+      bedTrim = { db: trim, once: balans.farkLu, sonra: after.farkLu };
+      balans = after;
+    }
+  }
 
   // Two-pass loudness: measure, then apply with the measured values (linear when possible). The true-peak target
   // keeps 0.5 dB of headroom: AAC encoding of the final file lifts inter-sample peaks (−1.0 here became −0.9).
@@ -704,5 +759,5 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   const loud = await measureLoudness(paths, out);
   await fs.rm(tmp, { recursive: true, force: true });
   const credits = [...new Set(input.music.map((m) => m.track.attribution ?? `${m.track.title} — ${m.track.license ?? "lisans bilinmiyor"}`))];
-  return { file: out, ...loud, credits, cleanup, declick, borazan, ...(balans ? { balans } : {}) };
+  return { file: out, ...loud, credits, cleanup, declick, borazan, ...(balans ? { balans } : {}), ...(bedTrim ? { bedTrim } : {}) };
 }

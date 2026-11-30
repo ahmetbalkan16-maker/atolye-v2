@@ -353,6 +353,8 @@ export interface VoiceOverBed {
 export const VOICE_OVER_BED_MIN_LU = 8;
 /** A speaking moment with the bed this close to the voice is a moment the words may be lost. */
 export const BED_CLOSE_LU = 4;
+/** The most speaking moments (share) that may have the bed within BED_CLOSE_LU of the voice before the gate row fails. */
+export const BED_CLOSE_MAX_SHARE = 0.15;
 
 /**
  * Music against the narrator, scored (owner, 27 Nov 2026, the quality standard: "Müzik anlatıcıyı bastırmamalı"): the

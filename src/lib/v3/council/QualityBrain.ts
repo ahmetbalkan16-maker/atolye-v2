@@ -8,7 +8,7 @@ import { type CouncilLog, readJsonAnswer } from "./Council";
 import { exampleDir, type Lesson, recall, remember } from "./ExperienceMemory";
 import { type LayoutFault, type LayoutFile, layoutFaults, shortsUiFaults } from "./LayoutCheck";
 import { mapFramingFaults } from "./MapFramingCheck";
-import { type PixelFault, pixelFaults, scanVideo } from "./PixelCheck";
+import { type PixelFault, pixelFaults, popFaults, scanVideo } from "./PixelCheck";
 
 /**
  * The quality brain (Kalite beyni) watches the finished video the way the owner asked a person to: a frame every few
@@ -249,7 +249,21 @@ const PIXEL_TITLES: Readonly<Record<PixelFault["tur"], { baslik: string; oneri: 
   serit: { baslik: "kenarda koyu şerit", oneri: "geçişte görüntü kareyi doldurmalı (ShotView geçişleri)" },
   zemin: { baslik: "zemin rengi bir an bozuk", oneri: "harita zemini (kabartma resmi) yüklenmeden kare çizilmiş: render parçası başı ya da geçiş" },
   karanlik: { baslik: "bir an kararan görüntü", oneri: "geçişte ya da render parçası başında boş kare" },
+  sicrama: { baslik: "planlanmamış ani sıçrama", oneri: "bir görsel/karakter bir karede belirdi ya da kaydı; geçişi ya da yüklenmeyi kontrol et" },
 };
+
+/**
+ * Moments the plan itself cuts or changes the whole picture — a shot's start with its transition in, a period picture's
+ * and a title card's start and end (seconds): a pop there is designed, the pop detector (PixelCheck.popFaults) leaves it.
+ */
+export function plannedCuts(plan: Pick<V3RenderPlan, "fps" | "shots">): { from: number; to: number }[] {
+  const at = (frame: number) => frame / plan.fps;
+  return plan.shots.flatMap((shot) => [
+    { from: at(shot.start), to: at(shot.start + transitionFrames(shot, plan.fps)) },
+    ...(shot.inserts ?? []).flatMap((i) => [{ from: at(shot.start + i.start), to: at(shot.start + i.start) }, { from: at(shot.start + i.end), to: at(shot.start + i.end) }]),
+    ...shot.titleCards.flatMap((c) => [{ from: at(shot.start + c.start), to: at(shot.start + c.start) }, { from: at(shot.start + c.end), to: at(shot.start + c.end) }]),
+  ]);
+}
 
 const span = (from: number, to: number) => `${from.toFixed(1)}–${to.toFixed(1)}. sn`;
 
@@ -292,6 +306,8 @@ export async function pixelReview(input: { readonly paths: Pick<V3Paths, "ffmpeg
   const frames = await scanVideo(input.paths.ffmpeg, input.video, { fps: input.plan.fps, width: input.plan.width, height: input.plan.height });
   const faults = pixelFaults(frames, pixelSkip(input.plan));
   for (const x of faults) input.council.find({ beyin: "kalite", onem: x.to - x.from >= MEASURED_FAULT_S ? "eksik" : "uyari", baslik: PIXEL_TITLES[x.tur].baslik, ayrinti: x.ayrinti, oneri: PIXEL_TITLES[x.tur].oneri, tur: "kod", yer: span(x.from, x.to) });
+  // Pops are a warning only (never part of the count above: not the retouch round's fault count, not the delivery gate).
+  for (const x of popFaults(frames, pixelSkip(input.plan), plannedCuts(input.plan))) input.council.find({ beyin: "kalite", onem: "uyari", baslik: PIXEL_TITLES.sicrama.baslik, ayrinti: x.ayrinti, oneri: PIXEL_TITLES.sicrama.oneri, tur: "kod", yer: span(x.from, x.to) });
   return faults.length;
 }
 
@@ -316,6 +332,70 @@ export async function teachFrame(input: { readonly workRoot: string; readonly ff
   return true;
 }
 
+/** The even spacing the quality review always used: from 2 s every `everyS` seconds, at most `max` frames, clear of the end. */
+function evenTimes(durationS: number, max: number, everyS: number): number[] {
+  const times: number[] = [];
+  for (let t = 2; t < durationS - 0.5 && times.length < max; t += everyS) times.push(t);
+  return times;
+}
+
+/** Frames closer than this to a chosen one show the same thing: not asked twice. */
+const QUALITY_MIN_GAP_S = 1;
+
+/** What a shot brings that earlier shots did not show: a character, a set (background) or a map view (the first time each appears). */
+function shotNovelties(shot: V3RenderPlan["shots"][number], seen: Set<string>): { readonly fresh: boolean; readonly from: number } {
+  const keys: string[] = [];
+  for (const pf of shot.performers ?? []) keys.push(`c:${pf.castId}`);
+  const bg = shot.background;
+  if (shot.geoMap) keys.push(`m:${shot.geoMap.close ? "y" : "u"}:${shot.geoMap.land.length}:${shot.geoMap.land.slice(0, 48)}`);
+  else if (bg) keys.push(bg.drawn ? `s:${bg.drawn.manzara}:${bg.drawn.zaman}:${bg.drawn.uslup}:${bg.drawn.tohum}` : `s:${bg.src}`);
+  const fresh = keys.filter((k) => !seen.has(k));
+  for (const k of keys) seen.add(k);
+  // A character who steps in later in the shot is seen from his own first frame.
+  const entering = (shot.performers ?? []).filter((pf) => fresh.includes(`c:${pf.castId}`));
+  const from = entering.length ? Math.max(...entering.map((pf) => pf.visible?.from ?? 0)) : 0;
+  return { fresh: fresh.length > 0, from };
+}
+
+/**
+ * The moments the vision judge looks at, chosen from the plan (claude-animated-shorts comparison, 30 Nov 2026): the first
+ * moment each character, set (background) and map view appears — once its transition has settled and the picture has
+ * had a beat — because a puppet drawn wrong shows on the frame that introduces it, not every 6 seconds; then the same
+ * count as even spacing gives, filled by even spacing (the farthest free moment first). Sorted, no two within a
+ * second, none inside a transition, all inside the video. Without shots, or when nothing new appears, exactly the
+ * old even sequence. The count never grows, so the GPU time and its temperature stop are as before.
+ */
+export function qualityTimes(plan: Pick<V3RenderPlan, "fps" | "shots">, durationS: number, max: number, everyS: number): number[] {
+  const legacy = evenTimes(durationS, max, everyS);
+  if (!plan.shots.length || !legacy.length) return legacy;
+  const seen = new Set<string>();
+  const fresh: number[] = [];
+  const last = durationS - 0.5;
+  for (const shot of plan.shots) {
+    const n = shotNovelties(shot, seen);
+    if (!n.fresh) continue;
+    const start = shot.start / plan.fps;
+    const settled = Math.max(transitionFrames(shot, plan.fps) / plan.fps + 0.4, (0.35 * shot.duration) / plan.fps, n.from / plan.fps + 0.3);
+    const end = (shot.start + shot.duration) / plan.fps;
+    const t = Math.round(Math.min(start + settled, end - 0.3, last) * 10) / 10;
+    if (t >= 0.3 && t >= start && frameKindAt(plan, t) !== "gecis" && fresh.every((c) => Math.abs(c - t) >= QUALITY_MIN_GAP_S)) fresh.push(t);
+  }
+  if (!fresh.length) return legacy;
+  // More introductions than frames: an even share of them, the first always kept.
+  const chosen = fresh.length <= legacy.length ? fresh : Array.from({ length: legacy.length }, (_, i) => fresh[Math.round((i * (fresh.length - 1)) / Math.max(1, legacy.length - 1))]!);
+  const free = (t: number) => frameKindAt(plan, t) !== "gecis" && chosen.every((c) => Math.abs(c - t) >= QUALITY_MIN_GAP_S);
+  // Fill with the even grid first, then a one-second grid, always the free moment farthest from every chosen one.
+  for (const pool of [legacy, Array.from({ length: Math.max(0, Math.floor(last - 2)) }, (_, i) => 2 + i)]) {
+    while (chosen.length < legacy.length) {
+      const open = pool.filter(free);
+      if (!open.length) break;
+      const gap = (t: number) => Math.min(...chosen.map((c) => Math.abs(c - t)));
+      chosen.push(open.reduce((a, b) => (gap(b) > gap(a) ? b : a)));
+    }
+  }
+  return [...new Set(chosen.map((t) => Math.round(t * 10) / 10))].sort((a, b) => a - b);
+}
+
 export async function qualityReview(input: {
   readonly paths: V3Paths;
   readonly video: string;
@@ -326,6 +406,8 @@ export async function qualityReview(input: {
   readonly log: (s: string) => void;
   readonly everyS?: number;
   readonly maxFrames?: number;
+  /** The moments to look at (qualityTimes, from the plan); without it, even spacing every `everyS` seconds. */
+  readonly times?: readonly number[];
   readonly rules?: readonly string[];
   readonly designed?: readonly DesignedWindow[];
   /** What is said when (seconds): the frame is also judged on whether it shows it. */
@@ -344,8 +426,7 @@ export async function qualityReview(input: {
 }): Promise<{ checked: number; faulty: number; averageScore: number; showing?: number }> {
   const { paths, council } = input;
   const every = input.everyS ?? 6;
-  const times: number[] = [];
-  for (let t = 2; t < input.durationS - 0.5 && times.length < (input.maxFrames ?? 18); t += every) times.push(t);
+  const times = input.times ? [...input.times] : evenTimes(input.durationS, input.maxFrames ?? 18, every);
   await fs.mkdir(paths.asciiTemp, { recursive: true });
   // The brain's experience: frames it judged wrongly before, with what it got wrong (taught by teachFrame).
   const lessons = input.examples ? await recall(paths.workRoot, "kalite", { tur: "ders", limit: 10_000 }).catch(() => [] as Lesson[]) : [];
