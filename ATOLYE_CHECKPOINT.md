@@ -1,3 +1,19 @@
+## 30 Kasım 2026 — Yarım kalan gemi/uçak dizilişi ve kuşatma dalları bitirildi, birleştirildi (canlıda DEĞİL, toplu canlı almayı bekliyor)
+
+- claude/v3-deniz-hava → 325cbd2e (ben): gözden geçirmede 3 açık kapatıldı — miks `yerler` adımlarının rotasını ve ateşini
+  duymuyordu (Mixer.vehicleFireCues aim, aimsAtShip adım yerleri, flakCues adım baskını), mapActionLines adım satırlarını
+  saymıyordu (toldNotShown boşuna onarım isteyecekti), duran kolun gemileri dümen suyu çizmeye devam ediyordu
+  (mapFleet.columnPlace going = lider hareketi). Guadalcanal yakın haritası önce/sonra kareleri: Amerikan kolu gerçek kol,
+  Japon hattı anlatılan satırda kola dönüp durunca ateş ediyor, varınca iz yok.
+- claude/v3-kusatma → 2aa8f08a (Sonnet alt ajanı): wip'te yarım kod yoktu (ownWord: gedik/yangın kelimesi yalnız kendi
+  satırında), smoke-v3-motion çakışması iki taraf korunarak çözüldü. Konstantinopolis s3 önce/sonra: topların önünde siper,
+  başka değişiklik yok. Bağdat s5 ve gedikli sahne karesi henüz görülmedi.
+- İkisi claude/short-uc-gercek-gorsel'e çakışmasız birleşti; birleşik dalda tsc kök+remotion, lint 0/0, 27 smoke-v3.
+- Araştırma (Sonnet alt ajanı, owner isteği): 11 araç (EVREN, TopView, Unslop, founder skill, Napkin, Ponytail, Awesome
+  Design MD, Open Generative AI, Claude Animated Shorts, FreeLLMAPI, Everything Claude Code) →
+  D:\ÜRETİM\handover\SESSION_2026-11-30\ARASTIRMA_ARACLAR.md. Hiçbir şey kurulmadı/bağlanmadı; karar owner'da.
+- Sıradaki: owner isterse toplu canlı alma; bu kodla yeni Short (dizilis/yerler'i yazar ilk kez kullanacak).
+
 ## 27 Kasım 2026 (13) — Gaugamela izlendi: giriş, anlatılanı gösterme, film sesi, deniz/hava; anlatım–harita senkronu (token durdurması)
 
 - Owner: "son videoyu izle … giriş çok önemli … ne anlattığını göstermesi gerekiyor … seslerine, efektlerine, geçişlerine bak,
