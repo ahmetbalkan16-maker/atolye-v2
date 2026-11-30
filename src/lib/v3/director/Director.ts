@@ -452,6 +452,14 @@ const TOLD_ACTS: readonly [RegExp, Omit<LineAct, "karakter">][] = [
   // "in charge", "free of charge", "held the throne", "a fighter" and "entered into an alliance" act nothing.
   [/(?<!\b(?:in|of) )\bcharg(?:e|es|ed|ing)\b(?! (?:with|of|for)\b)|\bfight(?:s|ing)\b|\bfought\b|\bfight (?:on|back|off|to)\b|\bdefend|\b(?:hold(?:s|ing)?|held) (?:the |their |his |her |its )?(?:line|walls?|breach|gates?|pass|bridge|fort|out|firm|fast)\b|\bsavaşt[ıi]|\bsavaşıyor|\bsavun|\bhücum/i, { jest: "yumruk_kaldir", duygu: "kararli" }],
   [/\benter(?:s|ed)\b(?! into\b)|\b(?:rides?|rode) into\b|(?<!\p{L})gir(?:di|er|iyor)(?!\p{L})/iu, { jest: "isaret_et", duygu: "kararli" }],
+  // The Eiffel Tower con Short (30 Nov 2026, story 0–2/10 on "Lustig returns to Paris to sell the Tower again", "Lustig
+  // vanishes to Austria"): the first non-war Short told sales, cons, escapes, returns and arrests no verb above knew.
+  // Kept last so a sentence an earlier verb acts stays as it was; kept narrow: "a fool", "tricks of the trade", "in
+  // return", "forged an alliance", "satır" and "Acropolis" act nothing.
+  [/\bsells?\b|\bsold\b|\bselling\b|\bswindl|\bscam|\bcon(?:s|ned|ning)? (?:the|his|her|their|them|him|a|an)\b|\bconned\b|\btrick(?:ed|ing)\b|\btricks (?:the|his|her|their|them|him)\b|\bfool(?:ed|ing)\b|\bdup(?:e|es|ed|ing)\b|\bbrib(?:e|es|ed|ing)\b|\bdolandır|\bkandır|\brüşvet|(?<!\p{L})sat(?:tı|ıyor|mak|maya|acak)(?!\p{L})/iu, { jest: "isaret_et", duygu: "sinsi" }],
+  [/\bvanish|\bdisappear|\bescap(?:e|es|ed|ing)\b|\bslip(?:s|ped)? (?:away|out|off)\b|\bsneak|\bsnuck\b|\bkaybol|(?<!\p{L})kaç(?:tı|ar|ıyor)(?!\p{L})/iu, { jest: "el_salla", duygu: "sinsi" }],
+  [/\barrest|\bpolice\b|\bhandcuff|\btutukla|\bpolis(?!\p{L})/iu, { jest: "sasir", duygu: "korkmus", efekt: "unlem" }],
+  [/(?<!\bin )\breturn(?:s|ed|ing)? (?:to|home)\b|\b(?:comes?|came) back\b|(?<!\p{L})geri dön|(?<!\p{L})döndü(?!\p{L})/iu, { jest: "isaret_et", duygu: "kararli" }],
 ];
 /** Words of a name too common to stand for it ("grand kiosks" is not the Grand Vizier). */
 const NAME_STOP = new Set(["the", "of", "and", "de", "von", "van", "ibn", "bin", "al", "grand", "great"]);
