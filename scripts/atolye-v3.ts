@@ -52,7 +52,7 @@ import { brainBudget, brainVision, steadyJudge } from "../src/lib/v3/council/Bra
 import { activeAdditions, harvestReport, tunedSetting } from "../src/lib/v3/council/SelfImprovement";
 import { applyEdits, councilCapUsd, type CouncilSession, editLine, holdCouncil, sessionDebate, sourcedNumberFacts } from "../src/lib/v3/council/DirectorCouncil";
 import { cutMeasures, detectCuts, gapLesson, isReferenceLesson, kindOf, listReferences, measureGaps, measuresLine, referenceTargets, speechMeasures, targetsLine, type VideoMeasures } from "../src/lib/v3/council/ReferenceStudy";
-import { designedWindows, frameKindAt, layoutReview, narratedSpans, pixelReview, qualityReview, shortsUiReview } from "../src/lib/v3/council/QualityBrain";
+import { designedWindows, frameKindAt, layoutReview, narratedSpans, pixelReview, qualityReview, qualityTimes, shortsUiReview } from "../src/lib/v3/council/QualityBrain";
 import { AREA_TR, BALANCE_MIN_LU, BED_CLOSE_LU, BED_CLOSE_MAX_SHARE, VOICE_OVER_BED_MIN_LU, type VoiceOverBed, closingHoldS, CUE_MAX_CHARS, CUE_MAX_CPS, FREEZE_MIN_S, FREEZE_NOISE, GATE_TARGET, type GateCheck, gateLine, gateMarkdown, gateSummary, longestGapIn, parseFreezes, parseMomentary, parseSrt, qcChecks, scoreGate, speechMusicBalance, subtitleFaults, tc } from "../src/lib/v3/council/QualityGate";
 import { decideRepair, describeRepair, type RepairAction } from "../src/lib/v3/council/RepairBrain";
 import { similarCaseLines } from "../src/lib/v3/council/DevBrain";
@@ -1549,7 +1549,7 @@ async function main() {
     // The judge runs steady (temperature 0, fixed seed) when the quality brain's exam chose it (SelfImprovement "sabit").
     const steady = steadyJudge(await tunedSetting(paths.workRoot, "kalite", "sabit").catch(() => undefined));
     if (steady) log("  kalite beyni: sabit hakem (sıcaklık 0, sabit tohum)");
-    const quality = await qualityReview({ paths, video: f(final), durationS, maxFrames: qualityFrames, everyS: Math.max(6, (durationS - 4) / qualityFrames), donem: episode.donem, judge: visionJudge(steady), council, log, rules: qualityRules, designed: designedWindows(plan), said, kindAt: (t) => frameKindAt(plan, t), edges: process.env.ATOLYE_V3_QUALITY_EDGES !== "0", examples: qualityExamples, measured });
+    const quality = await qualityReview({ paths, video: f(final), durationS, maxFrames: qualityFrames, everyS: Math.max(6, (durationS - 4) / qualityFrames), ...(process.env.ATOLYE_V3_QUALITY_TIMES !== "0" ? { times: qualityTimes(plan, durationS, qualityFrames, Math.max(6, (durationS - 4) / qualityFrames)) } : {}), donem: episode.donem, judge: visionJudge(steady), council, log, rules: qualityRules, designed: designedWindows(plan), said, kindAt: (t) => frameKindAt(plan, t), edges: process.env.ATOLYE_V3_QUALITY_EDGES !== "0", examples: qualityExamples, measured });
     log(`kalite beyni: ${quality.checked} kare incelendi, ${quality.faulty} karede sorun, ortalama ${quality.averageScore.toFixed(1)}/10${quality.showing !== undefined ? `; anlatılanı gösterme ${quality.showing.toFixed(1)}/10` : ""}`);
 
     // Our own pace, measured like the studied references (ReferenceStudy): the same cut filter on the final video, the

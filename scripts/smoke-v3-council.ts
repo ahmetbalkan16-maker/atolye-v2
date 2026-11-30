@@ -10,7 +10,7 @@ import path from "node:path";
 import { openai } from "../src/lib/ai/client";
 import type { AIProvider, AIProviderResult } from "../src/lib/ai/providers/AIProvider";
 import { BRAIN_NAMES, chiefItems, CouncilLog, councilMarkdown, isMeasureBrain, MEASURE_BRAINS, readInbox, writeCouncilReport } from "../src/lib/v3/council/Council";
-import { designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameExamples, frameKindAt, judgeFrame, layoutReview, layoutSkip, narratedSpans, pixelSkip, qualityPrompt, teachFrame } from "../src/lib/v3/council/QualityBrain";
+import { designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameExamples, frameKindAt, judgeFrame, layoutReview, layoutSkip, narratedSpans, pixelSkip, qualityPrompt, qualityTimes, teachFrame } from "../src/lib/v3/council/QualityBrain";
 import { mapFramingFaults } from "../src/lib/v3/council/MapFramingCheck";
 import { cutSides, layoutFaults, MIN_PROBES, overlapShare } from "../src/lib/v3/council/LayoutCheck";
 import { examScore, eyeQuestion, faultsAt, type FrameQuestion, MIN_EYE_QUESTIONS, questionProblems } from "../src/lib/v3/council/QualityExam";
@@ -350,6 +350,39 @@ async function main() {
     // A measured fault counts for the moments it covers.
     assert.deepEqual(faultsAt([{ from: 19.5, to: 21, ayrinti: "kesik" }, { from: 29, to: 31.5, ayrinti: "üst üste" }], 20.2).map((f) => f.ayrinti), ["kesik"]);
     assert.deepEqual(faultsAt([{ from: 19.5, to: 21, ayrinti: "kesik" }], 22), []);
+  });
+
+  await scenario("Q3 the vision judge's frames come from the plan (30 Nov 2026): the first moment each character, set and map view appears, once its transition settled; same count, no transition frame", () => {
+    type Plan = Parameters<typeof qualityTimes>[0];
+    const shot = (start: number, castIds: string[], transitionIn: string, src = "set-a.jpg", duration = 900) => ({ start, duration, transitionIn, background: { src, kind: "set" }, performers: castIds.map((castId) => ({ castId })) });
+    // 4 shots of 30 s; only shot 3 brings a new character, shot 4 a new set.
+    const plan = { fps: 30, shots: [shot(0, ["a"], "kes"), shot(900, ["a"], "kaydir"), shot(1800, ["a", "b"], "cozul"), shot(2700, ["a", "b"], "kaydir", "set-b.jpg")] } as unknown as Plan;
+    const durationS = 120;
+    const max = 6;
+    const every = (durationS - 4) / max;
+    const old: number[] = [];
+    for (let t = 2; t < durationS - 0.5 && old.length < max; t += every) old.push(t);
+    const times = qualityTimes(plan, durationS, max, every);
+    assert.equal(times.length, old.length, "the same number of frames as even spacing: the GPU time is unchanged");
+    assert.ok(times.some((t) => t >= 60.5 && t < 90), "a frame inside shot 3, after its dissolve, where b first appears: " + times.join(","));
+    assert.ok(times.some((t) => t >= 90.4 && t < 120), "a frame in shot 4 where the new set first appears: " + times.join(","));
+    assert.ok(times.some((t) => t >= 0.4 && t < 30), "the first shot introduces a and its set");
+    for (const [i, t] of times.entries()) {
+      assert.notEqual(frameKindAt(plan, t), "gecis", `${t} s is inside a transition`);
+      assert.ok(t >= 0.3 && t < durationS - 0.5, `${t} s inside the video`);
+      if (i) assert.ok(t - times[i - 1]! >= 1, "sorted, no two within a second");
+    }
+    // Without a plan to read, or with no shots: exactly today's sequence.
+    assert.deepEqual(qualityTimes({ fps: 30, shots: [] }, durationS, max, every), old);
+    // More introductions than frames: still at most max, the first kept; a 2 s shot's frame lands after its 0.5 s dissolve.
+    const many = { fps: 30, shots: Array.from({ length: 40 }, (_, i) => shot(i * 60, [`c${i}`], i ? "cozul" : "kes", "set-a.jpg", 60)) } as unknown as Plan;
+    const picked = qualityTimes(many, 80, max, (80 - 4) / max);
+    assert.ok(picked.length <= max && picked.length > 0);
+    assert.ok(picked[0]! < 2, "the first introduction is kept");
+    assert.ok(picked.every((t) => frameKindAt(many, t) !== "gecis"));
+    // Nothing is judged twice: a character who only comes back later adds no frame of its own.
+    const again = { fps: 30, shots: [shot(0, ["a"], "kes"), shot(900, ["a"], "kes"), shot(1800, ["a"], "kes")] } as unknown as Plan;
+    assert.equal(qualityTimes(again, 90, 3, 28.7).length, 3);
   });
 
   await scenario("L the layout check (owner, 2 Nov 2026): a box cut by the edge or printed over another, only when it lasts; covers and skipped frames", () => {
