@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { type MusicMood, type MusicTrack, normalizeMusicMood } from "../../audio/music/MusicLibrary";
-import type { Episode, SceneMood, SfxId } from "../episode/EpisodeTypes";
+import { type Episode, SCENE_MOODS, type SceneMood, type SfxId } from "../episode/EpisodeTypes";
 import { armsOf } from "../episode/Period";
+import { SHIP_SINK_S, TORPEDO_EVERY_S, TORPEDO_RUN_S, shellOutcome } from "../../../../remotion-v3/src/scene/mapEffects";
 import { fitLossDelaysS, unitLossDelaysS } from "../maps/MapBuilder";
 import { readWavPcm16 } from "../lipsync/LipSync";
 import type { EpisodeTimeline } from "../timeline/Timeline";
@@ -35,7 +36,32 @@ const SCENE_TO_MUSIC: Readonly<Record<SceneMood, MusicMood>> = {
   merak: "historical",
 };
 
+/** Lower-cased, Turkish letters folded to ASCII ("hüzün" → "huzun") for comparing the writer's free text. */
+const foldMood = (text: string): string => text.toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/**
+ * The music bucket a writer's free `muzik_ruh_hali` names, or undefined when it names none the library knows (empty,
+ * "hafif", "mutlu"…): a scene-mood word ("zafer" → epic, "huzun" → calm), a library mood or one of its hints. The
+ * library's own fallback ("dramatic" for anything unknown) is not a name, so it is not taken for one.
+ */
+export function writerMusicMood(freeText: string | undefined): MusicMood | undefined {
+  const text = foldMood(freeText ?? "").trim();
+  if (!text) return undefined;
+  const scene = SCENE_MOODS.find((m) => text.includes(m));
+  if (scene) return SCENE_TO_MUSIC[scene];
+  const mood = normalizeMusicMood(text);
+  return mood !== "dramatic" || /dramat|emotional|duygusal|cinematic|sinematik|orchestr|orkestra/.test(text) ? mood : undefined;
+}
+
+/**
+ * The bed's mood for a scene. The writer's own `muzik_ruh_hali` wins when it names a mood the library knows (27 Nov
+ * 2026, Gaugamela Short: a king's defeat and murder played under "comedic" music because the scene's `duygu` said
+ * "komik" although the writer had asked "zafer"); an unknown text keeps the old way: `duygu`, else the library's
+ * reading of the text.
+ */
 export function sceneMusicMood(duygu: SceneMood | undefined, freeText?: string): MusicMood {
+  const writer = writerMusicMood(freeText);
+  if (writer) return writer;
   return duygu ? SCENE_TO_MUSIC[duygu] : normalizeMusicMood(freeText);
 }
 
@@ -80,7 +106,60 @@ export function planMusic(scenes: readonly { readonly start: number; readonly en
 export interface SfxCue {
   readonly t: number;
   readonly id: SfxId;
+  /** Level relative to the effect's own (default 1): a distant flak burst or every other shell of a barrage is quieter. */
+  readonly gain?: number;
 }
+
+export interface SfxCueOptions {
+  /**
+   * The mix step's own cues (owner, 27 Nov 2026: "film gibi"; the same day: "bu geliştirmeler uzun videoda da olacak"):
+   * a drum hit opens the video and a silent hard cut gets an impact, in Shorts and long videos alike. Default false, so
+   * the other readers of these cues (OpeningRetouch.studioMade) keep their meaning.
+   */
+  readonly film?: boolean;
+}
+
+/** How far before its line the writer's effect sounds, so the narrator's first word does not cover it. */
+export const SFX_LEAD_S = 0.3;
+
+/**
+ * The map's gun cadence as MapVehicles.tsx draws it (FIRE_S, SHOT_EVERY_S and SHOT_FLIGHT_S are private to the renderer and
+ * kept in step by hand; TORPEDO_* and shellOutcome are imported): a firing vehicle shoots every 1.1 s for 6 s, a shell is
+ * in the air 0.7 s, a plane at a ship drops a torpedo every 2.6 s.
+ */
+export const FIRE_SPAN_S = 6;
+export const SHOT_EVERY_S = 1.1;
+export const SHOT_FLIGHT_S = 0.7;
+/** A target lies on a ship when a ship's route passes within this share of the map's width of it (the renderer's six sprite sizes). */
+const SHIP_REACH = 0.06;
+/** Every other shot of a barrage is a little quieter, and a flak burst is far off: the booms are heard, not stacked. */
+const BARRAGE_SOFT = 0.6;
+const FLAK_GAIN = 0.25;
+/** Flak sounds from this long before a raid to this long after (mapEffects.FLAK_LEAD_S / FLAK_TAIL_S), every FLAK_EVERY_S. */
+const FLAK_LEAD_S = 3;
+const FLAK_TAIL_S = 7;
+const FLAK_EVERY_S = 1.2;
+const WATER_VEHICLES: ReadonlySet<string> = new Set(["gemi", "kadirga", "yelkenli", "denizalti"]);
+/** The renderer's pseudo-random number (mapEffects.rand), for a gun's own start offset within its first shot. */
+const drawnRand = (seed: number): number => {
+  const x = Math.sin(seed * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+const kmApart = (a: readonly [number, number], b: readonly [number, number]): number => Math.hypot((a[0] - b[0]) * 111 * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180), (a[1] - b[1]) * 111);
+/** An effect id sounds at most twice within this many seconds. */
+export const SFX_REPEAT_WINDOW_S = 6;
+/** Effects with several recorded takes or period variants (the mixer plays them in turn): twelve falls are twelve swords. */
+const TAKES_IN_TURN: ReadonlySet<SfxId> = new Set<SfxId>(["kilic", "top_atisi"]);
+/** The video's opening hit (Shorts and long videos): the library's drum (no sting exists; see sfxCues). */
+export const HOOK_STING: SfxId = "davul";
+/** Another impact within this long of the start already is the hook; none is added. */
+const HOOK_QUIET_S = 0.7;
+const HOOK_LIKE: ReadonlySet<SfxId> = new Set<SfxId>(["davul", "yumruk", "top_atisi", "kilic", "dusus", "cekic"]);
+/** What a hard cut that would pass in silence gets: a drum hit (a punch read as a joke on a king's flight). */
+export const CUT_IMPACT: SfxId = "davul";
+/** A cut counts as sounded when an effect lands within this long before it or after it. */
+const CUT_QUIET_BEFORE_S = 0.4;
+const CUT_QUIET_AFTER_S = 0.6;
 
 /** Relative level of each effect under the dialogue. */
 const SFX_GAIN: Readonly<Record<SfxId, number>> = { whoosh: 0.45, pop: 0.55, boing: 0.55, kilic: 0.6, top_atisi: 0.85, davul: 0.6, kalabalik: 0.3, cekic: 0.55, dalga: 0.35, su: 0.55, zil: 0.45, yumruk: 0.6, dusus: 0.6, adim: 0.4, kapi: 0.5, para: 0.5, kagit: 0.45, basari: 0.4, hata: 0.4 };
@@ -108,6 +187,64 @@ export function sfxLibraryFiles(sfxDir: string, id: SfxId): string[] {
   return [`atolye-v3-${id}-kenney.wav`, `atolye-v3-${id}-01.wav`].map((n) => path.join(dir, n)).filter((p) => existsSync(p)).slice(0, 1);
 }
 
+type SceneOf = Episode["sahneler"][number];
+
+/** Whether vehicle `vi`'s target lies on a ship of another vehicle group (the renderer's shipTargeted, in km). */
+function aimsAtShip(scene: SceneOf, vi: number): boolean {
+  const map = scene.harita;
+  const a = map?.araclar?.[vi];
+  if (!map || !a?.hedef) return false;
+  const reach = (map.genislik_km ?? 0) * SHIP_REACH;
+  return (map.araclar ?? []).some((o, oi) => oi !== vi && WATER_VEHICLES.has(o.tur) && [o.konum, ...(o.yol ?? [])].some((q) => kmApart(q, a.hedef!) <= reach));
+}
+
+/**
+ * What a firing vehicle sounds like on screen (naval and air battles, 28 Nov 2026: the map drew a shot every 1.1 s for 6 s
+ * but the mix gave two booms per target). A gun or ship: a boom with every shot, every other one softer, and for a shell
+ * aimed at a ship the splash of each one shellOutcome draws as a miss (the renderer's own seed, so it sounds where the
+ * picture splashes). A plane at a ship: a splash as the torpedo drops, the strike as it runs in; a plane over land: a blast
+ * as each bomb lands. All inside the scene.
+ */
+export function vehicleFireCues(scene: SceneOf, vi: number, start: number, sceneEnd: number): SfxCue[] {
+  const a = scene.harita?.araclar?.[vi];
+  if (!a) return [];
+  const out: SfxCue[] = [];
+  const ship = aimsAtShip(scene, vi);
+  const plane = a.tur === "ucak";
+  const t0 = start + drawnRand(vi * 13) * 0.3;
+  if (plane && ship) {
+    for (let k = 0; k * TORPEDO_EVERY_S < FIRE_SPAN_S; k++) {
+      const drop = t0 + k * TORPEDO_EVERY_S;
+      out.push({ t: drop + 0.3, id: "su", gain: 0.6 }, { t: drop + TORPEDO_RUN_S, id: "top_atisi" });
+    }
+  } else {
+    for (let k = 0; k * SHOT_EVERY_S < FIRE_SPAN_S; k++) {
+      const shot = t0 + k * SHOT_EVERY_S;
+      out.push({ t: plane ? shot + SHOT_FLIGHT_S : shot, id: "top_atisi", ...(k % 2 ? { gain: BARRAGE_SOFT } : {}) });
+      if (ship && !plane && !shellOutcome(vi * 101 + k).hit) out.push({ t: shot + SHOT_FLIGHT_S + 0.1, id: "su", gain: 0.6 });
+    }
+  }
+  return out.filter((c) => c.t < sceneEnd - 0.1);
+}
+
+/**
+ * Anti-aircraft fire round a raid on a fleet (mapEffects.flakWindow: from 3 s before the attack to 7 s after, only where a
+ * ship of another side floats): a light, distant boom every FLAK_EVERY_S. The raid is the plane group's fire line, else
+ * the first loss of an enemy ship.
+ */
+export function flakCues(scene: SceneOf, vi: number, lineAt: (li: number) => { readonly start: number } | undefined, sceneEnd: number, sceneStart: number): SfxCue[] {
+  const a = scene.harita?.araclar?.[vi];
+  const ships = (scene.harita?.araclar ?? []).filter((o) => WATER_VEHICLES.has(o.tur) && o.renk !== a?.renk);
+  if (!a || !ships.length) return [];
+  const fireAt = a.hedef ? lineAt(a.ates_satir ?? a.yol_satir ?? a.satir)?.start : undefined;
+  const sunkAt = ships.flatMap((o) => (o.kayip_satir !== undefined && (o.kayip ?? 0) > 0 ? [(lineAt(o.kayip_satir)?.start ?? Infinity) + unitLossDelaysS(1)[0]!] : [])).sort((x, y) => x - y)[0];
+  const raid = fireAt ?? sunkAt;
+  if (raid === undefined || !Number.isFinite(raid)) return [];
+  const out: SfxCue[] = [];
+  for (let t = Math.max(sceneStart, raid - FLAK_LEAD_S); t < Math.min(sceneEnd - 0.1, raid + FLAK_TAIL_S); t += FLAK_EVERY_S) out.push({ t, id: "top_atisi", gain: FLAK_GAIN });
+  return out;
+}
+
 /**
  * Effects from the script (`sfx` on a line, at its start) and automatic ones, so the picture never moves in
  * silence even when the writer gave none (the reference channel lands a sound on almost every beat): a whoosh into
@@ -115,13 +252,23 @@ export function sfxLibraryFiles(sfxDir: string, id: SfxId): string[] {
  * a one-word card, footsteps when someone walks in, a
  * whoosh when someone runs, a pop on a surprise or an exclamation mark over the head, a boing on a question mark, and
  * the success sting under the closing subscribe invitation. A line's own effect replaces its automatic one.
+ *
+ * Film-like sound (owner, 27 Nov 2026, Gaugamela Short: "Shorts should sound like a film"): a writer's effect sounds
+ * SFX_LEAD_S before its line so the narrator's first word does not mask it; a unit's charge and a rout are heard; no
+ * effect repeats more than twice within SFX_REPEAT_WINDOW_S (except those with several recorded takes); and with
+ * `opts.film` (the mix step, Shorts and long videos; off by default so the other readers of these cues, e.g.
+ * OpeningRetouch.studioMade, keep their meaning) a drum hit opens the video and a hard cut (`gecis: "kes"`) that would
+ * pass in silence gets a drum hit.
  */
-export function sfxCues(episode: Episode, timeline: EpisodeTimeline): SfxCue[] {
+export function sfxCues(episode: Episode, timeline: EpisodeTimeline, opts: SfxCueOptions = {}): SfxCue[] {
   const cues: SfxCue[] = [];
+  const cuts: number[] = [];
+  const film = opts.film === true;
   const lastScene = episode.sahneler.length - 1;
   episode.sahneler.forEach((scene, si) => {
     const st = timeline.scenes[si];
     if (si > 0 && st && scene.gecis && scene.gecis !== "kes" && scene.gecis !== "cozul") cues.push({ t: Math.max(0, st.start - 0.12), id: "whoosh" });
+    if (si > 0 && st && scene.gecis === "kes") cuts.push(st.start);
     const lineAt = (li: number) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li);
     const sceneEnd = si === lastScene ? timeline.duration : (timeline.scenes[si + 1]?.start ?? timeline.duration);
     for (const card of scene.yazi_karti ?? []) {
@@ -131,7 +278,9 @@ export function sfxCues(episode: Episode, timeline: EpisodeTimeline): SfxCue[] {
     scene.satirlar.forEach((line, li) => {
       const lt = lineAt(li);
       if (!lt) return;
-      if (line.sfx) cues.push({ t: lt.start, id: line.sfx });
+      // The writer's effect leads its line by SFX_LEAD_S, never before the scene it belongs to (a slide's whoosh and the
+      // previous scene's last words sit before it) nor before 0.
+      if (line.sfx) cues.push({ t: Math.max(st?.start ?? 0, 0, lt.start - SFX_LEAD_S), id: line.sfx });
       else if (si === lastScene && li === scene.satirlar.length - 1) cues.push({ t: lt.start, id: "basari" });
       else if (line.jest === "sasir" || line.efekt === "unlem") cues.push({ t: lt.start, id: "pop" });
       else if (line.efekt === "soru") cues.push({ t: lt.start, id: "boing" });
@@ -174,6 +323,12 @@ export function sfxCues(episode: Episode, timeline: EpisodeTimeline): SfxCue[] {
     for (const u of scene.harita?.birlikler ?? []) {
       let alive = Math.max(1, Math.min(24, Math.round(u.sayi)));
       for (const y of [...u.yerler].sort((a, b) => a.satir - b.satir)) {
+        // A charge and an envelopment roar with a drum under them (as a crowd's charge does); a rout is the crowd breaking.
+        const move = y.hareket === "hucum" || y.hareket === "kusat" || y.bozgun ? lineAt(y.satir) : undefined;
+        if (move) {
+          cues.push({ t: move.start + 0.2, id: "kalabalik" });
+          if (y.hareket === "hucum") cues.push({ t: move.start + 0.4, id: "davul" });
+        }
         const lost = Math.min(alive, Math.max(0, Math.round(y.kayip ?? 0)));
         alive -= lost;
         const lt = lost > 0 ? lineAt(y.satir) : undefined;
@@ -182,22 +337,41 @@ export function sfxCues(episode: Episode, timeline: EpisodeTimeline): SfxCue[] {
       }
     }
     // Vehicles: the sea as a fleet sets out, the roar of a cavalry or elephant charge, a plane's rush; their fire.
-    for (const a of scene.harita?.araclar ?? []) {
+    for (const [vi, a] of (scene.harita?.araclar ?? []).entries()) {
       const go = a.yol?.length ? lineAt(a.yol_satir ?? a.satir) : undefined;
       const sound = ({ gemi: "dalga", kadirga: "dalga", yelkenli: "dalga", denizalti: "dalga", suvari: "kalabalik", fil: "kalabalik", ucak: "whoosh" } as Partial<Record<string, SfxId>>)[a.tur];
       if (go && sound) cues.push({ t: go.start + 0.2, id: sound });
       const fire = a.hedef && gun ? lineAt(a.ates_satir ?? a.yol_satir ?? a.satir) : undefined;
-      if (fire) cues.push({ t: fire.start + 0.4, id: "top_atisi" }, { t: fire.start + 2.6, id: "top_atisi" });
+      if (fire) cues.push(...vehicleFireCues(scene, vi, fire.start, sceneEnd));
+      if (gun && a.tur === "ucak") cues.push(...flakCues(scene, vi, lineAt, sceneEnd, st?.start ?? 0));
       // Each one lost goes down with its sound, at the tokens' pace: a ship's splash, a blast (a fall before gunpowder).
       const lost = a.kayip_satir !== undefined ? Math.min(Math.max(1, Math.min(6, Math.round(a.sayi ?? 1))), Math.max(0, Math.round(a.kayip ?? 0))) : 0;
       const sunk = lost ? lineAt(a.kayip_satir!) : undefined;
       const down: SfxId = ["gemi", "kadirga", "yelkenli", "denizalti"].includes(a.tur) ? "su" : gun ? "top_atisi" : "dusus";
       if (sunk) cues.push(...unitLossDelaysS(lost).map((d) => ({ t: sunk.start + d, id: down })));
+      // A ship going under: the hull settles with a low thud as the splash dies away (SHIP_SINK_S: it takes 3 s to go).
+      if (sunk && down === "su") cues.push(...unitLossDelaysS(lost).map((d) => ({ t: sunk.start + d + SHIP_SINK_S * 0.4, id: "dusus" as SfxId, gain: 0.5 })));
     }
   });
+  if (film) {
+    // The hard cuts that would pass in silence get a short impact.
+    for (const t of cuts) if (!cues.some((c) => c.t > t - CUT_QUIET_BEFORE_S && c.t < t + CUT_QUIET_AFTER_S)) cues.push({ t, id: CUT_IMPACT });
+    // The hook: a drum hit on the first frame. The library has no sting; a drum is the one existing effect that is an
+    // impact and fits every age (a cannon is wrong before gunpowder, a punch or a thud reads as a joke).
+    if (!cues.some((c) => c.t < HOOK_QUIET_S && HOOK_LIKE.has(c.id))) cues.push({ t: 0, id: HOOK_STING });
+  }
   // The same effect twice within a second is one sound (two footstep runs 0.2 s apart doubled into a clatter).
-  const sorted = cues.sort((a, b) => a.t - b.t);
-  return sorted.filter((c, i) => !sorted.slice(0, i).some((p) => p.id === c.id && c.t - p.t < 1));
+  // Louder cues first, so a quiet distant flak burst never takes the place of the strike beside it.
+  const sorted = [...cues].sort((a, b) => (b.gain ?? 1) - (a.gain ?? 1) || a.t - b.t);
+  // Measured against the cues that stay, not the ones dropped: a cannon's chain of shots 1.1 s apart must not lose its second
+  // shot because a battle marker 0.8 s before it was itself dropped.
+  const apart: SfxCue[] = [];
+  for (const c of sorted) if (!apart.some((p) => p.id === c.id && Math.abs(c.t - p.t) < 1)) apart.push(c);
+  apart.sort((a, b) => a.t - b.t);
+  // And no effect more than twice within SFX_REPEAT_WINDOW_S: the same thud on three lines in a row was heard as a loop.
+  const kept: SfxCue[] = [];
+  for (const c of apart) if (TAKES_IN_TURN.has(c.id) || kept.filter((p) => p.id === c.id && c.t - p.t < SFX_REPEAT_WINDOW_S).length < 2) kept.push(c);
+  return kept;
 }
 
 /** Adds `src` (mono, SAMPLE_RATE) into `dst` at `at` seconds with `gain`; samples past the end are dropped. */
@@ -249,7 +423,7 @@ export interface MixInput {
   readonly duration: number;
   readonly dialogue: readonly { readonly file: string; readonly start: number }[];
   readonly music: readonly MusicSegment[];
-  readonly sfx: readonly { readonly file: string; readonly t: number; readonly id: SfxId }[];
+  readonly sfx: readonly { readonly file: string; readonly t: number; readonly id: SfxId; readonly gain?: number }[];
   /** Quiet ambience of each scene's place (SfxDesigner), looped over the scene, under everything. */
   readonly ambience?: readonly { readonly start: number; readonly end: number; readonly file: string }[];
   /** The battle bed (BattleBed.renderBattleBed): one stereo file as long as the episode, ducked gently under speech. */
@@ -445,7 +619,7 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   };
   // An effect never steps out of or into silence either (a boing began at −2 dBFS on its first sample).
   const effects = new Float32Array(total);
-  for (const s of input.sfx) if (await playable(s.file, `efekt ${s.id}`)) placeSamples(effects, fadeClipEdges(await monoAt48k(paths, await clean(s.file, "efekt"), tmp), SAMPLE_RATE, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S), s.t, SFX_GAIN[s.id]);
+  for (const s of input.sfx) if (await playable(s.file, `efekt ${s.id}`)) placeSamples(effects, fadeClipEdges(await monoAt48k(paths, await clean(s.file, "efekt"), tmp), SAMPLE_RATE, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S), s.t, SFX_GAIN[s.id] * (s.gain ?? 1));
   const dlgFile = path.join(tmp, "dialogue.wav");
   const sfxFile = path.join(tmp, "sfx.wav");
   await fs.writeFile(dlgFile, wavFloat32(dialogue));

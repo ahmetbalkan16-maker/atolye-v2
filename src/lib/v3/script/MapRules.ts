@@ -4,6 +4,7 @@ import { isShorts } from "../render/Format";
 import { SNAPSHOT_YEARS } from "../maps/HistoricalBorders";
 import { mapSpeakers } from "../maps/MapSpeakers";
 import { distanceKm } from "../maps/PlaceCheck";
+import { mapActionLines } from "../maps/MapBuilder";
 import { isSiegeMap, shipLacks, siegeMapLacks, siegePlaceKey } from "../maps/SiegeMap";
 import { ambushMapLacks, fogLacks } from "../maps/AmbushMap";
 import { type LandTest, unitsOnWater } from "../maps/LandUnits";
@@ -230,6 +231,32 @@ export const SHORT_PICTURES_FROM_S = 90;
  */
 export const SHORT_MIN_PICTURES = 3;
 
+/**
+ * A Short's opening scene never puts its real picture on its first lines (owner, 27 Nov 2026, after the Gaugamela Short:
+ * "giriş çok önemli … ne anlattığını göstermesi gerekiyor"): there the Immortals relief stood 4.5–8.5 s over the stakes
+ * line "Alexander's 47,000 face a Persian army…" — the 4–10 s window where most viewers swipe — while the map should have
+ * shown the two armies facing. Lines below this index (the question and the stakes line) stay on the moving map.
+ */
+export const OPENING_PICTURE_FLOOR = 2;
+
+/**
+ * Moves a Short's opening picture off the question and the stakes line (OPENING_PICTURE_FLOOR): to the scene's first
+ * narrator line from there on, else the mark is dropped (another scene can carry the picture). Logged as a fix.
+ */
+export function keepOpeningOnMap(episode: Episode, targetS: number): { episode: Episode; fixes: string[] } {
+  const s = episode.sahneler[0];
+  if (!isShorts(targetS) || !s?.harita?.merkez || s.ara_goruntu_satir === undefined || s.ara_goruntu_satir >= OPENING_PICTURE_FLOOR) return { episode, fixes: [] };
+  const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
+  const satir = s.satirlar.findIndex((l, i) => i >= OPENING_PICTURE_FLOOR && !visible.has(l.karakter));
+  const moved = { ...s };
+  if (satir >= 0) moved.ara_goruntu_satir = satir;
+  else delete (moved as { ara_goruntu_satir?: number }).ara_goruntu_satir;
+  const fix = satir >= 0
+    ? `${s.id}: açılış resmi ${s.ara_goruntu_satir}. satırdaydı (soru/tehlike satırı haritada kalır) — ${satir}. satıra`
+    : `${s.id}: açılış resmi ${s.ara_goruntu_satir}. satırdaydı ve sonrasında anlatıcı satırı yok — işaret kaldırıldı`;
+  return { episode: { ...episode, sahneler: [moved, ...episode.sahneler.slice(1)] }, fixes: [fix] };
+}
+
 /** The picture moments a script asks for: each map scene's marked line, each "gorseller" entry, each photo scene. */
 export function pictureMoments(episode: Episode): number {
   const scenes = Array.isArray(episode?.sahneler) ? episode.sahneler : [];
@@ -255,9 +282,11 @@ export function shareProblems(episode: Episode, shorts = false): string[] {
     // Real period pictures (owner, 11 Nov 2026, after the Gallipoli video): an unmarked map scene is never searched.
     const unmarked = total >= SHORT_PICTURES_FROM_S ? map.filter((s) => s.ara_goruntu_satir === undefined) : [];
     if (unmarked.length) return [`map scene${unmarked.length > 1 ? "s" : ""} ${unmarked.map((s) => `"${s.id}"`).join(", ")} mark${unmarked.length > 1 ? "" : "s"} no "ara_goruntu_satir": every map scene of a Short marks one narrator line whose moment gets its real period picture (and its "arka_plan_sorgusu" searches for it) — REAL PERIOD PICTURES`];
+    const opening = scenes[0];
+    const openingAsk = opening?.harita?.merkez && opening.ara_goruntu_satir !== undefined && opening.ara_goruntu_satir < OPENING_PICTURE_FLOOR ? [`scene "${opening.id}" puts its real picture on line ${opening.ara_goruntu_satir} ("ara_goruntu_satir"): the first ${OPENING_PICTURE_FLOOR} lines of a Short (the question and the stakes line) show the map moving — the two sides facing, the first move — never a still picture; mark a later narrator line — OPENING ON THE MAP`] : [];
     const asked = pictureMoments(episode);
-    if (total >= SHORT_SHARES_FROM_S && asked < SHORT_MIN_PICTURES) return [`this Short asks ${asked} real picture moment${asked === 1 ? "" : "s"} (at least ${SHORT_MIN_PICTURES}): mark a narrator line "ara_goruntu_satir" on the map scenes and give the key narrator lines "gorseller" — the moment's real photograph, painting or archive film, a few seconds each over the map narration — REAL PERIOD PICTURES`];
-    return [];
+    if (total >= SHORT_SHARES_FROM_S && asked < SHORT_MIN_PICTURES) return [...openingAsk, `this Short asks ${asked} real picture moment${asked === 1 ? "" : "s"} (at least ${SHORT_MIN_PICTURES}): mark a narrator line "ara_goruntu_satir" on the map scenes and give the key narrator lines "gorseller" — the moment's real photograph, painting or archive film, a few seconds each over the map narration — REAL PERIOD PICTURES`];
+    return openingAsk;
   }
   if (total < 90) return [];
   const out: string[] = [];
@@ -278,9 +307,10 @@ export function markMapPictures(episode: Episode, targetS: number): { episode: E
   const fixes: string[] = [];
   // A Short under SHORT_PICTURES_FROM_S marks only as many map scenes as it lacks for SHORT_MIN_PICTURES (owner, 27 Nov 2026).
   let short = targetS >= SHORT_PICTURES_FROM_S ? Infinity : SHORT_MIN_PICTURES - pictureMoments(episode);
-  const sahneler = episode.sahneler.map((s) => {
+  const sahneler = episode.sahneler.map((s, si) => {
     if (short <= 0 || !s.harita?.merkez || s.ara_goruntu_satir !== undefined || !s.arka_plan_sorgusu?.en?.trim()) return s;
-    const satir = s.satirlar.findIndex((l) => !visible.has(l.karakter));
+    // The opening's question and stakes line stay on the moving map (OPENING_PICTURE_FLOOR).
+    const satir = s.satirlar.findIndex((l, i) => (si > 0 || i >= OPENING_PICTURE_FLOOR) && !visible.has(l.karakter));
     if (satir < 0) return s;
     short -= 1;
     fixes.push(`${s.id}: harita sahnesi dönem görseli satırı işaretlememişti; ${satir}. satır (anlatıcı) işaretlendi`);
@@ -331,7 +361,7 @@ export function livenStillMaps(episode: Episode): { episode: Episode; fixes: str
 /** A ruler's fall told in a line: killed, slain, captured, executed (English and Turkish stems). */
 const FALL = /\b(?:killed|slain|dies|died|dead|captured|assassinated|executed|beheaded|murdered|falls in battle|fell in battle)\b|öldü|öldürül|şehit|esir düş|idam/iu;
 /** A side breaking: collapses, flees, routed (English and Turkish stems). */
-const ROUT = /\b(?:collaps(?:e|es|ed)|fl(?:ee|ees|ed)|rout(?:s|ed)?|breaks?|broke|scatter(?:s|ed)?|retreat(?:s|ed)?|withdr[ae]w(?:s|n)?|runs? away)\b|bozgun|kaçt|kaçış|dağıl|geri çekil/iu;
+const ROUT = /\b(?:collaps(?:e|es|ed)|fl(?:ee|ees|ed)|rout(?:s|ed)?|breaks?|broke|scatter(?:s|ed)?|retreat(?:s|ed)?|withdr[ae]w(?:s|n)?|runs? away|f[ae]lls? apart|falling apart|crumbl(?:e|es|ed)|disintegrat(?:e|es|ed))\b|bozgun|kaçt|kaçış|dağıl|geri çekil/iu;
 /** A side going forward: charges, attacks, counterattacks, storms (English and Turkish stems). */
 const ADVANCE = /\b(?:charg(?:e|es|ed)|attack(?:s|ed)?|counterattack(?:s|ed)?|counter-attack(?:s|ed)?|assault(?:s|ed)?|advanc(?:e|es|ed)|push(?:es|ed)?|storm(?:s|ed)?|smash(?:es|ed)?)\b|hücum|saldır|ilerle/iu;
 
@@ -385,6 +415,40 @@ export function aimPlanesAtShips(episode: Episode): { episode: Episode; fixes: s
       changed = true;
       fixes.push(`${s.id}: araclar[${i}] uçakları battığı anlatılan gemiyi hedef alır`);
       return { ...a, hedef: [ship.konum[0], ship.konum[1]] as [number, number] };
+    });
+    return changed ? { ...s, harita: { ...h, araclar } } : s;
+  });
+  return fixes.length ? { episode: { ...episode, sahneler }, fixes } : { episode, fixes };
+}
+
+/**
+ * Warships of a fleet battle fire at each other (owner, 27 Nov 2026: "gemi savaşlarını … daha kaliteli yap"; Guadalcanal's
+ * night surface battle had seven ships sailing and sinking among each other and not one gun fired): in a gunpowder age a
+ * ship group the writer gave no "hedef" fires at the nearest ship of another side on the same map, from the line both
+ * are on it. A group that went down with "kayip" still fires first (it goes down on its own line). Planes, a target the
+ * writer gave and ships with no enemy on the map are left alone. Logged as a fix.
+ */
+/** The widest map (km) and the longest range (km) at which warships are drawn firing at each other. */
+const SHIP_DUEL_MAP_KM = 40;
+const SHIP_GUN_RANGE_KM = 15;
+
+export function aimShipsAtEnemy(episode: Episode): { episode: Episode; fixes: string[] } {
+  const fixes: string[] = [];
+  const year = typeof episode.donem === "string" ? periodEndYear(episode.donem) : undefined;
+  if (year !== undefined && year < 1450) return { episode, fixes };
+  const sahneler = episode.sahneler.map((s) => {
+    const h = s.harita;
+    // Only on a battle-sized map, and at a gun's range: on a wide map the fleets are a speck apart.
+    if (!h?.araclar?.length || !h.genislik_km || h.genislik_km > SHIP_DUEL_MAP_KM) return s;
+    let changed = false;
+    const araclar = h.araclar.map((a, i) => {
+      if (!SHIP_KINDS.has(a.tur) || a.tur === "denizalti" || a.hedef) return a;
+      const foes = h.araclar!.filter((o, oi) => oi !== i && SHIP_KINDS.has(o.tur) && o.renk.toLowerCase() !== a.renk.toLowerCase() && distanceKm(a.konum, o.konum) <= SHIP_GUN_RANGE_KM);
+      const foe = foes.sort((x, y) => distanceKm(a.konum, x.konum) - distanceKm(a.konum, y.konum))[0];
+      if (!foe) return a;
+      changed = true;
+      fixes.push(`${s.id}: araclar[${i}] (${a.tur}) en yakın düşman gemisine ateş eder`);
+      return { ...a, hedef: [foe.konum[0], foe.konum[1]] as [number, number], ates_satir: Math.max(a.satir, foe.satir) };
     });
     return changed ? { ...s, harita: { ...h, araclar } } : s;
   });
@@ -527,12 +591,130 @@ export function openOpeningMap(episode: Episode): { episode: Episode; fixes: str
  * writer left out is filled in; every fix is logged.
  */
 export function directBattleMaps(episode: Episode): { episode: Episode; fixes: string[] } {
-  const battle = directBattleMapsOnly(episode);
+  const carried = carryCloseArmies(episode);
+  const battle = directBattleMapsOnly(carried.episode);
+  battle.fixes.unshift(...carried.fixes);
   const settled = settleFallMarks(battle.episode);
   const told = vehiclesOnToldLine(settled.episode);
   const aimed = aimPlanesAtShips(told.episode);
-  const opened = openOpeningMap(aimed.episode);
-  return { episode: opened.episode, fixes: [...battle.fixes, ...settled.fixes, ...told.fixes, ...aimed.fixes, ...opened.fixes] };
+  const fired = aimShipsAtEnemy(aimed.episode);
+  const opened = openOpeningMap(fired.episode);
+  return { episode: opened.episode, fixes: [...battle.fixes, ...settled.fixes, ...told.fixes, ...aimed.fixes, ...fired.fixes, ...opened.fixes] };
+}
+
+/** A unit's last place on its scene: its last step that has a formation (a move step without one keeps the one before). */
+function lastFormation(u: NonNullable<SceneMap["birlikler"]>[number]): UnitFormation | undefined {
+  const steps = [...u.yerler].sort((a, b) => b.satir - a.satir);
+  for (const y of steps) if (formationAt(y)) {
+    if ("cephe" in y) return { cephe: y.cephe };
+    if ("kume" in y) return { kume: y.kume, ...(y.km !== undefined ? { km: y.km } : {}) };
+    if ("kusatma" in y) return { kusatma: y.kusatma, ...(y.km !== undefined ? { km: y.km } : {}) };
+  }
+  return undefined;
+}
+
+/** A formation moved by (dLon, dLat). */
+function shifted(f: UnitFormation, d: [number, number]): UnitFormation {
+  const m = (p: readonly [number, number]): [number, number] => [p[0] + d[0], p[1] + d[1]];
+  if ("cephe" in f) return { cephe: f.cephe.map(m) };
+  if ("kume" in f) return { ...f, kume: m(f.kume) };
+  return { ...f, kusatma: m(f.kusatma) };
+}
+
+/**
+ * The battle goes on on the next close map (owner, 27 Nov 2026, after the Gaugamela Short: "ne anlattığını göstermesi
+ * gerekiyor"): the scene after the close battle map told "Darius turns his chariot and flees. Without its king, the
+ * Persian line falls apart" over an empty 10 km field — Darius' badge alone, no army, no rout. A close map scene with no
+ * units of its own, right after a close map with units and over the same field (its centre within the earlier map's
+ * width), takes those units where they stood at the end; a side a line tells breaking (ROUT, the side or its stem
+ * named) falls back away from the enemy on that line (the battle pass then routs it), and the others follow half as
+ * far. The scene's map widens to the earlier field so the armies are in the picture; a camera key narrower than half
+ * of it is dropped (it would show grass between them). Logged as a fix.
+ */
+export function carryCloseArmies(episode: Episode): { episode: Episode; fixes: string[] } {
+  const fixes: string[] = [];
+  const sahneler = [...episode.sahneler];
+  for (let i = 1; i < sahneler.length; i++) {
+    const s = sahneler[i]!;
+    const prev = sahneler[i - 1]!;
+    const h = s.harita;
+    const p = prev.harita;
+    if (!h?.merkez || !h.genislik_km || h.genislik_km > CLOSE_MAP_MAX_KM || h.birlikler?.length) continue;
+    if (!p?.merkez || !p.genislik_km || p.genislik_km > CLOSE_MAP_MAX_KM || (p.birlikler?.length ?? 0) < 2) continue;
+    if (distanceKm([h.merkez[0], h.merkez[1]], [p.merkez[0], p.merkez[1]]) > p.genislik_km) continue;
+    const units = p.birlikler!.flatMap((u) => {
+      const f = lastFormation(u);
+      return f ? [{ u, f }] : [];
+    });
+    if (units.length < 2) continue;
+    const stem = (taraf: string) => (taraf.toLocaleLowerCase("en-US").split(/[^\p{L}]+/u).find((w) => w.length >= 4 && !/^(army|forces?|troops|coalition|league|the)$/.test(w)) ?? "").slice(0, 5);
+    const centre = (list: typeof units) => {
+      const pts = list.map((x) => formationAt(x.f)!);
+      return [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length] as [number, number];
+    };
+    // The rout: the first line telling a side (named by its stem) breaking.
+    const sides = [...new Set(units.map((x) => x.u.taraf))];
+    const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
+    let rout: { line: number; side: string } | undefined;
+    s.satirlar.forEach((l, li) => {
+      if (rout || visible.has(l.karakter) || !ROUT.test(l.metin)) return;
+      const text = l.metin.toLocaleLowerCase("en-US");
+      const side = sides.find((t) => stem(t) && mentions(text, stem(t)));
+      if (side) rout = { line: li, side };
+    });
+    const birlikler = units.map(({ u, f }) => {
+      const yerler: NonNullable<SceneMap["birlikler"]>[number]["yerler"][number][] = [{ satir: 0, ...f }];
+      if (rout) {
+        const losers = units.filter((x) => x.u.taraf === rout!.side);
+        const winners = units.filter((x) => x.u.taraf !== rout!.side);
+        const [a, b] = [centre(losers), centre(winners)];
+        const len = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+        // Away from the enemy by a quarter of the field (degrees of longitude are shorter: km per degree at this latitude).
+        const kmLon = 111 * Math.cos((a[1] * Math.PI) / 180);
+        const away: [number, number] = [((a[0] - b[0]) / len) * (p.genislik_km! * 0.25) / kmLon, ((a[1] - b[1]) / len) * (p.genislik_km! * 0.25) / 111];
+        const loser = u.taraf === rout.side;
+        yerler.push({ satir: rout.line, ...shifted(f, loser ? away : [away[0] / 2, away[1] / 2]), ...(loser ? { bozgun: true } : {}) });
+      }
+      // The earlier scene's line numbers (its steps, its highlighted lines) mean nothing here.
+      const rest: Record<string, unknown> = { ...u };
+      delete rest.yerler;
+      delete rest.vurgu;
+      return { ...(rest as Omit<typeof u, "yerler" | "vurgu">), yerler };
+    });
+    const kamera = (h.kamera ?? []).filter((k) => !k.genislik_km || k.genislik_km >= p.genislik_km! * 0.5);
+    const harita: SceneMap = { ...h, merkez: [p.merkez[0], p.merkez[1]], genislik_km: p.genislik_km, birlikler, ...(h.kamera ? { kamera } : {}) };
+    sahneler[i] = { ...s, harita };
+    fixes.push(`${s.id}: yakın harita boştu — ${prev.id} sahnesinin ${birlikler.length} birliği son yerleriyle devralındı${rout ? `, ${rout.side} ${rout.line}. satırda bozguna uğrar` : ""}${kamera.length !== (h.kamera?.length ?? 0) ? `, ${(h.kamera?.length ?? 0) - kamera.length} dar kamera anahtarı kaldırıldı` : ""}`);
+  }
+  return fixes.length ? { episode: { ...episode, sahneler }, fixes } : { episode, fixes };
+}
+
+/** A line telling a wish or a plan, not a move: wants to, plans to, tries to, would, will (English and Turkish). */
+const INTENT = /\b(?:wants? to|wanted to|plans? to|planned to|hopes? to|tries to|tried to|would|will|intends? to|orders? .{0,30} to|or (?:we|they|else)|threaten(?:s|ed)?|ultimatum)\b|istiyor|planlıyor|niyet|tehdit/iu;
+
+/** A told move at sea, in the air or at a wall: fires, opens fire, sinks, torpedoes, bombs, shells, breaches. */
+const FIRE_TOLD = /\b(?:fir(?:e|es|ed|ing)|open(?:s|ed)? fire|sink(?:s)?|sank|sunk|(?<!anti-)torpedo(?:es|ed)?|bomb(?:s|ed)?|shell(?:s|ed)?|breach(?:es|ed)?|blast(?:s|ed)?|pound(?:s|ed)?)\b|ateş aç|batır|battı|bombala|gedik|dövd/iu;
+
+/**
+ * The narrator's lines on a battle map that tell a move — a charge, a rout, a march into battle, a ship firing or
+ * sinking, a plane's attack, a wall breached — on which nothing on that map moves (owner, 27 Nov 2026: "hepsinin
+ * anlatılanla konumlandırılmaları, taktik becerileri anlatılanla senkronize olacak; aynı anda değil, anlatılana göre
+ * hareket edip konumlanacak"). A map counts as a battle map when it carries units, vehicles, armies or walls; the camera
+ * alone is no move, nor is the line its real picture covers; a close map counts even with nothing on it (the Gaugamela
+ * Short's empty field). A line telling only an intent ("Paulus wants to break out") asks nothing. Pure: the episode alone.
+ */
+export function toldNotShown(episode: Episode): { sahne: string; satir: number; metin: string }[] {
+  const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
+  return episode.sahneler.flatMap((s) => {
+    const h = s.harita;
+    const close = h?.genislik_km !== undefined && h.genislik_km <= CLOSE_MAP_MAX_KM;
+    if (!h?.merkez || !(close || h.birlikler?.length || h.araclar?.length || h.ordular?.length || h.surlar?.length)) return [];
+    const acts = new Set(mapActionLines({ ...h, kamera: undefined }));
+    const pictured = new Set([s.ara_goruntu_satir, ...(s.gorseller ?? []).map((g) => g.satir)].filter((x): x is number => typeof x === "number"));
+    return s.satirlar.flatMap((l, i) =>
+      !visible.has(l.karakter) && !acts.has(i) && !pictured.has(i) && !INTENT.test(l.metin) && (ADVANCE.test(l.metin) || ROUT.test(l.metin) || FIRE_TOLD.test(l.metin)) ? [{ sahne: s.id, satir: i, metin: l.metin }] : [],
+    );
+  });
 }
 
 /** A wound told: wounded, injured, carried off (English and Turkish stems). */
@@ -727,6 +909,11 @@ export function mapProblems(episode: unknown, ctx: MapRuleContext = {}): string[
   if (!routes && moving >= 2) out.push(`the story moves between places (${moving} lines tell a voyage, march, crossing or invasion) but no map shows the route: tell each crossing or campaign on a map scene with its route drawn (oklar, or a rozet with "yol" + "yol_satir") — SCENE KIND BY SCALE`);
   out.push(...climaxProblems(scenes));
   out.push(...laterAtlasProblems(episode as Episode));
-  if (Array.isArray((episode as Episode).oyuncu_kadrosu)) out.push(...unplacedSpeakers(episode as Episode));
+  if (Array.isArray((episode as Episode).oyuncu_kadrosu)) {
+    out.push(...unplacedSpeakers(episode as Episode));
+    // Told moves the map does not show (owner, 27 Nov 2026), at most three asks.
+    for (const t of toldNotShown(episode as Episode).slice(0, 3))
+      out.push(`scene "${t.sahne}" line ${t.satir} tells "${t.metin.slice(0, 70)}" but nothing on its map moves on that line: give the side, ship, plane or gun the line names its step, route, attack, fire or losses ON THAT LINE (one by one in the order told, never all at once) — TOLD BUT NOT SHOWN`);
+  }
   return out;
 }
