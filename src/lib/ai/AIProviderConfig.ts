@@ -14,7 +14,9 @@ export type AIProviderConfig = {
  *  - `openai`     — OpenAI chat completions (needs `OPENAI_API_KEY`)
  *  - `ollama`     — local Ollama server, $0 (see `OllamaConfig`)
  *  - `openrouter` — reserved
- *  - anything else / unset → `mock`
+ *  - `mock`, or unset / blank → `mock` (the safe default)
+ *  - anything else → throws `AI_PROVIDER_UNKNOWN` (owner, 30 Nov 2026: a typo such as
+ *    `opnai` used to fall silently to mock; misconfigured provider names fail closed)
  *
  * Read at call time (not import time) so a process that sets `AI_PROVIDER`
  * after this module is first imported — a CLI with `--env-file`, a test
@@ -24,8 +26,28 @@ export function resolveAiProviderName(
   env: NodeJS.ProcessEnv = process.env,
 ): ProviderName {
   const value = env.AI_PROVIDER?.trim().toLowerCase();
+  if (!value || value === "mock") return "mock";
   if (value === "openai" || value === "ollama" || value === "openrouter") return value;
-  return "mock";
+  throw new AiProviderConfigError(env.AI_PROVIDER!.trim());
+}
+
+/** AI_PROVIDER names a provider this router does not have (fail closed, never a silent mock). */
+export class AiProviderConfigError extends Error {
+  readonly code = "AI_PROVIDER_UNKNOWN";
+  constructor(readonly value: string) {
+    super(`AI_PROVIDER_UNKNOWN: AI_PROVIDER="${value.slice(0, 40)}" is not a known text-AI provider (mock, openai, ollama, openrouter)`);
+    this.name = "AiProviderConfigError";
+  }
+}
+
+/** resolveAiProviderName, or undefined when AI_PROVIDER is unknown — for readers that report instead of throw. */
+export function tryResolveAiProviderName(env: NodeJS.ProcessEnv = process.env): ProviderName | undefined {
+  try {
+    return resolveAiProviderName(env);
+  } catch (error) {
+    if (error instanceof AiProviderConfigError) return undefined;
+    throw error;
+  }
 }
 
 export const aiProviderConfig: AIProviderConfig = {

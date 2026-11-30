@@ -33,6 +33,9 @@ export class AIRouter {
   getProvider(
     name: ProviderName = aiProviderConfig.provider
   ): AIProvider {
-    return this.providers[name] ?? this.providers.mock;
+    // Fail closed: an unknown name is an error, never a quiet mock (owner, 30 Nov 2026).
+    const provider = this.providers[name];
+    if (!provider) throw new Error(`AI_PROVIDER_UNKNOWN: no text-AI provider named "${String(name).slice(0, 40)}"`);
+    return provider;
   }
 }
