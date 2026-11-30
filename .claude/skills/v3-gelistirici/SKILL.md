@@ -21,6 +21,7 @@ watcher is `scripts/v3/yapim.ts`, one production is `scripts/atolye-v3.ts`. Stat
   prove a change there with `node remotion-v3/node_modules/typescript/bin/tsc --noEmit -p remotion-v3`.
 - `content/v3/*.json` — studio data (owner rules, searches, channel goals). Data the studio writes at run time lives
   under the runtime root (`resolveV3Paths().workRoot`, `_kutuphane/...`), never in the repo.
+- Visual style (colours, fonts, components, layout, which episode JSON field drives each look): `docs/v3/12_STIL_REHBERI.md`.
 - Allowed for the unattended developer: `src/lib/v3/`, `scripts/v3/`, `scripts/smoke-v3-*.ts`, `remotion-v3/src/`,
   `content/v3/`, `docs/v3/`. Never `package.json`, lock files, `.env*`, `app/`, `src/lib/ayas/`, or
   `src/lib/v3/council/BrainCouncilFeed.ts` (it feeds AYAS's homepage; only the owner changes the homepage).
