@@ -709,6 +709,20 @@ async function main() {
     assert.match(pick.verdicts[0]!.sorun, /eserdeki yer sahnede yok: George/);
   });
 
+  await scenario("Z4b a photo of a town the archive bracketed is not another town's picture (Washington ballroom over Paris, 30 Nov 2026)", async () => {
+    const mayflower = "File:Ballroom, Mayflower Hotel, (Washington, D.C.) LCCN2016825089.jpg";
+    assert.deepEqual(namedPlaces(mayflower), ["Washington"]);
+    assert.deepEqual(namedPlaces("USS Washington (BB-56) firing"), [], "a code in brackets is no town");
+    assert.deepEqual(namedPlaces("Lake George (1872)"), ["George"], "a year in brackets is no town");
+    assert.deepEqual(namedPlaces("The Battle of Lake Trasimene (Gallery of Maps)"), ["Trasimene"], "a collection in brackets is no town");
+    assert.deepEqual(namedPlaces("Portrait of a lady (detail)"), [], "a lower-case note is no town");
+    const hotel = { konu: "Victor Lustig's 1925 Eiffel Tower scam in Paris.", anlatim: "Lustig gathers five scrap dealers in a grand hotel.", tr: "", en: "Luxury hotel conference room, Paris", mekan: "Luxury hotel conference room, Paris" };
+    const v = { title: mayflower, puan: 8, donem: 10, gosterilen: "1920'li yıllarda süslü bir otel balo salonu", sorun: "" };
+    assert.equal(namedPlaceCheck(v, hotel).puan, 2);
+    assert.match(namedPlaceCheck(v, hotel).sorun, /eserdeki yer sahnede yok: Washington/);
+    assert.equal(namedPlaceCheck({ ...v, title: "File:Salon, Hôtel de Crillon (Paris).jpg" }, hotel).puan, 8, "the town the scene names passes");
+  });
+
   await scenario("Z5 a painting of another person or event is not its picture (Caesar's Senate over Trasimene's, 21 Nov 2026)", async () => {
     assert.deepEqual(namedSubjects("The Last Senate of Julius Caesar"), ["Julius Caesar"]);
     assert.deepEqual(namedSubjects("File:Lodovico_Pogliaghi_-_Vespasian_brings_Senate_money.jpg"), ["Vespasian"], "the artist before the dash is no subject");

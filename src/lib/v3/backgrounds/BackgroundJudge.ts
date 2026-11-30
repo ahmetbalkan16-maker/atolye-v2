@@ -369,15 +369,31 @@ const ENGLISH_WORD = /\b(the|of|and|in|at|by|with|from|on|to|after|before|near)\
 /** A named lake, mountain, river, bay or island in a title: "Lake George, Free Study" → George. */
 const NAMED_PLACE = /\b(?:Lake|Lago|Lac|Loch|Mount|Mont|Monte|River|Rio|Bay|Gulf|Isle|Island|Cape)\s+(?:of\s+)?([A-Z][\p{L}'’-]+)/gu;
 
-/** The places a file title names by their kind word (their first name word), e.g. ["George"]. */
+/** A bracketed note in a title: archives put the town there ("Ballroom, Mayflower Hotel, (Washington, D.C.)"). */
+const BRACKETED = /\(([^()]*)\)/g;
+/** Bracketed words that name a collection, a part or a kind of picture, not where the picture was taken. */
+const NOT_A_TOWN = /^(?:museum|mus[eé]e|museo|museu|gallery|galleria|galerie|collection|library|archive|archives|louvre|prado|uffizi|hermitage|detail|crop|cropped|restored|version|copy|painting|engraving|photograph|photo|print|sketch|study|original|colou?r|front|back|recto|verso|left|right|part|plate|the)$/i;
+
+/**
+ * The places a file title names (their first name word): by their kind word ("Lake George" → George) or as the town an
+ * archive bracketed ("(Washington, D.C.)" → Washington). A bracket with a digit is a year or a code ("(BB-56)", "(1872)").
+ */
 export function namedPlaces(title: string): string[] {
-  return [...new Set([...title.replace(/^File:/, "").replace(/_/g, " ").matchAll(NAMED_PLACE)].map((m) => m[1]!))];
+  const t = title.replace(/^File:/, "").replace(/_/g, " ");
+  const towns = [...t.matchAll(BRACKETED)]
+    .map((m) => m[1]!.trim())
+    .filter((inside) => !/\d/.test(inside))
+    .map((inside) => inside.split(/[\s,]+/)[0] ?? "")
+    .filter((w) => NAME_WORD.test(w) && !GENERIC_NAME_WORD.test(w) && !NOT_A_TOWN.test(w));
+  return [...new Set([...[...t.matchAll(NAMED_PLACE)].map((m) => m[1]!), ...towns])];
 }
 
 /**
  * A painting of a named place the scene never names is another place's picture (Lake Trasimene Short, 21 Nov 2026:
  * Kensett's "Lake George, Free Study" (1872, New York) opened the 217 BC video — the judge saw "a misty lake and
- * mountains" and gave it subject 8/10, never reading the title). Subject score 2, like namedShipCheck.
+ * mountains" and gave it subject 8/10, never reading the title). Subject score 2, like namedShipCheck. A bracketed town
+ * counts too (Eiffel Tower Short, 30 Nov 2026: the 1925 Paris hotel scene got "Ballroom, Mayflower Hotel, (Washington,
+ * D.C.)" at subject 8/10 — a ballroom, but in another city).
  */
 export function namedPlaceCheck(v: CandidateVerdict, scene: Pick<SceneForJudge, "anlatim" | "tr" | "en" | "mekan" | "konu">): CandidateVerdict {
   if (v.okunamadi || v.puan <= 3) return v;
