@@ -1,3 +1,25 @@
+## 27 Kasım 2026 (13) — Gaugamela izlendi: giriş, anlatılanı gösterme, film sesi, deniz/hava; anlatım–harita senkronu (token durdurması)
+
+- Owner: "son videoyu izle … giriş çok önemli … ne anlattığını göstermesi gerekiyor … seslerine, efektlerine, geçişlerine bak,
+  film gibi … gemi, uçak, kuşatma da … anlatılanla senkronize, aynı anda değil anlatılana göre … uzun videoda da".
+- Bulgular (frcyPUbflsg): kapı kancaya 10/10 verdi ama ordular ilk kez 16 sn'de ekranda; Ölümsüzler kabartması tehlike
+  satırını örttü (4,3–8,6 sn); s3 "Darius flees / line falls apart" boş tarlada; dikey kadrajda rozet/halka kenarda kesik;
+  0–3 sn'de ses vuruşu yok, hücumlar sessiz, aynı düşüş sesi 3 kez, kral öldürülürken komik müzik.
+- Yapılan (hepsi claude/short-uc-gercek-gorsel'de, testli): c003dc9a açılış haritada kalır (OPENING_PICTURE_FLOOR,
+  keepOpeningOnMap), geniş haritada yürüyüş oku hamle sayılmaz, QC "Açılışta ilk hamle"/"Açılış resmi"; carryCloseArmies
+  (savaş sonraki yakın haritada sürer, bozgun anlatıldığı satırda); 557a30a5 dikey kamera durağı rozet/halkayı kadrajda tutar
+  (tallKeyCentre); cfb2bb88 toldNotShown → onarım isteği "TOLD BUT NOT SHOWN" + QC "Anlatım–harita senkronu"; ses (Sonnet
+  ajanı) ee4bac4f+678c20b2+d8115343: açılış davulu, kesmede davul, hücum/bozgun sesi, efekt 0,3 sn önden, tekrar sınırı,
+  yazarın müzik ruh hali, gemi topu ritmi + ıskalama sıçraması, uçaksavar, torpido/bomba vuruşu (film:true uzun videoda da);
+  a14609e4 (Sonnet) deniz/hava: uçak V/kademe, yatış, uçaksavar, su sütunu, yanan/batan gemi, aimShipsAtEnemy.
+- Testler: 27/27 smoke-v3, tsc kök+remotion, lint 0/0. Kalite beynine 2 kare öğretildi (boş savaş alanı, kesik rozet).
+- YARIM (canlıda DEĞİL, incelenmedi): claude/v3-deniz-hava d4a5de9a (gemi/uçak dizilişi dizilis + satır adımları + anıldığı
+  kelimede hareket; mapFleet.ts; director senaryosu yazılıyordu), claude/v3-kusatma 67daf257+9be24fc5 (top menzili, çatlayan/
+  yıkılan sur, harabe, duman, anlatılan sırayla olaylar; MapSiege.tsx). Worktree'ler D:\ÜRETİM\Atolye\gelistirme\claude-
+  {deniz-hava,kusatma,ses-film} (node_modules junction — silmeden önce junction'ı kaldır). Devam: her dalı
+  claude/short-uc-gercek-gorsel ile birleştir, testleri bitir, önce/sonra karelerine bak, sonra birleştir.
+- Sıradaki: yeni Short'u bu kodla üret ve kapının yeni satırlarını gerçek videoda gör.
+
 ## 27 Kasım 2026 (12) — Gaugamela Short YouTube'da planlı: frcyPUbflsg, Salı 1 Aralık 10:00Z (13:00 TR)
 
 - Canlı 3e00045c (owner "onay istediklerini yap"): dolu dikey bantlar, puanlı müzik dengesi, antik görsel kuralı; otomatik yayın PUBLISHED.
@@ -10,6 +32,20 @@
   every Tue, Thu & Sat — subscribe so you don't miss it."
 - Açık: kapının zayıf alanları (sahne planında kamera eksikleri, kalite beyninin "anlatılanı gösterme" 2,5/10, lejant Shorts üst
   çubuğunda, altyazı videodan taşması); durdurulan rötuş turunun gardırobu paylaşılan dosyaları değiştiriyor (yalnız tur klasörüne yazmalı).
+## 27 Kasım 2026 (12) — Atölye ofisi: telefonda iki parmakla yakınlaştırma, düz tuğla duvar + ışıklı tabela, gündüz/gece döngüsü
+
+- **İstek (owner):** telefonda da yakınlaştırma; karşı duvardaki ağaç gibi yuvarlak şeyler kalksın, sadece tuğla duvar; duvarın
+  ortasına şık, ışıklı "YouTube Atölye Üretim Merkezi"; gündüz/gece döngüsü.
+- **Yapılan (`src/components/office-preview/AtolyeOffice3DScene.tsx`, `office-preview.css`):** duvarın arkasındaki bahçe ağacı
+  küreleri duvarın içinden çıkıyordu — küreler ve pencereler kaldırıldı, duvar tek parça tuğla (`addBrickWallAndSign`). Ortada koyu
+  plaka + pirinç kenar, kırmızı oynat rozeti, "YouTube" ve "ATÖLYE ÜRETİM MERKEZİ" parlayan yazı, hale ve tuğlaya vuran sıcak ışık
+  (`addWallSign`). Gündüz/gece: 240 saniyede bir gün, izleyenin gerçek saatinden başlar; güneş doğudan batıya, şafak/gün batımı
+  sıcak, gece ay ışığı + koyu gök, lambalar/ekranlar/sokak lambaları ve tabela gece parlar (`makeDayNightCycle`). `?saat=<0–24>`
+  saati sabitler. Dokunmatik: iki parmak sıkıştırma = yakınlaştırma (0,5×–3,5×), tek parmak = gezinme, çift dokunuş = genel görünüm;
+  tuval `touch-action:none`. Ofis ana sayfada da aynı sahneyi kullanır.
+- **Kanıt:** tsc temiz, eslint temiz, `smoke-ayas-owner-ui-v2` PASS 36; izole önizlemede (3210) öğle/akşam/gece ve telefon 390×844
+  (ofis sayfası + ana sayfa) ekran görüntüleri, sentetik dokunma ile pinch yakınlaştırdı, konsol hatası yok.
+- **Durum:** CANLI 27 Kasım 21:48 TR — `ayas-live-cf9d0c4a` (PID 29964, dış erişim sağlıklı; geri dönüş `ayas-live-686ffc1f`). Aynı yayında: Araştırma radarından Wrangler 4.169.0, ESLint 10.16.0, React 19.3.1 (Sonnet alt ajanı, `claude/arastirma-guncellemeleri`; TypeScript 7.0.2 ana sürüm, typescript-eslint <6.1 istediği için owner kararına bırakıldı) ve Gelişim Merkezi işi kalite-110. Gelişim Merkezi onaylarının hepsi uygulanmış ve canlıda.
 
 ## 27 Kasım 2026 (11) — Gaugamela tur 0 teslim (8,7/10), antik görsel araması, dolu dikey bantlar, puanlı müzik dengesi
 

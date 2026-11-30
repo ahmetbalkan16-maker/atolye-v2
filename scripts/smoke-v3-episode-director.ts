@@ -33,12 +33,13 @@ import { badgeRoom, chapterOf, CLOSE_MAP_TILT_DEG, closeMapTilt, closeUnitStyle,
 import { TILT_GLIDE_S, TILT_WORLD_PAST, tiltAt, tiltProject, tiltSeen, tiltShare } from "../remotion-v3/src/scene/tilt";
 import { actionFrames, behindFigure, besideAction, clearAtEveryStop, frameLineAction, framesAction, lineAction, loneMisses, loneWindowCentre, shortWindow, standingAt } from "../src/lib/v3/maps/UnitFraming";
 import { mapFramingFaults, mapViewMix } from "../src/lib/v3/council/MapFramingCheck";
+import { shortsUiCover } from "../src/lib/v3/council/LayoutCheck";
 import { castleRing, castleStyleFor, fitWall, joinPieces, kmBetween, roundness, stripCentreline } from "../src/lib/v3/maps/CastleShapes";
 import { closeBox, closeSiteLookup, type LibraryBox, libraryBoxFor, placeWall, prepareCloseMaps, snapMapToRealWall, siteFromNominatim, siteFromOverpass, standingIn, tagYear } from "../src/lib/v3/maps/CloseSite";
 import { fillSiegeMap, shipLacks, siegeMapLacks } from "../src/lib/v3/maps/SiegeMap";
 import { ambushMapLacks, isAmbushMap, toldFog } from "../src/lib/v3/maps/AmbushMap";
 import { landOf } from "../src/lib/v3/maps/LandUnits";
-import { directBattleMaps, keepOpeningOnMap, mapProblems, markMapPictures, settleFallMarks, shareProblems, toldKilled } from "../src/lib/v3/script/MapRules";
+import { directBattleMaps, keepOpeningOnMap, mapProblems, markMapPictures, toldNotShown, settleFallMarks, shareProblems, toldKilled } from "../src/lib/v3/script/MapRules";
 import { mapSpeakers, sideStems } from "../src/lib/v3/maps/MapSpeakers";
 import { closeTiles, reliefSize } from "../src/lib/v3/maps/Relief";
 import { assembleLand, chainWays, joinRings, riversFromOverpass, closeCoastFor, closeRiversFor, coastBox, coastBoxes, coastFile, coveringCoastBox, inland, keepCoastBox, riverBoxes, riverFile, simplifyLine } from "../src/lib/v3/maps/CloseCoast";
@@ -1960,6 +1961,14 @@ async function main() {
     assert.deepEqual(ch.kamera, [], "a 2 km camera key would show grass between the armies");
     assert.ok(carried.fixes.some((x) => x.startsWith("s-flee: yakın harita boştu")), carried.fixes.join(" | "));
     assert.equal(validateEpisode(carried.episode).ok, true, JSON.stringify(validateEpisode(carried.episode).errors.slice(0, 2)));
+    // Told but not shown (owner, 27 Nov 2026: "anlatılanla senkronize"): the empty field telling a collapse is asked; once
+    // the armies are carried and rout on that line, nothing is; a line telling only an intent never is.
+    const raw = { ...ep, oyuncu_kadrosu: cast, sahneler: [battle, after] };
+    assert.deepEqual(toldNotShown(raw).map((t) => [t.sahne, t.satir]), [["y1", 0], ["s-flee", 1]], "before the director's pass the charge has no arrow yet either");
+    assert.deepEqual(toldNotShown(carried.episode), []);
+    assert.ok(mapProblems(raw).some((p) => p.includes('scene "s-flee" line 1') && p.includes("TOLD BUT NOT SHOWN")));
+    const intent = { ...after, satirlar: [narrate("Mehmed wants to attack the Serbian line."), narrate("Night falls.")] };
+    assert.deepEqual(toldNotShown({ ...raw, sahneler: [battle, intent] }).filter((t) => t.sahne === "s-flee"), [], "a wish is no move");
     // Not carried: a scene with its own units, a wide map, a field far away.
     assert.equal(directBattleMaps({ ...ep, oyuncu_kadrosu: cast, sahneler: [battle, { ...after, harita: { ...after.harita, merkez: [23, 44] as [number, number] } }] }).episode.sahneler[1]!.harita!.birlikler, undefined, "another field");
     assert.equal(directBattleMaps({ ...ep, oyuncu_kadrosu: cast, sahneler: [battle, { ...after, harita: { ...after.harita, genislik_km: 900 } }] }).episode.sahneler[1]!.harita!.birlikler, undefined, "a wide map");
@@ -3770,6 +3779,13 @@ async function main() {
     const barLater = { ...marks, strength: [{ ...marks.strength![0]!, start: 100, end: 200 }] } as V3GeoMap;
     const places = [30, 150, 260].map((f) => dotLegend(barLater, f, 1080, 1920)!.y0);
     assert.ok(places.every((y) => y === places[0]) && places[0]! >= hudBoxes(barLater, 150, 1080, 1920)[1]!.y1, JSON.stringify(places));
+    // A Short with no strength bar (Gaugamela, 27 Nov 2026): the corner legend stood at 30 px, 88 % under the player's
+    // top bar; now it starts below it, and a 16:9 legend keeps its place.
+    const barless = { ...marks, strength: undefined } as V3GeoMap;
+    const shortLegend = dotLegend(barless, 30, 1080, 1920)!;
+    const legendBox = { tur: "hud", ad: "legend", x: shortLegend.x0, y: shortLegend.y0, w: shortLegend.x1 - shortLegend.x0, h: shortLegend.y1 - shortLegend.y0 } as Parameters<typeof shortsUiCover>[0];
+    assert.equal(shortsUiCover(legendBox, 1080, 1920), 0, JSON.stringify(shortLegend));
+    assert.equal(dotLegend(barless, 30, 1920, 1080)!.y0, 30, "a 16:9 legend as before");
   });
 
   await scenario("a close map's coast never runs a straight shore from a stray coast piece to the box's corner (tilted 1453, 13 Nov 2026), and a flat map keeps the coast the library already holds", async () => {
