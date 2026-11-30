@@ -73,6 +73,27 @@ const WAKE_ENGINE_OPT_IN = process.env.NEXT_PUBLIC_ATOLYE_WAKE_ENGINE === "on";
 
 const noopSubscribe = (): (() => void) => () => {};
 
+/** Upper bound on how long the wake preload waits for an idle moment after the page's `load` event. */
+const PRELOAD_IDLE_TIMEOUT_MS = 3_000;
+
+/**
+ * Runs `run` once the page has finished loading and the browser is idle, so a large background download (the wake
+ * runtime and models) does not compete with the page's own scripts on a slow link — the phone through the home tunnel
+ * (owner 2026-11-30). Bounded: the idle wait never exceeds {@link PRELOAD_IDLE_TIMEOUT_MS} after `load`.
+ */
+function whenPageSettled(run: () => void): void {
+  if (typeof window === "undefined") return;
+  const afterLoad = () => {
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(() => run(), { timeout: PRELOAD_IDLE_TIMEOUT_MS });
+    } else {
+      setTimeout(run, 0);
+    }
+  };
+  if (document.readyState === "complete") afterLoad();
+  else window.addEventListener("load", afterLoad, { once: true });
+}
+
 /** SSR-safe: which voice platform to build (server → always the browser one). */
 function readVoicePlatformKind(): "wake-engine" | "browser" {
   return selectAyasVoicePlatform({
@@ -387,8 +408,13 @@ export function useAyasVoice(options: UseAyasVoiceOptions): UseAyasVoiceResult {
           if (attachTimeout) clearTimeout(attachTimeout);
           attachTimeout = null;
           attach(adapter, "wake-engine");
-          // Load the models now, not after the mic tap: the first "AYAS" must not land in a loading window.
-          adapter.preload();
+          // Load the models before the mic tap (the first "AYAS" must not land in a loading window), but only once the
+          // page itself has loaded: on the phone the runtime + models (~17 MB) come through the home tunnel and,
+          // fetched at mount, slowed the page's own first paint (owner 2026-11-30: "telefondan sistem çok geç
+          // açılıyor"). A mic tap before then starts the same shared load at once.
+          whenPageSettled(() => {
+            if (!cancelled) adapter.preload();
+          });
         })
         .catch(() => {
           fallBack();

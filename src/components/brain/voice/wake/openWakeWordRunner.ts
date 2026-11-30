@@ -31,7 +31,11 @@
  * 480 ms) trims the oldest samples (`stats.dropped`).
  */
 
-import * as ort from "onnxruntime-web";
+// The WASM-only build: these sessions use only the `wasm` execution provider, and the package's default entry (1.29)
+// is the WebGPU/JSEP build, which fetches the 27.8 MB `ort-wasm-simd-threaded.jsep.wasm` instead of the 14 MB plain
+// one. On the phone that file came through the home tunnel at every page open and slowed it (owner 2026-11-30:
+// "telefondan sistem çok geç açılıyor, PC'den daha hızlı").
+import * as ort from "onnxruntime-web/wasm";
 
 const CHUNK = 1280; // 80 ms @ 16 kHz — openWakeWord's fixed streaming step
 const MEL_LOOKBACK = 160 * 3; // 480 samples of context per _streaming_melspectrogram
