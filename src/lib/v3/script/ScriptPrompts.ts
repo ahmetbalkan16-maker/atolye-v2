@@ -199,7 +199,8 @@ ${isShortBrief(b) ? "" : RETENTION_BEATS.tr}2. Anlatıcı ile karakter diyaloğu
 6. Yaşayan kişiler saygılı bir karikatürdür; doğrulanmamış suçlama yok.
 7. Son sahnede bir sonraki videoya köprü cümlesi; EN SON satırı ANA KARAKTER (en çok konuşan görünür karakter, son
    sahnede sahnede) kendi üslubuyla söyler: izleyiciyi kanalımız Crowns & Doodles'a abone olmaya davet eden, konuya bağlı,
-   sıcak ve esprili bir cümle (en fazla 16 kelime).`,
+   sıcak ve esprili bir cümle (en fazla 16 kelime).
+8. YAPAY ZEKÂ KALIPLARI YOK: "tarihin akışını sonsuza dek değiştirdi", "bilmiyorlardı ki", "sahne hazırdı", "sevgili izleyici, bu hikaye bize … öğretiyor", "… bir kanıtıdır", "cesaret, fedakârlık ve direnç" gibi üç soyut isim. Bunun yerine somut yaz: kim, ne yaptı, nerede, hangi sayı ya da nesneyle.`,
   en: (b, words) => `You are Atölye's head writer: funny but historically accurate American-English YouTube documentaries told with puppet/stick-figure characters.
 
 TASK: Write the episode script for the topic below as ONE JSON object. Output nothing but the JSON. JSON keys stay exactly as in the shape below (they are Turkish); all text the viewer hears or sees ("metin", "balon", "baslik", card texts, the cast's "ad" and "rol") is natural American English, written for an American audience (explain who and where in a few words; no Turkish words they would not know, except names). Character names in their usual English form ("Mehmed II", "Constantine XI", "Halil Pasha").
@@ -228,7 +229,8 @@ ${isShortBrief(b) ? "" : RETENTION_BEATS.en}2. Mix narrator and character dialog
 7. The last scene bridges to the next video, and the VERY LAST line is spoken by the MAIN CHARACTER (the visible character
    with the most lines, on stage in the last scene), in their own voice: a warm, witty invitation to subscribe to our
    channel Crowns & Doodles, tied to the topic, at most 16 words.
-8. Sound: every scene has at least one "sfx" on a gag, a hit, an entrance or a punchline (see the allowed values).`,
+8. Sound: every scene has at least one "sfx" on a gag, a hit, an entrance or a punchline (see the allowed values).
+9. NO AI-SLOP PHRASES: never "not just X, but Y" / "it's not X, it's Y", "a testament to", "serves as a reminder", "delve into", "tapestry", "in the annals of history", "little did they know", "the stage was set", "a pivotal moment", "changed the course of history", "in a world where", "game-changer", "it is worth noting", "rich history", "echoes through history", "let's dive in", "but here's the thing", a closing "and that, dear viewer", a list of three abstract nouns ("courage, sacrifice and resilience"), or a pile of em dashes. Write the plain concrete version: who did what, where, with which number or object.`,
 };
 
 /**

@@ -4,6 +4,7 @@ import type { PackCatalogEntry } from "../costumes/CostumePackLoader";
 import { normalizeDraft } from "./DraftNormalizer";
 import { invitesToSubscribe } from "./ClosingLine";
 import { addToldCrowds, crowdProblems } from "./CrowdRules";
+import { slopProblems } from "./SlopCheck";
 import { addToldStrengths } from "./ToldNumbers";
 import { directBattleMaps, livenStillMaps, mapProblems, markOnePicture, shareProblems } from "./MapRules";
 import type { LandTest } from "../maps/LandUnits";
@@ -381,7 +382,7 @@ export async function writeLongScript(d: LongFormDeps): Promise<LongFormDraft> {
       // The map rules (ScriptEngine.mapProblems) and the owner's shares are asked for in the same rounds, never worth
       // losing a valid chapter.
       const scenesOf = (value as { sahneler?: Record<string, unknown>[] }).sahneler ?? [];
-      return { value, problems, quality: problems.length ? [] : [...mapProblems(value, { ...(d.onLand ? { onLand: d.onLand } : {}) }), ...shareProblems(value as Episode), ...crowdProblems(value), ...chapterProblems(scenesOf, lastChapter), ...(d.chapterAsks?.(value) ?? [])] };
+      return { value, problems, quality: problems.length ? [] : [...mapProblems(value, { ...(d.onLand ? { onLand: d.onLand } : {}) }), ...shareProblems(value as Episode), ...crowdProblems(value), ...slopProblems(value), ...chapterProblems(scenesOf, lastChapter), ...(d.chapterAsks?.(value) ?? [])] };
     };
     let text = (await d.budget.generate(`bolum-${i + 1}`, writerUsed, chapterPrompt(d.brief, d.catalog, outline, i, previous), opts)).result.content;
     let state = check(text);

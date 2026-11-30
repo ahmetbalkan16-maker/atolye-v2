@@ -30,6 +30,7 @@ import { throatClearingOpening, validateEpisode } from "../src/lib/v3/episode/Ep
 import { opensWithQuestion, questionFaults, questionFirst, questionNumberClash, questionProblems, questionTags, questionTitleFaults, questionVideoTitle } from "../src/lib/v3/script/QuestionTitle";
 import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookAnchorProblems, type HookFollowFault, hookFollowFaults, hookFollowLine, hookFollowProblems, splitHookFollow } from "../src/lib/v3/script/HookFollow";
 import { actionLines, backstoryPhrases, backstoryProblems, openingBeforeAction, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
+import { slopHits, slopProblems } from "../src/lib/v3/script/SlopCheck";
 import { datedMoments, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
 import { cachedDiscountUsd, cachedTokensOf, fellBackChecks, V3Budget, V3BudgetError, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { OpenAITextProvider } from "../src/lib/v3/script/OpenAIText";
@@ -2330,6 +2331,91 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     const prompt = writingPrompt({ konu: "Fall of Constantinople", donem: "1453", hedefSureSn: 150, ton: "mizahi", dil: "en" }, CATALOG);
     const flat = prompt.split(/[ \n]+/).join(" ");
     for (const want of ["the guns OUTSIDE the wall, 0.3–0.6 km before the stretch they pound", "never inside the walls, never a mile off", '"ates_satir" on the line that tells the bombardment', "never before they fire", '"yanma_satir" on the line of its fall']) assert.ok(flat.includes(want), want);
+  });
+
+  await scenario("I9 stock AI phrasing in the narration is asked back in the repair round, plainly and by line (30 Nov 2026 unslop): patterns hit, real history does not, the prompt forbids it", async () => {
+    type Sc = { id: string; satirlar: { karakter: string; metin: string }[] };
+    const eps = (...scenes: Sc[]) => ({ sahneler: scenes }) as unknown as Episode;
+    const one = (metin: string, karakter = "anlatici") => eps({ id: "s1", satirlar: [{ karakter, metin }] });
+    const hit = (metin: string, karakter?: string) => slopHits(one(metin, karakter)).map((h) => h.label);
+    // True positives, one per habit; a character's line counts too, and stage directions are not read.
+    for (const metin of [
+      "It was not just a battle, but a test of will.",
+      "That's not about power, it's about survival.",
+      "It's not a retreat, it's a statement of courage.",
+      "The old wall serves as a testament to Rome's pride.",
+      "Their stand is a testament to human will.",
+      "Today we delve into the siege of Tyre.",
+      "The city was a tapestry of cultures and creeds.",
+      "A rich tapestry of tribes lived there.",
+      "In the annals of history, few sieges were longer.",
+      "Little did they know, the pass was already taken.",
+      "The stage was set for the final clash.",
+      "This was a pivotal moment for the young king.",
+      "That night forever changed the course of history.",
+      "In a world where kings fought kings, he stood alone.",
+      "The longbow was a real game-changer.",
+      "It is worth noting that the fort had no well.",
+      "The envoys had to navigate the complexities of the court.",
+      "Egypt has a rich history of river wars.",
+      "His name echoes through history to this day.",
+      "They fought with courage, sacrifice and resilience.",
+      "But here's the thing: nobody had told the fleet.",
+      "Let's dive into the story of the last stand.",
+      "And that, dear viewer, is why you never trust a Greek.",
+      "Rome — the city — the republic — the empire — fell slowly.",
+      "Tarihin akışını sonsuza dek değiştirdi.",
+      "Bilmiyorlardı ki köprü çoktan yıkılmıştı.",
+      "Sahne hazırdı.",
+      "Cesaret, fedakârlık ve direnç hikayesi.",
+    ]) assert.ok(hit(metin).length >= 1, `should trip: ${metin}`);
+    assert.deepEqual(hit("[spoken: calm] We will hold the line.", "mehmed"), [], "stage direction text and plain speech are clean");
+    assert.ok(hit("This is a game-changer, my lord!", "halil").length === 1, "a character's line counts as well as the narrator's");
+    // False-positive guards: real history, deadpan jokes and ordinary words.
+    for (const metin of [
+      "The Battle of the Nile was not a siege but a naval battle.",
+      "It was not a retreat, it was a rout.",
+      "The Bayeux Tapestry shows the English line breaking.",
+      "The Bayeux Tapestry of 1070 is almost 70 meters long.",
+      "Nelson set the stage for a night attack at anchor.",
+      "Not only the walls but the harbor chain held.",
+      "The ships navigate the strait at night.",
+      "A turning point came when the Spanish gunpowder ran out.",
+      "He fought with courage and then ran away.",
+      "Gold, silver and slaves filled the ships.",
+      "Courage, he said, was a thing for other people.",
+      "The echo of the guns rolled across the valley.",
+      "The rich harbor town paid in silver.",
+      "Dear Mehmed, the walls are still standing.",
+      "Zafer, Mehmed'in ordusunun oldu.",
+      "Kale dört ayda bitti.",
+      "Rome — Caesar's city — was loud.",
+    ]) assert.deepEqual(hit(metin), [], `must stay clean: ${metin}`);
+    // Dashes: one in a line is fine; a pile in a line, or five across a scene, is asked once.
+    assert.deepEqual(slopHits(eps({ id: "s1", satirlar: [{ karakter: "anlatici", metin: "He — the king — won." }, { karakter: "anlatici", metin: "Then — silence." }] })), []);
+    assert.equal(slopHits(eps({ id: "s1", satirlar: [{ karakter: "anlatici", metin: "He — and she — and they — fled." }] }))[0]!.label, "em-dash pile-up");
+    const scene = eps({ id: "s1", satirlar: ["A — b — c.", "D — e — f.", "G — h.", "I."].map((metin) => ({ karakter: "anlatici", metin })) });
+    assert.equal(slopHits(scene).length, 1, "five dashes over a scene: one ask, on its first dashed line");
+    // The ask names scene, line, phrase and wants a plain concrete rewrite; at most three, one habit each first.
+    const many = eps({ id: "s7", satirlar: [{ karakter: "anlatici", metin: "Fine." }, { karakter: "anlatici", metin: "The stage was set. Little did they know." }, { karakter: "anlatici", metin: "A real game-changer, and a testament to him." }, { karakter: "halil", metin: "Let's dive in!" }] });
+    const asks = slopProblems(many);
+    assert.equal(asks.length, 3);
+    assert.match(asks[0]!, /^scene "s7" line 2 uses a stock AI phrase "(?:the stage was set|little did they know)" \([^)]*\): say it plainly and concretely[^]*AI SLOP$/);
+    assert.deepEqual(slopProblems(episode()), [], "the fixture episode is clean");
+    assert.deepEqual(slopProblems({}), []);
+    // The writer is told in the prompt (both languages).
+    const en = writingPrompt({ konu: "Fall of Constantinople", donem: "1453", hedefSureSn: 150, ton: "mizahi", dil: "en" }, CATALOG);
+    assert.ok(en.includes("NO AI-SLOP PHRASES") && en.includes("a testament to") && en.includes("courage, sacrifice and resilience"));
+    assert.ok(writingPrompt({ konu: "x", donem: "1453", hedefSureSn: 150, ton: "mizahi", dil: "tr" }, CATALOG).includes("YAPAY ZEKÂ KALIPLARI YOK"));
+    // Through writeScript: a slop line is asked back in one repair round and the plain rewrite stays.
+    const sloppy = JSON.parse(validJson()) as { sahneler: { satirlar: { metin: string }[] }[] };
+    sloppy.sahneler[0]!.satirlar[1]!.metin = "Hisar 1452 yazında tamamlandı; little did they know, bu bir dönüm noktasıydı.";
+    const writer = new FakeProvider([JSON.stringify(sloppy), validJson(), JSON.stringify({ iddialar: [] })]);
+    const b = new V3Budget({ providers: { openai: writer } });
+    const out = await writeScript({ brief: { konu: "x", donem: "1452", hedefSureSn: 14, ton: "mizahi", dil: "tr" }, catalog: CATALOG, writer: { provider: "openai", model: "gpt-4.1" }, checker: { provider: "openai", model: "gpt-4.1" }, budget: b });
+    assert.equal(out.repairs, 1);
+    assert.ok(/AI SLOP/.test(writer.calls[1]!.prompt) && writer.calls[1]!.prompt.includes('little did they know'), "the repair prompt carries the ask");
+    assert.deepEqual(slopProblems(out.episode), []);
   });
 
   console.log(`V3 script smoke: PASS (${scenarios} scenarios)`);
