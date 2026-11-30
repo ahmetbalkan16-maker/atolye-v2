@@ -187,6 +187,7 @@ export function AtolyeBrainsPanel({ initial, refresh, decide }: {
       </section>
 
       {view.gelistirici ? <DevBrainSection g={view.gelistirici} /> : null}
+      {view.depo ? <DepoSection d={view.depo} /> : null}
     </section>
   );
 }
@@ -252,6 +253,18 @@ function DevBrainSection({ g }: { readonly g: NonNullable<AtolyeBrainsView["geli
       {g.notlar.length ? <ul className="bc-dev__micro-items">{g.notlar.map((n) => <li key={`${n.tarih}${n.gorev}`} className="bc-dev__micro-item"><b>{when(n.tarih)}</b> — {n.gorev.slice(0, 90)}: {n.satir}</li>)}</ul> : null}
       {g.dersler.length ? <details><summary>Dersleri ({g.dersler.length})</summary><ul>{g.dersler.map((d) => <li key={d}>{d}</li>)}</ul></details> : null}
       {g.akis.length ? <details><summary>Notları ({g.akis.length})</summary><ul>{g.akis.map((t) => <li key={`${t.tarih}${t.metin}`}><b>{when(t.tarih)}</b>{t.kime ? ` → ${t.kime}` : ""}: {t.metin}</li>)}</ul></details> : null}
+    </section>
+  );
+}
+
+/** The Depo agent's record book (read-only): how many records of each kind and the last ten. Search is the CLI: `depo.ts ara`. */
+function DepoSection({ d }: { readonly d: NonNullable<AtolyeBrainsView["depo"]> }) {
+  return (
+    <section className="bc-dev__section" aria-labelledby="atolye-depo" data-testid="atolye-depo">
+      <h3 id="atolye-depo">Depo <span>{d.toplam} KAYIT</span></h3>
+      <p className="bc-dev__notice bc-dev__notice--safe">Yaptıklarımızın kayıt defteri: her kayıt kısa bir özet ve gerçek şeye işaretçidir; hiçbir şey silinmez. Aramak için: <code>npx tsx scripts/v3/depo.ts ara &quot;…&quot;</code>.</p>
+      <p>{d.turler.map((t) => `${t.ad} ${t.adet}`).join(" · ")}{d.bozuk ? ` · ${d.bozuk} bozuk satır atlandı` : ""}</p>
+      {d.son.length ? <ul className="bc-dev__micro-items">{d.son.map((r) => <li key={`${r.tur}${r.tarih}${r.baslik}`} className="bc-dev__micro-item"><b>{when(r.tarih)}</b> — {r.baslik.slice(0, 110)}{r.ozet ? `: ${r.ozet.slice(0, 160)}` : ""}</li>)}</ul> : null}
     </section>
   );
 }
