@@ -15,7 +15,7 @@ import { shellOutcome, TORPEDO_EVERY_S, TORPEDO_RUN_S } from "../remotion-v3/src
 import { fitLossDelaysS, LOSS_TAIL_S, unitLossDelaysS } from "../src/lib/v3/maps/MapBuilder";
 import { readWavPcm16 } from "../src/lib/v3/lipsync/LipSync";
 import { BATTLE_LUFS, BED_RATES, battleCredit, battleEvents, battleLibrary, battleWindows, splitHits, VOLLEY_SHOTS, VOLLEY_SPREAD_S, windowGain } from "../src/lib/v3/mix/BattleBed";
-import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, ambienceRuns, FADE_CURVE, LOOP_SEAM_S, loopSeamFilter, BATTLE_DUCK_RATIO, DUCK_ATTACK_MS, EFFECT_DUCK_RATIO, EFFECT_DUCK_THRESHOLD, EFFECT_LINE_MIN_HZ, MAX_SCENES_PER_TRACK, mixGraph, placeSamples, planMusic, SAMPLE_RATE, SFX_CATEGORY, sceneMusicMood, sfxCues, sfxLibraryFile, sfxLibraryFiles, SHOT_EVERY_S, SHOT_FLIGHT_S, flakCues, vehicleFireCues, writerMusicMood, HOOK_STING, CUT_IMPACT, SFX_LEAD_S } from "../src/lib/v3/mix/Mixer";
+import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, BED_TRIM_MAX_DB, bedMarginImproved, bedTrimDb, ambienceRuns, FADE_CURVE, LOOP_SEAM_S, loopSeamFilter, BATTLE_DUCK_RATIO, DUCK_ATTACK_MS, EFFECT_DUCK_RATIO, EFFECT_DUCK_THRESHOLD, EFFECT_LINE_MIN_HZ, MAX_SCENES_PER_TRACK, mixGraph, placeSamples, planMusic, SAMPLE_RATE, SFX_CATEGORY, sceneMusicMood, sfxCues, sfxLibraryFile, sfxLibraryFiles, SHOT_EVERY_S, SHOT_FLIGHT_S, flakCues, vehicleFireCues, writerMusicMood, HOOK_STING, CUT_IMPACT, SFX_LEAD_S } from "../src/lib/v3/mix/Mixer";
 import { composeBeds, compositionCaption, compositionKey, HORN_WORDS, longerRequest, MIN_PIECE_REQUEST_S, periodInstruments, PIECE_PAUSE_KEEP_S, pieceProblems, pieceShapeFilter, TURBO_SHIFT } from "../src/lib/v3/mix/MusicComposer";
 import { ambiencePrompt, designSounds, eraOf, HIT_SECONDS, IMPACT, impactProblems, MAX_AMBIENCE_PLACES, MIN_ONSET_CONTRAST_DB, onsetContrastDb, PERCUSSIVE, periodHitRequest, periodSfxPrompt, repeatFilter, SfxDesigner, SFX_SEED_TRIES, soundKey, type SoundOutcome, soundProblems, type SoundRequest } from "../src/lib/v3/mix/SfxDesigner";
 import type { V3Paths } from "../src/lib/v3/V3Paths";
@@ -372,6 +372,42 @@ async function main() {
           assert.ok(made.includes("mix"), what);
         }
     assert.deepEqual(mixGraph({ beds: [], ambience: [], duration: 5 }), ["[0:a]aformat=channel_layouts=stereo[dlg]", "[1:a]aformat=channel_layouts=stereo[fx]", "[dlg][fx]amix=inputs=2:normalize=0:duration=first[mix]"], "speech and effects alone: nothing to duck");
+  });
+
+  await scenario("F3 a narrator lost over the bed gets one bed cut: the amount, the graph, the keep-only-if-better rule", () => {
+    // Quality standard (owner, 27 Nov 2026): the mixer repairs what the gate measures, once, on the beds only.
+    assert.equal(bedTrimDb(undefined), 0, "no measure, no cut");
+    assert.equal(bedTrimDb({ farkLu: 9, yakinPay: 0.05, konusmaSn: 20 }), 0, "margin passes: untouched");
+    assert.equal(bedTrimDb({ farkLu: 8, yakinPay: 0.15, konusmaSn: 20 }), 0, "the gate's own edges pass");
+    assert.equal(bedTrimDb({ farkLu: 5, yakinPay: 0.4, konusmaSn: 20 }), 4, "5 LU over a bed needs the median one dB past 8");
+    assert.equal(bedTrimDb({ farkLu: 7.2, yakinPay: 0.1, konusmaSn: 20 }), 2);
+    assert.equal(bedTrimDb({ farkLu: 1, yakinPay: 0.9, konusmaSn: 20 }), BED_TRIM_MAX_DB, "capped");
+    assert.equal(BED_TRIM_MAX_DB, 6);
+    assert.equal(bedTrimDb({ farkLu: 11, yakinPay: 0.3, konusmaSn: 20 }), 2, "only the close-moments share fails");
+    const g = { beds: ["[2:a]anull[m0]", "[3:a]anull[m1]"], ambience: [ambienceChain(4, "o0", 3, 15)], battle: "[5:a]anull[bt0]", duration: 20 };
+    assert.deepEqual(mixGraph(g, { bedTrimDb: 0 }), mixGraph(g), "0 is the untrimmed graph, byte for byte");
+    assert.deepEqual(mixGraph(g, { muteDialogue: true, bedTrimDb: 0 }), mixGraph(g, { muteDialogue: true }));
+    const cut = mixGraph(g, { bedTrimDb: 3 });
+    const vols = cut.filter((c) => c.includes("volume=-3dB"));
+    assert.deepEqual(vols, ["[bt0]volume=-3dB[bt0t]", "[bed]volume=-3dB[bedt]"], "the bed and the battle bed only");
+    assert.ok(cut.indexOf("[bed]volume=-3dB[bedt]") < cut.findIndex((c) => c.startsWith("[bedt][km]sidechaincompress")), "cut before the speech duck");
+    assert.ok(cut.some((c) => c.startsWith("[bt0t][kb]sidechaincompress")));
+    assert.ok(!cut.some((c) => /\[(fx|dlg|amb0?|o0)\]volume/.test(c)), "never the voice, the effects or the ambience");
+    // Every link made is used once, trimmed or not (FFmpeg refuses an open output).
+    const labels = (x: string | undefined) => [...(x ?? "").matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]!);
+    for (const beds of [[], ["[2:a]anull[m0]"]])
+      for (const battle of [undefined, "[5:a]anull[bt0]"]) {
+        const t = mixGraph({ beds, ambience: [], ...(battle ? { battle } : {}), duration: 9 }, { bedTrimDb: 2 });
+        const used = t.flatMap((c) => labels(/^(\[[^\]]+\])+/.exec(c)?.[0])).filter((l) => !/^\d+:a$/.test(l));
+        const made = t.flatMap((c) => labels(/(\[[^\]]+\])+$/.exec(c)?.[0]));
+        assert.deepEqual([...used].sort(), made.filter((l) => l !== "mix").sort(), t.join(";"));
+      }
+    // Kept only when better.
+    const before = { farkLu: 5, yakinPay: 0.4, konusmaSn: 20 };
+    assert.ok(bedMarginImproved(before, { farkLu: 8.5, yakinPay: 0.1, konusmaSn: 20 }));
+    assert.ok(bedMarginImproved(before, { farkLu: 5, yakinPay: 0.3, konusmaSn: 20 }));
+    assert.ok(!bedMarginImproved(before, { farkLu: 4.9, yakinPay: 0.1, konusmaSn: 20 }), "a lower median is not an improvement");
+    assert.ok(!bedMarginImproved(before, before));
   });
 
   await scenario("G every effect id has a library file: a Kenney recording when there is one, else the synthesis, with a CC0 sidecar", () => {
