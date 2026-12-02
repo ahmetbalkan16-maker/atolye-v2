@@ -87,6 +87,12 @@ scenario("secKategori maps Eyfel satisi to tarih-olay with high confidence", () 
   assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
 });
 
+scenario("secKategori maps Tulip mania to ekonomi with high confidence", () => {
+  const s = secKategori("Lale çılgınlığı", "1637", undefined, paths.contentRoot);
+  assert.strictEqual(s.kategori, "ekonomi");
+  assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
+});
+
 scenario("secKategori falls back to tarih-savas with low confidence for unknown topic", () => {
   const s = secKategori("köpekler sevimli memeliler", undefined, undefined, paths.contentRoot);
   assert.strictEqual(s.kategori, "tarih-savas");

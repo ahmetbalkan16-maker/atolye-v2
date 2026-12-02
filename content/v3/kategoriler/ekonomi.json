@@ -1,0 +1,21 @@
+{
+  "$schema": "../tarif.schema.json",
+  "id": "ekonomi",
+  "tanim": "Ekonomi tarihi: enflasyon, kriz, borsa, para. Rakam/shok odakli, harita yok.",
+  "ornekKonular": ["Lale çılgınlığı", "1923 enflasyonu", "1929 borsası krachı"],
+  "tanimaIpuclari": ["ekonomi", "enflasyon", "borsa", "banknot", "para", "krize", "fiyat", "lale", "tulip"],
+  "acilis": { "tur": "sayac", "ilkSatirMin": 0, "aciklama": "Rakam shoku (sayac) ya da ikon (borsa, banknot)" },
+  "sahneTarifi": "Rakam shoku ile acilir. Sahne + grafik + belge. Harita hayir.",
+  "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "gazete", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Ekonomi: donem fotografi, banknot, gazete manşeti" },
+  "kartlar": ["sayac", "grafik", "once-sonra"],
+  "gecisler": ["kesme"],
+  "muzikRuhHali": "teshir",
+  "kapakStili": "rakam-baslikli",
+  "kaliteOlcutleri": {
+    "ilkDonus": "paranin batisi/firlamasi",
+    "tempo": { "rakamShokMaxSn": 10 },
+    "savasKontrolleri": false,
+    "acilisHaritaZorunlu": false
+  }
+}
