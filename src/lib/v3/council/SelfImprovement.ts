@@ -2,6 +2,7 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { type BrainId, BRAIN_NAMES, type Finding } from "./Council";
 import type { DevJob } from "./DevQueue";
+import { STUDY_CATEGORY_ORDER, type StudyCategory } from "./ReferenceStore";
 import { overlap } from "./TextOverlap";
 
 /**
@@ -45,9 +46,60 @@ export const TASK_EVERY_H: Readonly<Record<CycleTask, number>> = { istekler: 0, 
 /** The pause between two full cycles of the idle loop (owner, 2 Nov 2026: "4 hours"; `ATOLYE_V3_GELISIM_ARALIK_SA` overrides). */
 export const CYCLE_EVERY_H = 4;
 
-/** Videos the loop studies on its own per cycle and per day (each ~1.5 cents and ~2 minutes of the eye). */
-export const STUDIES_PER_CYCLE = 2;
-export const STUDIES_PER_DAY = 10;
+/** The owner's new unattended learning cadence: one category video per hour, in a durable round-robin. */
+export const CATEGORY_STUDY_EVERY_H = 1;
+export interface CategoryStudySchedule {
+  readonly nextIndex: number;
+  readonly lastAttemptAt?: string;
+  readonly lastAttemptCategory?: StudyCategory;
+  readonly lastSuccessAt?: string;
+  readonly lastVideoId?: string;
+  readonly lastError?: string;
+}
+
+const safeCategoryIndex = (state: unknown): number => {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return 0;
+  const nextIndex = (state as Partial<CategoryStudySchedule>).nextIndex;
+  return Number.isInteger(nextIndex) && (nextIndex as number) >= 0 ? (nextIndex as number) % STUDY_CATEGORY_ORDER.length : 0;
+};
+export function nextStudyCategory(state: CategoryStudySchedule): StudyCategory {
+  return STUDY_CATEGORY_ORDER[safeCategoryIndex(state)]!;
+}
+export function categoryStudyDue(state: CategoryStudySchedule, now = Date.now()): boolean {
+  if (!state.lastAttemptAt) return true;
+  const last = Date.parse(state.lastAttemptAt);
+  return !Number.isFinite(last) || now - last >= CATEGORY_STUDY_EVERY_H * 3_600_000;
+}
+export function beginCategoryStudy(state: CategoryStudySchedule, now = Date.now()): CategoryStudySchedule {
+  return { ...state, lastAttemptAt: new Date(now).toISOString(), lastAttemptCategory: nextStudyCategory(state) };
+}
+export function settleCategoryStudy(state: CategoryStudySchedule, result: { readonly success: boolean; readonly videoId?: string; readonly error?: string; readonly now?: number }): CategoryStudySchedule {
+  if (!result.success) return { ...state, ...(result.error ? { lastError: result.error.slice(0, 240) } : {}) };
+  const nextIndex = (safeCategoryIndex(state) + 1) % STUDY_CATEGORY_ORDER.length;
+  return { nextIndex, lastAttemptAt: state.lastAttemptAt, lastAttemptCategory: state.lastAttemptCategory, lastSuccessAt: new Date(result.now ?? Date.now()).toISOString(), ...(result.videoId ? { lastVideoId: result.videoId } : {}) };
+}
+
+const categoryStudyFile = (workRoot: string) => path.join(improvementDir(workRoot), "category-study.json");
+export async function readCategoryStudySchedule(workRoot: string): Promise<CategoryStudySchedule> {
+  const file = categoryStudyFile(workRoot);
+  if (!existsSync(file)) return { nextIndex: 0 };
+  try {
+    const state: unknown = JSON.parse(await fs.readFile(file, "utf8"));
+    if (!state || typeof state !== "object" || Array.isArray(state)) return { nextIndex: 0 };
+    return { ...(state as CategoryStudySchedule), nextIndex: safeCategoryIndex(state) };
+  } catch {
+    return { nextIndex: 0 };
+  }
+}
+export async function writeCategoryStudySchedule(workRoot: string, state: CategoryStudySchedule): Promise<void> {
+  const file = categoryStudyFile(workRoot);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(`${file}.tmp`, JSON.stringify(state, null, 2));
+  await fs.rename(`${file}.tmp`, file);
+}
+export async function categoryStudyIsDue(workRoot: string, now = Date.now()): Promise<boolean> {
+  return categoryStudyDue(await readCategoryStudySchedule(workRoot), now);
+}
 
 export interface TaskResult {
   readonly gorev: CycleTask;

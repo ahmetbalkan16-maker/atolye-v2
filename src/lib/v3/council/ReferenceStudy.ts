@@ -5,7 +5,7 @@ import type { V3Budget, V3ModelChoice } from "../script/V3Budget";
 import { runChecked, runProcess } from "../util/Proc";
 import type { V3Paths } from "../V3Paths";
 import { forgetSource, hasSimilarLesson, remember } from "./ExperienceMemory";
-import { type Caption, cutMeasures, FRAME_KINDS_REF, FRAME_NOTE_PROMPT, type FrameNote, frameShares, measuresLine, parseFrameNote, parseJson3, parseStudy, pickCaptionTrack, type ReferenceRecord, referenceDir, sampleTimes, type SearchHit, speechMeasures, STUDY_BRAINS, studyPrompt, transcriptExcerpt, type VideoMeasures } from "./ReferenceStore";
+import { assessCategoryVerification, categoryJudgePrompt, categoryTranscriptExcerpt, categoryVerificationPreflight, type Caption, cutMeasures, FRAME_KINDS_REF, FRAME_NOTE_PROMPT, type FrameNote, frameShares, measuresLine, MIN_CATEGORY_EVIDENCE_ITEMS, parseFrameNote, parseJson3, parseStudy, pickCaptionTrack, type ReferenceRecord, type CategoryVerificationAudit, referenceDir, sampleTimes, type SearchHit, speechMeasures, STUDY_BRAINS, studyPrompt, transcriptExcerpt, type VideoMeasures, type StudyCategory } from "./ReferenceStore";
 
 /**
  * Learning from similar videos — the download and the study (yt-dlp, ffmpeg, the eye, the text model). The measures,
@@ -56,6 +56,9 @@ export interface FetchedReference {
   readonly kanal: string;
   readonly dil: string;
   readonly sureSn: number;
+  readonly aciklama: string;
+  /** True only when the chosen caption track matches the declared audio language or is YouTube's `-orig` track. */
+  readonly originalCaptions: boolean;
   readonly video?: string;
   readonly captions: readonly Caption[];
 }
@@ -64,7 +67,23 @@ export interface FetchedReference {
  * Downloads what a study needs into `dir`: the metadata, the captions in the video's own language (manual first, else
  * automatic; a translated track is never asked for — YouTube answers 429), and a 360p picture without sound.
  */
-export async function fetchReference(paths: Pick<V3Paths, "toolsRoot">, id: string, dir: string, log: (s: string) => void = () => {}): Promise<FetchedReference> {
+export async function fetchReferenceVideo(paths: Pick<V3Paths, "toolsRoot">, id: string, dir: string, log: (s: string) => void = () => {}): Promise<string | undefined> {
+  const py = ytDlpPython(paths);
+  if (!existsSync(py)) throw new Error(`REFERENCE_YTDLP_MISSING: ${py}`);
+  const url = `https://www.youtube.com/watch?v=${id}`;
+  const v = await runProcess(py, [...YTDLP_BASE, "-f", "bv*[height<=360][ext=mp4]/bv*[height<=360]/wv*", "-o", path.join(dir, "ref.video.%(ext)s"), url], { timeoutMs: 20 * 60_000 });
+  const video = (await fs.readdir(dir)).find((n) => n.startsWith("ref.video."));
+  if (!video) log(`  görüntü indirilemedi: ${v.stderr.slice(-200)}`);
+  return video ? path.join(dir, video) : undefined;
+}
+
+export async function fetchReference(
+  paths: Pick<V3Paths, "toolsRoot">,
+  id: string,
+  dir: string,
+  log: (s: string) => void = () => {},
+  options: { readonly downloadVideo?: boolean } = {},
+): Promise<FetchedReference> {
   await fs.mkdir(dir, { recursive: true });
   const py = ytDlpPython(paths);
   if (!existsSync(py)) throw new Error(`REFERENCE_YTDLP_MISSING: ${py}`);
@@ -81,10 +100,66 @@ export async function fetchReference(paths: Pick<V3Paths, "toolsRoot">, id: stri
     if (file) captions = parseJson3(JSON.parse(await fs.readFile(path.join(dir, file), "utf8")));
     log(`  altyazı: ${track} (${manual ? "elle yazılmış" : "otomatik"}), ${captions.length} satır`);
   } else log("  altyazı yok");
-  const v = await runProcess(py, [...YTDLP_BASE, "-f", "bv*[height<=360][ext=mp4]/bv*[height<=360]/wv*", "-o", path.join(dir, "ref.video.%(ext)s"), url], { timeoutMs: 20 * 60_000 });
-  const video = (await fs.readdir(dir)).find((n) => n.startsWith("ref.video."));
-  if (!video) log(`  görüntü indirilemedi: ${v.stderr.slice(-200)}`);
-  return { id, baslik: String(info.title ?? id), kanal: String(info.channel ?? info.uploader ?? ""), dil: (manual ?? track ?? lang).replace(/-orig$/, ""), sureSn: Number(info.duration) || 0, ...(video ? { video: path.join(dir, video) } : {}), captions };
+  const langBase = lang.toLowerCase().split("-")[0];
+  const trackBase = (track ?? "").replace(/-orig$/, "").toLowerCase().split("-")[0];
+  const originalCaptions = Boolean(track && (track.endsWith("-orig") || (langBase && trackBase === langBase)));
+  const video = options.downloadVideo === false ? undefined : await fetchReferenceVideo(paths, id, dir, log);
+  return {
+    id,
+    baslik: String(info.title ?? id),
+    kanal: String(info.channel ?? info.uploader ?? ""),
+    dil: (manual ?? track ?? lang).replace(/-orig$/, ""),
+    sureSn: Number(info.duration) || 0,
+    aciklama: typeof info.description === "string" ? info.description : "",
+    originalCaptions,
+    ...(video ? { video } : {}),
+    captions,
+  };
+}
+
+export class ReferenceCategoryRejectedError extends Error {
+  constructor(readonly audit: CategoryVerificationAudit) {
+    super(`REFERENCE_CATEGORY_REJECTED: ${audit.reason ?? "category evidence did not pass"}`);
+    this.name = "ReferenceCategoryRejectedError";
+  }
+}
+
+/** Try candidates in popularity order; only an audit-verified record with lessons can finish the hourly category slot. */
+export async function tryCategoryStudyCandidates(input: {
+  readonly targetCategory: StudyCategory;
+  readonly candidates: readonly SearchHit[];
+  readonly study: (candidate: SearchHit) => Promise<ReferenceRecord>;
+  readonly onRejected: (candidate: SearchHit, reason: string, audit?: CategoryVerificationAudit) => void | Promise<void>;
+  readonly onNoLessons: (candidate: SearchHit, record: ReferenceRecord) => void | Promise<void>;
+}): Promise<{ readonly status: "accepted"; readonly candidate: SearchHit; readonly record: ReferenceRecord } | { readonly status: "exhausted" } | { readonly status: "error"; readonly candidate: SearchHit; readonly reason: string }> {
+  for (const candidate of input.candidates.slice(0, 12)) {
+    try {
+      const record = await input.study(candidate);
+      const audit = record.categoryVerification;
+      const proof = record.targetCategory === input.targetCategory
+        && record.verifiedCategory === input.targetCategory
+        && audit?.decision === "verified"
+        && audit.targetCategory === input.targetCategory
+        && audit.verifiedCategory === input.targetCategory
+        && audit.evidence.length >= MIN_CATEGORY_EVIDENCE_ITEMS;
+      if (!proof) {
+        await input.onRejected(candidate, "study result did not contain a matching verified-category audit", audit);
+        continue;
+      }
+      if (!record.dersler.length) {
+        await input.onNoLessons(candidate, record);
+        continue;
+      }
+      return { status: "accepted", candidate, record };
+    } catch (e) {
+      if (e instanceof ReferenceCategoryRejectedError) {
+        await input.onRejected(candidate, e.audit.reason ?? "category evidence rejected", e.audit);
+        continue;
+      }
+      return { status: "error", candidate, reason: e instanceof Error ? e.message.slice(0, 240) : String(e).slice(0, 240) };
+    }
+  }
+  return { status: "exhausted" };
 }
 
 /**
@@ -95,6 +170,10 @@ export async function studyReference(input: {
   readonly paths: Pick<V3Paths, "toolsRoot" | "workRoot" | "ffmpeg" | "asciiTemp">;
   readonly id: string;
   readonly neden: string;
+  /** Scheduled category; it is verified from this video's own metadata and captions before studying. */
+  readonly targetCategory?: StudyCategory;
+  /** @deprecated Existing callers may still use the old spelling; it is treated as a target and must pass verification. */
+  readonly kategori?: StudyCategory;
   readonly eye?: AIProvider;
   readonly budget: V3Budget;
   readonly model: V3ModelChoice;
@@ -102,12 +181,27 @@ export async function studyReference(input: {
   readonly log?: (s: string) => void;
 }): Promise<ReferenceRecord> {
   const log = input.log ?? (() => {});
+  const targetCategory = input.targetCategory ?? input.kategori;
   const dir = path.join(input.paths.asciiTemp, `referans-${input.id}-${Date.now()}`);
   const eksik: string[] = [];
   try {
-    const ref = await fetchReference(input.paths, input.id, dir, log);
+    let ref = await fetchReference(input.paths, input.id, dir, log, { downloadVideo: !targetCategory });
     const durationS = ref.sureSn;
-    if (!durationS) throw new Error("REFERENCE_NO_DURATION");
+    let categoryVerification: CategoryVerificationAudit | undefined;
+    if (targetCategory) {
+      const preflight = categoryVerificationPreflight({ baslik: ref.baslik, aciklama: ref.aciklama, sureSn: durationS, captions: ref.captions, originalCaptions: ref.originalCaptions });
+      if (preflight) {
+        categoryVerification = assessCategoryVerification({ targetCategory, output: "", baslik: ref.baslik, aciklama: ref.aciklama, dil: ref.dil, sureSn: durationS, captions: ref.captions, originalCaptions: ref.originalCaptions });
+        throw new ReferenceCategoryRejectedError(categoryVerification);
+      }
+      const prompt = categoryJudgePrompt({ targetCategory, baslik: ref.baslik, kanal: ref.kanal, dil: ref.dil, aciklama: ref.aciklama, sureSn: durationS, transcript: categoryTranscriptExcerpt(ref.captions) });
+      const judged = await input.budget.generate("referans-kategori-dogrulama", input.model, prompt, { maxTokens: 800 });
+      const model = `${judged.used.provider}${judged.used.model ? `/${judged.used.model}` : ""}`;
+      categoryVerification = assessCategoryVerification({ targetCategory, output: judged.result.content, baslik: ref.baslik, aciklama: ref.aciklama, dil: ref.dil, sureSn: durationS, captions: ref.captions, originalCaptions: ref.originalCaptions, model });
+      if (categoryVerification.decision !== "verified") throw new ReferenceCategoryRejectedError(categoryVerification);
+      const video = await fetchReferenceVideo(input.paths, input.id, dir, log);
+      ref = { ...ref, ...(video ? { video } : {}) };
+    } else if (!durationS) throw new Error("REFERENCE_NO_DURATION");
     let cuts: number[] = [];
     if (ref.video) cuts = await detectCuts(input.paths.ffmpeg, ref.video);
     else eksik.push("görüntü indirilemedi: kesme ölçülmedi, kare yok");
@@ -125,11 +219,26 @@ export async function studyReference(input: {
     } else if (ref.video) eksik.push("göz (görüntü modeli) yok: kareler incelenmedi");
     const olcum: VideoMeasures = { sureSn: durationS, ...speechMeasures(ref.captions, durationS), ...cutMeasures(cuts, durationS), ...(notes.length ? { kareler: frameShares(notes) } : {}) };
     log(`  ölçüm: ${measuresLine(olcum)}`);
-    const prompt = studyPrompt({ baslik: ref.baslik, kanal: ref.kanal, dil: ref.dil, measures: olcum, frames: notes, transcript: transcriptExcerpt(ref.captions) });
+    const prompt = studyPrompt({ baslik: ref.baslik, kanal: ref.kanal, dil: ref.dil, measures: olcum, frames: notes, transcript: transcriptExcerpt(ref.captions), ...(categoryVerification?.verifiedCategory ? { kategori: categoryVerification.verifiedCategory } : {}) });
     const out = await input.budget.generate("referans-inceleme", input.model, prompt, { maxTokens: 1_800 });
     const study = parseStudy(out.result.content);
     if (!study) eksik.push("ders çıkarılamadı (okunamayan yanıt)");
-    const record: ReferenceRecord = { id: ref.id, url: `https://www.youtube.com/watch?v=${ref.id}`, baslik: ref.baslik, kanal: ref.kanal, dil: ref.dil, tarih: new Date().toISOString(), neden: input.neden, olcum, kareler: notes, ozet: study?.ozet ?? "", dersler: study?.dersler ?? [], eksik };
+    const record: ReferenceRecord = {
+      id: ref.id,
+      url: `https://www.youtube.com/watch?v=${ref.id}`,
+      baslik: ref.baslik,
+      kanal: ref.kanal,
+      dil: ref.dil,
+      tarih: new Date().toISOString(),
+      ...(targetCategory ? { targetCategory } : {}),
+      ...(categoryVerification?.verifiedCategory ? { verifiedCategory: categoryVerification.verifiedCategory, categoryVerification } : {}),
+      neden: input.neden,
+      olcum,
+      kareler: notes,
+      ozet: study?.ozet ?? "",
+      dersler: study?.dersler ?? [],
+      eksik,
+    };
     // A video studied again replaces what it taught before.
     if (record.dersler.length) for (const b of STUDY_BRAINS) await forgetSource(input.paths.workRoot, b, `referans ${ref.id}`);
     // A technique another single video already taught is kept in the record but not written twice; one found only in

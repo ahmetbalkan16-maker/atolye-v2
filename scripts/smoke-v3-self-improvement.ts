@@ -13,14 +13,18 @@ import { OllamaProvider } from "../src/lib/ai/providers/OllamaProvider";
 import { STEADY_JUDGE, steadyJudge } from "../src/lib/v3/council/BrainModels";
 import {
   activeAdditions,
+  beginCategoryStudy,
+  categoryStudyDue,
+  CATEGORY_STUDY_EVERY_H,
   CYCLE_EVERY_H,
   settingTriedWithin,
   EXAMPLES_TRIAL_EVERY_DAYS,
   examplesTrialDue,
   STEADY_TRIAL_EVERY_DAYS,
   steadyVerdict,
-  STUDIES_PER_CYCLE,
-  STUDIES_PER_DAY,
+  nextStudyCategory,
+  readCategoryStudySchedule,
+  settleCategoryStudy,
   TASK_EVERY_H,
   TUNABLE_SETTINGS,
   additionPrompt,
@@ -47,7 +51,9 @@ import {
   updateProposal,
   wantsOf,
   writeTuning,
+  writeCategoryStudySchedule,
 } from "../src/lib/v3/council/SelfImprovement";
+import { STUDY_CATEGORY_ORDER } from "../src/lib/v3/council/ReferenceStore";
 import { spawnSync } from "node:child_process";
 import { applyBuild, ayasChecks, changedPaths, claudeAgent, develop, developerLock, recoverInterruptedJobs } from "../src/lib/v3/council/Developer";
 import { AYAS_DEVELOPER_RULES, ayasTaskPacket, codeBuildOf, DEVELOPER_RULES, developerWindow, forbiddenChanges, MAX_DEV_TRIES, measuredFaults, nextJob, taskPacket, usageLimitUntil, waitingForLimit } from "../src/lib/v3/council/DevQueue";
@@ -122,6 +128,35 @@ async function main() {
     assert.equal(cycleDue(cycles, { now: T0 + 1 * H, requestsWaiting: true }), true);
     assert.match(cycleLine({ ...cycles[0]!, durdu: "sipariş geldi" }), /kalite beyninin sınavı.*\(durdu: sipariş geldi\)/);
     assert.equal(cycleLine({ basla: at(0), bitis: at(1), gorevler: [], maliyetUsd: 0 }), "yapılacak iş yoktu");
+  });
+
+  await scenario("A2 category video learning is hourly, round-robin, persistent, and a failed study retries the same category", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "v3-category-study-"));
+    let state = await readCategoryStudySchedule(root);
+    assert.equal(CATEGORY_STUDY_EVERY_H, 1);
+    assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[0]);
+    assert.equal(categoryStudyDue(state, T0), true);
+    const firstAttempt = beginCategoryStudy(state, T0);
+    assert.equal(firstAttempt.lastAttemptCategory, STUDY_CATEGORY_ORDER[0]);
+    assert.equal(categoryStudyDue(firstAttempt, T0 + H - 1), false);
+    assert.equal(categoryStudyDue(firstAttempt, T0 + H), true);
+    state = settleCategoryStudy(firstAttempt, { success: false, error: "no matching video" });
+    assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[0]);
+    assert.equal(state.lastError, "no matching video");
+    state = settleCategoryStudy(firstAttempt, { success: true, videoId: "abc123", now: T0 + 1_000 });
+    assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[1]);
+    assert.equal(state.lastVideoId, "abc123");
+    for (let i = 1; i < STUDY_CATEGORY_ORDER.length; i++) state = settleCategoryStudy({ ...state, nextIndex: i }, { success: true, videoId: `video${i}`, now: T0 + i * H });
+    assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[0], "the order wraps after all six categories");
+    await writeCategoryStudySchedule(root, state);
+    assert.deepEqual(await readCategoryStudySchedule(root), state);
+    const scheduleFile = path.join(root, "_kutuphane", "gelisim", "category-study.json");
+    writeFileSync(scheduleFile, "null");
+    assert.deepEqual(await readCategoryStudySchedule(root), { nextIndex: 0 }, "JSON null falls back to a safe first category");
+    writeFileSync(scheduleFile, "[]");
+    assert.deepEqual(await readCategoryStudySchedule(root), { nextIndex: 0 }, "a non-object schedule falls back safely");
+    writeFileSync(scheduleFile, "{broken");
+    assert.deepEqual(await readCategoryStudySchedule(root), { nextIndex: 0 }, "malformed JSON falls back safely");
   });
 
   await scenario("B proposals: written once, a repeat counted on the same want, decided only once by the owner", async () => {
@@ -252,7 +287,7 @@ async function main() {
     // Four hours between cycles (owner, 2 Nov 2026); the own search runs every cycle.
     assert.equal(CYCLE_EVERY_H, 4);
     assert.equal(TASK_EVERY_H.benzer, 0);
-    assert.ok(STUDIES_PER_CYCLE <= STUDIES_PER_DAY);
+    assert.equal(CATEGORY_STUDY_EVERY_H, 1);
   });
 
   await scenario("F the development queue: approved first, a failed build once more after a day, only V3 files, night hours, switched off by default", async () => {

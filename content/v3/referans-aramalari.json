@@ -12,5 +12,13 @@
     { "sorgu": "funny history short animated", "tur": "short" },
     { "sorgu": "tarih shorts animasyon", "tur": "short" },
     { "sorgu": "historical event explained in 60 seconds animation", "tur": "short" }
+  ],
+  "kategori_aramalari": [
+    { "kategori": "bilim", "sorgu": "science experiment discovery explained documentary" },
+    { "kategori": "ekonomi", "sorgu": "economics explained inflation trade market documentary" },
+    { "kategori": "siyaset", "sorgu": "politics explained election government power documentary" },
+    { "kategori": "tarih-olay", "sorgu": "historical event revolution turning point documentary explained" },
+    { "kategori": "tarih-savas", "sorgu": "history battle siege tactics animated documentary" },
+    { "kategori": "uzay", "sorgu": "space astronomy mission discovery documentary explained" }
   ]
 }

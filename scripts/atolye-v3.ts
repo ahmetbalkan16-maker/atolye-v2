@@ -88,6 +88,7 @@ import { closingQuestion, ensureClosingLine } from "../src/lib/v3/script/Closing
 import { OPENING_PICTURE_FLOOR, SHORT_MIN_PICTURES, SHORT_SHARES_FROM_S, toldNotShown } from "../src/lib/v3/script/MapRules";
 import { slopHits } from "../src/lib/v3/script/SlopCheck";
 import { openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
+import { longOpeningChecks } from "../src/lib/v3/script/LongOpening";
 import { episodeNames, hookFollowLine } from "../src/lib/v3/script/HookFollow";
 import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
@@ -1446,6 +1447,15 @@ async function main() {
     // fault (owner, 23 Nov 2026): a missing piece of the delivery and a retouch round that puts them in (OpeningRetouch).
     const openingPlan = shorts ? openingPlanCheck(episode.sahneler, studioMade(plan, episode, timeline)) : undefined;
     const openingFixList = openingPlan && !openingPlan.ok ? openingFixes(episode, timeline, openingPlan.eksik) : [];
+    const openingCategoryId = !shorts && existsSync(f("kategori-cozumu.json"))
+      ? (await readJson<{ kategori?: string }>(f("kategori-cozumu.json"))).kategori
+      : undefined;
+    const openingRecipe = openingCategoryId && kategoriListesi(paths.contentRoot).includes(openingCategoryId)
+      ? kategoriYukle(paths.contentRoot, openingCategoryId)
+      : undefined;
+    const longOpeningRows = shorts ? [] : openingRecipe
+      ? longOpeningChecks(episode, timeline, openingRecipe).map((c) => row(c.ok, c.text))
+      : [row(false, "Uzun video açılışı: kategori tarifi okunamadı; kategoriye uygun görsel hamle doğrulanamadı")];
     const goalRows = shorts && goals
       ? [
           ...openingChecks(goals, {
@@ -1472,6 +1482,7 @@ async function main() {
         ? row(!!opening && opening.at <= HOOK_S, `Kanca: ${opening ? `${opening.at.toFixed(1)} sn'de ${openingWho} ${opening.kind === "replik" ? "konuşuyor" : "hareket ediyor"}` : "açılış sahnesinde karakter yok"} (Short: ilk ${HOOK_S} sn içinde karakterin repliği ya da hareketi)`)
         : row((timeline.lines[0]?.start ?? 99) < 10, `İlk konuşma ${timeline.lines[0]?.start.toFixed(1)} sn'de (kanca ilk 10 sn içinde)`),
       ...goalRows,
+      ...longOpeningRows,
       // A Short's picture moves every 1–3 s (owner, 23 Nov 2026, after Knowledgia's Shorts; its maps pulse every 3 s).
       row(avgGap >= (shorts ? 0.8 : 1.5) && avgGap <= 4, `Ortalama görsel olay aralığı ${avgGap.toFixed(1)} sn (hedef ${shorts ? "1–3" : "2–4"})`),
       row(maxGap <= 6, `En uzun olaysız aralık ${maxGap.toFixed(1)} sn (hedef ≤ 6)`),

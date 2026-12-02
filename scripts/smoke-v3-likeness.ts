@@ -292,6 +292,24 @@ async function main() {
     assert.ok(!sheetPrompt(ep.oyuncu_kadrosu[1]!, ep, "Julius Caesar", undefined, undefined).includes(PORTRAIT_OVER_NOTE), "no portrait, nothing to prefer");
   });
 
+  scenario("I3: map badges reuse the researched canonical likeness; absent evidence never blocks old cast", () => {
+    const ep = episode();
+    const prompt = sheetPrompt(ep.oyuncu_kadrosu[1]!, ep, "Julius Caesar", undefined, "File:Caesar bust.jpg");
+    assert.match(prompt, /same canonical cast member may also appear as a small map portrait badge/);
+    assert.match(prompt, /most distinctive supported face shape, hair, facial hair and period headwear/);
+    assert.match(prompt, /never invent a crown, helmet, beard/);
+    assert.match(prompt, /do not design a separate portrait or identity/);
+    const noPortrait = sheetPrompt(ep.oyuncu_kadrosu[1]!, ep, "Julius Caesar", undefined, undefined);
+    assert.match(noPortrait, /No portrait was found: work from the historian's note/);
+    assert.match(noPortrait, /preserve the script's existing choice or leave it absent/);
+
+    const designed = applySheet(ep.oyuncu_kadrosu[1]!.kostum!, SHEET).kostum;
+    const [renderMember] = toRenderCast([{ ...ep.oyuncu_kadrosu[1]!, kostum: designed }], "kukla");
+    assert.equal(renderMember!.costume.head, designed.bas, "map badge and full figure share the same headwear asset");
+    assert.deepEqual(renderMember!.costume.look, { faceShape: "uzun", skin: "#f1dcc6", nose: "kemerli", eyes: "detayli", browColor: "#5b4a3a", age: "orta" });
+    assert.equal(renderMember!.costume.hair?.style, "seyrek");
+  });
+
   scenario("J: the JSON schema lists the same choices as the code", () => {
     const schema = JSON.parse(readFileSync(path.join(__dirname, "..", "docs", "v3", "episode.schema.json"), "utf8")) as { $defs: { kostum: { properties: Record<string, { properties?: Record<string, { enum?: string[] }> }> } } };
     const k = schema.$defs.kostum.properties;

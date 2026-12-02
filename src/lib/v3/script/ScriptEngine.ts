@@ -9,13 +9,14 @@ import { addToldCrowds, crowdProblems } from "./CrowdRules";
 import { hookFollowProblems, splitHookFollow } from "./HookFollow";
 import { questionProblems } from "./QuestionTitle";
 import { backstoryProblems } from "./ShortOpening";
+import { longOpeningProblems } from "./LongOpening";
 import { slopProblems } from "./SlopCheck";
 import { storyRuleProblems } from "./StoryRules";
 import { addToldStrengths } from "./ToldNumbers";
 import { fixFieldLimits, normalizeDraft } from "./DraftNormalizer";
 import { directBattleMaps, keepOpeningOnMap, livenStillMaps, mapProblems, markMapPictures, shareProblems, SHORT_SHARES_FROM_S } from "./MapRules";
 import { isLongForm, writeLongScript } from "./LongForm";
-import { factCheckPrompt, lengthPrompt, orderFidelityPrompt, repairPrompt, type ScriptBrief, type ScriptLanguage, type SourceBank, supportCheckPrompt, wordBudget, writingPrompt } from "./ScriptPrompts";
+import { factCheckPrompt, isShortBrief, lengthPrompt, orderFidelityPrompt, repairPrompt, type ScriptBrief, type ScriptLanguage, type SourceBank, supportCheckPrompt, wordBudget, writingPrompt } from "./ScriptPrompts";
 import { type V3Budget, V3BudgetError, type V3ModelChoice } from "./V3Budget";
 
 /**
@@ -291,8 +292,8 @@ function scriptFaults(s: { readonly problems: readonly string[]; readonly qualit
   return s.problems.length * 1000 + s.quality.length + (OPENING_WEIGHT - 1) * s.quality.filter((q) => OPENING_ASK.test(q)).length;
 }
 const OPENING_WEIGHT = 10;
-/** The tags of a Short's opening asks (HookFollow, ShortOpening). */
-const OPENING_ASK = /— (QUESTION TITLE|HOOK ANCHOR|HOOK FOLLOW-UP|BACKSTORY FIRST)$/;
+/** Opening repair tags (Short-specific asks and the long-video category hook). */
+const OPENING_ASK = /— (QUESTION TITLE|HOOK ANCHOR|HOOK FOLLOW-UP|BACKSTORY FIRST|LONG OPENING)$/;
 
 /**
  * A Short's opening asks: its visible question title is not repeated in speech, the opening hook adds a concrete stake,
@@ -310,6 +311,16 @@ export function openingProblems(episode: Episode): string[] {
 function draftOpeningProblems(value: unknown): string[] {
   try {
     return openingProblems(value as Episode);
+  } catch {
+    return [];
+  }
+}
+
+/** Long-video opening asks run on the first chapter only (later chapters deliberately have no category recipe). */
+function draftLongOpeningProblems(value: unknown, recipe: ScriptBrief["kategoriTarifi"]): string[] {
+  if (!recipe) return [];
+  try {
+    return longOpeningProblems(value as Episode, recipe);
   } catch {
     return [];
   }
@@ -679,7 +690,8 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // The owner's shares (map ~75–80%, stick figures ~15%) are asked of a short video too (the first AYAS trial of 23 Oct
     // 2026 told 3 minutes in six character scenes and three still maps); a Short is asked its own (~70% map).
     // A Short's opening (the hook, the line after it, the first action) is asked first, beside errors too (openingProblems).
-    const opening = shortShares ? draftOpeningProblems(value) : [];
+    const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
+    const opening = shortShares ? draftOpeningProblems(value) : longRecipe ? draftLongOpeningProblems(value, longRecipe) : [];
     return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
   };
   let raw = first.result.content;
@@ -750,6 +762,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     extra.push(...denseNarratorLines(written, { grow: words < targetWords * band[0] }));
     // The opening asks ride along, so a longer script keeps the hook's anchor and a short line after it (23 Nov 2026).
     if (shortShares) extra.push(...openingProblems(written));
+    else if (!isShortBrief(brief) && brief.kategoriTarifi) extra.push(...longOpeningProblems(written, brief.kategoriTarifi));
     if (lastDrop) extra.push(`your previous revision was not used because ${lastDrop}`);
     const current = JSON.stringify(written);
     const next = await budget.generate(`uzunluk-${lengthRounds}`, writerUsed, lengthPrompt(current, spokenWords(written), targetWords, extra), rewriteOpts(current));
@@ -766,7 +779,8 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
       continue;
     }
     // A longer script that loses what the map rules won is no better: they are not asked again after these rounds.
-    const opening = shortShares ? openingProblems(written).length : 0;
+    const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
+    const opening = shortShares ? openingProblems(written).length : longRecipe ? longOpeningProblems(written, longRecipe).length : 0;
     const before = mapProblems(written, rules).length + shareProblems(written, shortShares).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + slopProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
     // A longer script that brings an opening fault back is not taken while the script is near its band (23 Nov 2026).
     const openingAfter = revised.quality.filter((q) => OPENING_ASK.test(q));

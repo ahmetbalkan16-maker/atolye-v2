@@ -37,8 +37,8 @@ import { allLessons, forgetSource, forgetWhere, remember } from "../../src/lib/v
 import { localEmbedder } from "../../src/lib/v3/council/MeaningCache";
 import { mergeParaphrasedProposals } from "../../src/lib/v3/council/ProposalMerge";
 import { graceApproveTechnologyProposals, technologyWatchRound } from "../../src/lib/v3/council/TechnologyJobs";
-import { CONSOLIDATE_AT, consolidationPrompt, gapLesson, isReferenceLesson, kindOf, listReferences, listStudyRequests, measureGaps, nextSearch, parseConsolidation, pickSimilar, REFERENCE_SUMMARY, referenceTargets, saveStudyRequest, searchVideos, STUDY_BRAINS, studyAttempts, type StudyRequest, studyRequestsDue, type StudySearch, studyReference, type VideoMeasures } from "../../src/lib/v3/council/ReferenceStudy";
-import { activeAdditions, additionPrompt, confirmedGain, CYCLE_TASKS, EXAMPLES_TRIAL_EVERY_DAYS, examplesTrialDue, settingTriedWithin, STEADY_TRIAL_EVERY_DAYS, STUDIES_PER_CYCLE, STUDIES_PER_DAY, STEADY_TRIAL_RUNS, steadyVerdict, type CycleRecord, type CycleTask, cycleLine, decideProposal, harvestReport, improvementDir, listCycles, listProposals, MIN_GAIN, readTuning, recordCycle, settleAddition, settleSetting, TASK_NAMES, type TaskResult, taskDue, triedBefore, tunedSetting, writeTuning } from "../../src/lib/v3/council/SelfImprovement";
+import { type CategoryStudySearch, CONSOLIDATE_AT, consolidationPrompt, gapLesson, isReferenceLesson, kindOf, listReferences, listStudyRequests, measureGaps, parseConsolidation, pickCategoryVideos, REFERENCE_SUMMARY, referenceTargets, saveStudyRequest, searchVideos, STUDY_BRAINS, STUDY_CATEGORY_ORDER, studyAttempts, type StudyRequest, studyRequestsDue, studyReference, tryCategoryStudyCandidates, type VideoMeasures } from "../../src/lib/v3/council/ReferenceStudy";
+import { activeAdditions, additionPrompt, beginCategoryStudy, categoryStudyDue, confirmedGain, CYCLE_TASKS, EXAMPLES_TRIAL_EVERY_DAYS, examplesTrialDue, nextStudyCategory, readCategoryStudySchedule, settingTriedWithin, settleCategoryStudy, STEADY_TRIAL_EVERY_DAYS, STEADY_TRIAL_RUNS, steadyVerdict, type CycleRecord, type CycleTask, cycleLine, decideProposal, harvestReport, improvementDir, listCycles, listProposals, MIN_GAIN, readTuning, recordCycle, settleAddition, settleSetting, TASK_NAMES, type TaskResult, taskDue, triedBefore, tunedSetting, writeCategoryStudySchedule, writeTuning } from "../../src/lib/v3/council/SelfImprovement";
 import { listOrders, type ProductionOrder } from "../../src/lib/v3/orders/ProductionOrders";
 import { channelAnalystTick } from "../../src/lib/v3/publish/ChannelAnalystRun";
 import { loadChannelGoals } from "../../src/lib/v3/publish/ChannelGoals";
@@ -46,7 +46,6 @@ import { youtubeAnalyticsTick } from "../../src/lib/v3/publish/YoutubeAnalytics"
 import { youtubeSettings } from "../../src/lib/v3/publish/YoutubeAuth";
 import { unloadOllama } from "../../src/lib/v3/util/Gpu";
 import { healthDirs, healthLine, type PcHealth, waitForPcHealth } from "../../src/lib/v3/util/PcHealth";
-import { SHORTS_MAX_S } from "../../src/lib/v3/render/Format";
 import { runProcess } from "../../src/lib/v3/util/Proc";
 import { loadV3Settings, resolveV3Paths, type V3Paths } from "../../src/lib/v3/V3Paths";
 
@@ -82,6 +81,117 @@ const fitPc = (paths: V3Paths): Promise<PcHealth> => waitForPcHealth(healthDirs(
 
 const delivered = (o: ProductionOrder) => (o.durum === "teslim" || o.durum === "uyariyla_teslim") && !!o.cikti;
 const readJson = async <T>(file: string): Promise<T> => JSON.parse(await fs.readFile(file, "utf8")) as T;
+
+interface CategoryStudyDecisionRow {
+  readonly videoId: string;
+  readonly targetCategory: string;
+  readonly decision: "verified" | "rejected" | "verified-no-lessons" | "error";
+}
+
+const categoryStudyDecisionsFile = (workRoot: string) => path.join(improvementDir(workRoot), "category-study-decisions.jsonl");
+
+async function previouslyCheckedCategoryVideos(workRoot: string, category: string): Promise<Set<string>> {
+  const file = categoryStudyDecisionsFile(workRoot);
+  if (!existsSync(file)) return new Set();
+  const out = new Set<string>();
+  for (const line of (await fs.readFile(file, "utf8")).split(/\r?\n/).filter(Boolean)) {
+    try {
+      const row = JSON.parse(line) as Partial<CategoryStudyDecisionRow>;
+      if (row.targetCategory === category && row.videoId && row.decision && row.decision !== "error") out.add(row.videoId);
+    } catch {
+      // One truncated audit line must not hide the remaining candidate decisions.
+    }
+  }
+  return out;
+}
+
+async function appendCategoryStudyDecision(paths: V3Paths, row: Record<string, unknown>): Promise<void> {
+  const file = categoryStudyDecisionsFile(paths.workRoot);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.appendFile(file, `${JSON.stringify({ checkedAt: new Date().toISOString(), ...row })}\n`, "utf8");
+}
+
+/** One hourly category study. A failed search keeps the cursor on the same category for the next hourly slot. */
+async function studyNextCategory(paths: V3Paths, budget: ReturnType<typeof brainBudget>): Promise<Omit<TaskResult, "bitis">> {
+  const lock = path.join(improvementDir(paths.workRoot), ".kategori-izleme.pid");
+  await fs.mkdir(path.dirname(lock), { recursive: true });
+  let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
+  try {
+    try {
+      handle = await fs.open(lock, "wx");
+      await handle.writeFile(String(process.pid));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      const pid = Number((await fs.readFile(lock, "utf8")).trim());
+      let alive = false;
+      try {
+        if (pid && pid !== process.pid) {
+          process.kill(pid, 0);
+          alive = true;
+        }
+      } catch {
+        alive = false;
+      }
+      if (alive) return { gorev: "benzer", sonuc: "atlandi", ayrinti: `kategori videosu incelemesi zaten çalışıyor (pid ${pid})` };
+      {
+        await fs.rm(lock, { force: true });
+        handle = await fs.open(lock, "wx");
+        await handle.writeFile(String(process.pid));
+      }
+    }
+    if ((await listOrders(paths.workRoot)).some((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor")) return { gorev: "benzer", sonuc: "atlandi", ayrinti: "bir üretim siparişi bekliyor ya da çalışıyor" };
+    const state = await readCategoryStudySchedule(paths.workRoot);
+    const category = nextStudyCategory(state);
+    if (!categoryStudyDue(state)) return { gorev: "benzer", sonuc: "atlandi", ayrinti: `${category} için bir saatlik aralık dolmadı` };
+    const attempt = beginCategoryStudy(state);
+    await writeCategoryStudySchedule(paths.workRoot, attempt);
+    const searchesFile = path.join(paths.contentRoot, "referans-aramalari.json");
+    const config = existsSync(searchesFile) ? await readJson<{ kategori_aramalari?: CategoryStudySearch[] }>(searchesFile) : {};
+    const search = config.kategori_aramalari?.find((item) => item.kategori === category);
+    if (!search) {
+      await writeCategoryStudySchedule(paths.workRoot, settleCategoryStudy(attempt, { success: false, error: `kategori araması eksik: ${category}` }));
+      return { gorev: "benzer", sonuc: "hata", ayrinti: `kategori araması eksik: ${category}` };
+    }
+    const fail = async (reason: string, sonuc: "atlandi" | "hata" = "atlandi") => {
+      await writeCategoryStudySchedule(paths.workRoot, settleCategoryStudy(attempt, { success: false, error: reason }));
+      return { gorev: "benzer" as const, sonuc, ayrinti: `${category}: ${reason}; sıradaki kategori değişmedi` };
+    };
+    await fitPc(paths);
+    const refs = await listReferences(paths.workRoot);
+    const ownChannelId = youtubeSettings(paths.repoRoot).channelId;
+    const prior = await previouslyCheckedCategoryVideos(paths.workRoot, category);
+    const hits = pickCategoryVideos(await searchVideos(paths, search.sorgu, 12), { studied: new Set([...refs.map((r) => r.id), ...prior]), ...(ownChannelId ? { ownChannelId } : {}) });
+    if (!hits.length) return fail(`incelenmemiş uygun video yok (arama: ${search.sorgu}; önceki kategori denetimi: ${prior.size})`);
+    const result = await tryCategoryStudyCandidates({
+      targetCategory: category,
+      candidates: hits.slice(0, 12),
+      study: async (hit) => {
+        await fitPc(paths);
+        return studyReference({ paths, id: hit.id, targetCategory: category, neden: `saatlik kategori araması: ${category} — ${search.sorgu}`, eye: brainVision(), budget: budget.budget, model: budget.director, log });
+      },
+      onRejected: async (hit, reason, audit) => {
+        await appendCategoryStudyDecision(paths, { videoId: hit.id, url: `https://www.youtube.com/watch?v=${hit.id}`, title: hit.baslik, channel: hit.kanal, targetCategory: category, decision: "rejected", reason, ...(audit ? { audit } : {}) });
+        log(`  kategori adayı reddedildi: ${hit.id} "${hit.baslik}" — ${reason}`);
+      },
+      onNoLessons: async (hit, record) => {
+        await appendCategoryStudyDecision(paths, { videoId: hit.id, url: record.url, title: record.baslik, channel: record.kanal, targetCategory: category, decision: "verified-no-lessons", verifiedCategory: record.verifiedCategory, audit: record.categoryVerification, lessonCount: 0 });
+        log(`  kategori doğrulandı ama ders çıkarılamadı: ${hit.id} "${record.baslik}"; sıradaki adaya geçiliyor`);
+      },
+    });
+    if (result.status === "error") {
+      await appendCategoryStudyDecision(paths, { videoId: result.candidate.id, url: `https://www.youtube.com/watch?v=${result.candidate.id}`, title: result.candidate.baslik, channel: result.candidate.kanal, targetCategory: category, decision: "error", reason: result.reason });
+      return fail(`${result.candidate.id}: ${result.reason}`, "hata");
+    }
+    if (result.status === "exhausted") return fail(`ilk ${Math.min(12, hits.length)} incelenmemiş adayda ${category} için doğrulanmış ve ders çıkarılabilen video bulunamadı`);
+    const { record } = result;
+    await appendCategoryStudyDecision(paths, { videoId: result.candidate.id, url: record.url, title: record.baslik, channel: record.kanal, targetCategory: category, decision: "verified", verifiedCategory: record.verifiedCategory, audit: record.categoryVerification, lessonCount: record.dersler.length });
+    await writeCategoryStudySchedule(paths.workRoot, settleCategoryStudy(attempt, { success: true, videoId: record.id }));
+    return { gorev: "benzer", sonuc: "tamam", ayrinti: `${category} doğrulandı → "${record.baslik}" (${record.kanal}), ${record.dersler.length} ders; sonraki kategori ${STUDY_CATEGORY_ORDER[(attempt.nextIndex + 1) % STUDY_CATEGORY_ORDER.length]}` };
+  } finally {
+    await handle?.close().catch(() => {});
+    if (handle) await fs.rm(lock, { force: true });
+  }
+}
 
 /** A small set of done keys kept beside the cycles (compared orders, searched topics). */
 async function doneSet(paths: V3Paths, name: string): Promise<{ has: (k: string) => boolean; add: (k: string) => Promise<void> }> {
@@ -338,70 +448,7 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     return yeni || tekrar || merged?.birlesen || tech.yeni || techApproved.length ? ok(`${yeni} yeni öneri, ${tekrar} tekrar eden istek${mergedLine}; ${techLine}`) : skip(`yeni rapor yok; ${techLine}`);
   }
   if (task === "benzer") {
-    // The studio's own learning (owner, 2 Nov 2026: "don't wait for my links"): a recent episode's topic first, else
-    // the studio's own searches (content/v3/referans-aramalari.json), the one searched longest ago; at most
-    // STUDIES_PER_CYCLE videos a cycle and STUDIES_PER_DAY a day.
-    const refs = await listReferences(paths.workRoot);
-    const today = refs.filter((r) => Date.now() - Date.parse(r.tarih) < 86_400_000 && /^(benzer arama|kendi araması)/.test(r.neden)).length;
-    if (today >= STUDIES_PER_DAY) return skip(`bugünkü inceleme sınırı doldu (${today}/${STUDIES_PER_DAY})`);
-    const searched = await doneSet(paths, "aranan-konular.json");
-    const historyFile = path.join(improvementDir(paths.workRoot), "arama-gecmisi.json");
-    const history: Record<string, string> = existsSync(historyFile) ? await readJson<Record<string, string>>(historyFile) : {};
-    const searchesFile = path.join(paths.contentRoot, "referans-aramalari.json");
-    const searches = existsSync(searchesFile) ? (await readJson<{ aramalar?: StudySearch[] }>(searchesFile)).aramalar ?? [] : [];
-    const studied = new Set(refs.map((r) => r.id));
-    const own = youtubeSettings(paths.repoRoot).channelId;
-    // An episode's topic counts as searched only once its search went through; one that fails three times is let go
-    // (a 429 or a members-only video must neither lose the topic nor block the loop's own searches for ever).
-    const failuresFile = path.join(improvementDir(paths.workRoot), "arama-hatalari.json");
-    const failures: Record<string, number> = existsSync(failuresFile) ? await readJson<Record<string, number>>(failuresFile) : {};
-    const writeAtomic = async (file: string, data: unknown) => {
-      await fs.mkdir(path.dirname(file), { recursive: true });
-      await fs.writeFile(`${file}.tmp`, JSON.stringify(data, null, 2));
-      await fs.rename(`${file}.tmp`, file);
-    };
-    const failedNow = new Set<string>();
-    const done: string[] = [];
-    for (let i = 0; i < Math.min(STUDIES_PER_CYCLE, STUDIES_PER_DAY - today); i++) {
-      const next = orders.filter(delivered).sort((a, b) => (b.bitis ?? "").localeCompare(a.bitis ?? "")).slice(0, 3).find((o) => !searched.has(o.id) && !failedNow.has(o.id));
-      let query: string, target: number, neden: string;
-      if (next) {
-        const resolved = existsSync(path.join(next.cikti!, "konu-cozumu.json")) ? (await readJson<{ konu?: string }>(path.join(next.cikti!, "konu-cozumu.json"))).konu : undefined;
-        query = `${resolved || next.konu} ${next.dil === "tr" ? "animasyon tarih" : "animated history"}`;
-        target = existsSync(path.join(next.cikti!, "olcum.json")) ? (await readJson<VideoMeasures>(path.join(next.cikti!, "olcum.json"))).sureSn : 600;
-        neden = `benzer arama: ${query}`;
-      } else {
-        const s = nextSearch(searches, history);
-        if (!s) break;
-        query = s.sorgu;
-        target = s.tur === "short" ? SHORTS_MAX_S : 900;
-        neden = `kendi araması: ${query}`;
-        history[query] = new Date().toISOString();
-        await writeAtomic(historyFile, history);
-      }
-      // Outside the try: an unfit PC is not the topic's failure.
-      await fitPc(paths);
-      try {
-        const best = pickSimilar(await searchVideos(paths, query), target, { studied, ...(own ? { ownChannelId: own } : {}) });
-        if (!best) done.push(`"${query}": incelenmemiş uygun video yok`);
-        else {
-          const r = await studyReference({ paths, id: best.id, neden, eye: brainVision(), budget: budget.budget, model: budget.director, log });
-          studied.add(r.id);
-          done.push(`"${query}" → "${r.baslik}" (${r.kanal}), ${r.dersler.length} ders`);
-        }
-        if (next) await searched.add(next.id);
-      } catch (e) {
-        // A video that cannot be read (members only, a 429) is passed; the next search goes on.
-        done.push(`"${query}": incelenemedi (${(e as Error).message.slice(0, 80)})`);
-        if (next) {
-          failedNow.add(next.id);
-          failures[next.id] = (failures[next.id] ?? 0) + 1;
-          await writeAtomic(failuresFile, failures);
-          if (failures[next.id]! >= 3) await searched.add(next.id);
-        }
-      }
-    }
-    return done.length ? ok(done.join(" · ")) : skip("aranacak bir şey yok");
+    return studyNextCategory(paths, budget);
   }
   if (task === "pekistir") {
     // Many videos teach the same technique in other words: past CONSOLIDATE_AT single-video lessons a brain keeps the
@@ -584,6 +631,12 @@ async function main() {
     log(`döngü bitti: ${cycleLine(c)} ($${c.maliyetUsd.toFixed(4)})`);
     return;
   }
+  if (cmd === "kategori-izle") {
+    const budget = brainBudget(paths, CYCLE_CAP_USD);
+    const result = await studyNextCategory(paths, budget);
+    log(`${result.sonuc}: ${result.ayrinti} ($${budget.budget.spentUsd.toFixed(4)})`);
+    return;
+  }
   if (cmd === "durum") {
     for (const c of (await listCycles(paths.workRoot)).slice(-5)) log(`${c.bitis.slice(0, 16)}  ${cycleLine(c)}`);
     const t = await readTuning(paths.workRoot);
@@ -612,7 +665,7 @@ async function main() {
     log(`${p.durum}: ${p.baslik}${p.durum === "onaylandi" ? ` — geliştirme kuyruğunda; ${developerWindow(process.env).neden} (scripts/v3/gelistirici.ts liste)` : ""}`);
     return;
   }
-  throw new Error("Kullanım: gelisim.ts dongu [--zorla] [--yalniz …] | durum | oneriler | birlestir | onayla <id> | reddet <id>");
+  throw new Error("Kullanım: gelisim.ts dongu [--zorla] [--yalniz …] | kategori-izle | durum | oneriler | birlestir | onayla <id> | reddet <id>");
 }
 
 main().catch((e) => {

@@ -11,11 +11,20 @@ import path from "node:path";
 import { allLessons, forgetSource, forgetWhere, hasSimilarLesson, recall, remember } from "../src/lib/v3/council/ExperienceMemory";
 import {
   type Caption,
+  assessCategoryVerification,
+  categoryJudgePrompt,
+  categoryTranscriptExcerpt,
+  categoryVerificationPreflight,
+  MIN_CATEGORY_CONFIDENCE,
+  MIN_CATEGORY_TRANSCRIPT_WORDS,
   consolidationPrompt,
   isReferenceLesson,
   nextSearch,
   parseConsolidation,
   REFERENCE_SUMMARY,
+  pickCategoryVideo,
+  pickCategoryVideos,
+  ReferenceCategoryRejectedError,
   type StudySearch,
   coveredSeconds,
   cutMeasures,
@@ -39,6 +48,7 @@ import {
   speechMeasures,
   studyAttempts,
   studyPrompt,
+  tryCategoryStudyCandidates,
   type StudyRequest,
   studyRequestsDue,
   STUDY_REQUEST_MAX_ATTEMPTS,
@@ -47,6 +57,7 @@ import {
   transcriptExcerpt,
   youtubeId,
   YTDLP_JSON_MAX_BYTES,
+  STUDY_CATEGORY_ORDER,
 } from "../src/lib/v3/council/ReferenceStudy";
 import { PROC_DEFAULT_MAX_OUTPUT, runProcess } from "../src/lib/v3/util/Proc";
 
@@ -122,11 +133,12 @@ async function main() {
     const cut = transcriptExcerpt(long, 1_000);
     assert.ok(cut.split(/\s+/).length < 1_200);
     assert.match(cut, /\[…\]/);
-    const p = studyPrompt({ baslik: "T", kanal: "K", dil: "tr", measures: { sureSn: 600, kesmeDk: 3, ortCekimSn: 20 }, frames: [], transcript: ex });
+    const p = studyPrompt({ baslik: "T", kanal: "K", dil: "tr", measures: { sureSn: 600, kesmeDk: 3, ortCekimSn: 20 }, frames: [], transcript: ex, kategori: "bilim" });
     assert.match(p, /ONLY to learn/);
     assert.match(p, /Never copy/);
     assert.match(p, /Generic advice/);
     assert.match(p, /at most five words/);
+    assert.match(p, /category: science/);
   });
 
   await scenario("E study answers: known brains only, at most three each, long quotes shortened, apostrophes kept", () => {
@@ -213,6 +225,87 @@ async function main() {
     assert.equal(pickSimilar(hits, 1200, { ownChannelId: "OURS", studied: new Set(["seen1"]) })!.id, "long2");
     assert.equal(pickSimilar(hits, 60, { studied: new Set() })!.id, "short1");
     assert.equal(pickSimilar([hit("a", 900, 1)], 60, { studied: new Set() }), undefined);
+    assert.equal(pickCategoryVideo(hits, { ownChannelId: "OURS", studied: new Set(["seen1"]) })!.id, "short1", "category search allows either format but filters own and watched IDs");
+    assert.equal(pickCategoryVideo([hit("huge", 4 * 3600, 9e9)], { studied: new Set() }), undefined, "the 45-minute safety cap still applies");
+  });
+
+  await scenario("G2 hourly category is accepted only from original timed captions, strong confidence, and evidence across the video", async () => {
+    const captions = [
+      cap(0, 5, "Scientists measure the reaction in several controlled laboratory experiments today."),
+      cap(10, 15, "They record temperature carefully and compare results across repeated trials."),
+      cap(20, 25, "A published study explains how the new chemical process behaves at different temperatures."),
+      cap(30, 35, "The team repeats each experiment to check whether the earlier observation was reproducible."),
+      cap(40, 45, "Their notes connect the measured change to a known physical mechanism in the sample."),
+      cap(50, 55, "Researchers explain the uncertainty and show how the data supports their conclusion."),
+      cap(60, 65, "Later tests confirm the result using a separate instrument in another laboratory."),
+      cap(70, 75, "The conclusion links the reaction's measured speed to concentration and temperature."),
+      cap(80, 85, "The researchers describe what the evidence establishes and what still needs testing."),
+    ];
+    const evidence = [
+      { start: 0, end: 5, snippet: captions[0]!.text },
+      { start: 40, end: 45, snippet: captions[4]!.text },
+      { start: 80, end: 85, snippet: captions[8]!.text },
+    ];
+    const output = (over: Record<string, unknown> = {}) => JSON.stringify({ category: "bilim", confidence: 0.93, mixed: false, reason: "The transcript discusses experiments throughout.", evidence, ...over });
+    const base = { targetCategory: "bilim" as const, baslik: "How this reaction works", aciklama: "An educational video describing the experiment and its published results.", dil: "en", sureSn: 90, captions, originalCaptions: true, checkedAt: "2026-12-02T10:00:00.000Z" };
+    const accepted = assessCategoryVerification({ ...base, output: output() });
+    assert.equal(accepted.decision, "verified");
+    assert.equal(accepted.targetCategory, "bilim");
+    assert.equal(accepted.verifiedCategory, "bilim");
+    assert.deepEqual(accepted.evidence, evidence);
+    assert.ok(accepted.transcriptWordCount >= MIN_CATEGORY_TRANSCRIPT_WORDS);
+    assert.equal(accepted.classifier, "category-transcript-v1");
+    assert.match(categoryTranscriptExcerpt(captions), /^\[0\.00-5\.00\]/);
+    assert.match(categoryJudgePrompt({ targetCategory: "bilim", baslik: base.baslik, kanal: "Lab", dil: "en", aciklama: base.aciklama, sureSn: 90, transcript: categoryTranscriptExcerpt(captions) }), /infer the answer from a query/i);
+
+    const rejected = (over: Record<string, unknown>, reason: RegExp, fields: Partial<typeof base> = {}) => {
+      const audit = assessCategoryVerification({ ...base, ...fields, output: output(over) });
+      assert.equal(audit.decision, "rejected");
+      assert.equal(audit.verifiedCategory, undefined, "a rejected target must never be written as verified");
+      assert.match(audit.reason ?? "", reason);
+      return audit;
+    };
+    rejected({ category: "uzay" }, /not bilim/);
+    rejected({ category: "mixed", mixed: true }, /mixed-category/);
+    rejected({ confidence: MIN_CATEGORY_CONFIDENCE - 0.01 }, /confidence below threshold/);
+    const malformed = assessCategoryVerification({ ...base, output: "{broken" });
+    assert.equal(malformed.decision, "rejected");
+    assert.match(malformed.reason ?? "", /malformed/);
+    rejected({ evidence: evidence.map((e, i) => i === 1 ? { ...e, snippet: "A fictional phrase not present in the captions at all." } : e) }, /evidence invalid/);
+    rejected({ evidence: evidence.map((e, i) => i === 1 ? { ...e, start: 41, end: 46 } : e) }, /evidence invalid/);
+    rejected({ evidence: [evidence[0], { start: 10, end: 15, snippet: captions[1]!.text }, { start: 20, end: 25, snippet: captions[2]!.text }] }, /does not cover early, middle, and late/);
+
+    const tooShort = categoryVerificationPreflight({ baslik: base.baslik, aciklama: base.aciklama, sureSn: 90, captions: captions.slice(0, 2), originalCaptions: true });
+    assert.match(tooShort ?? "", new RegExp(`transcript is too short.*${MIN_CATEGORY_TRANSCRIPT_WORDS}`));
+    assert.match(categoryVerificationPreflight({ baslik: base.baslik, aciklama: base.aciklama, sureSn: 90, captions, originalCaptions: false }) ?? "", /original-language captions/);
+    assert.match(categoryVerificationPreflight({ baslik: base.baslik, aciklama: "", sureSn: 90, captions, originalCaptions: true }) ?? "", /description/);
+
+    const hit = (id: string, izlenme: number, kanalId = "X") => ({ id, baslik: id, kanal: "", kanalId, sureSn: 90, izlenme });
+    assert.deepEqual(pickCategoryVideos([hit("low", 1), hit("top", 10), hit("top", 9), hit("ours", 100, "OURS")], { ownChannelId: "OURS", studied: new Set() }).map((h) => h.id), ["top", "low"], "return ordered candidates, deduplicate, and still filter the own channel");
+    const tried: string[] = [];
+    const decisions: string[] = [];
+    const mismatch = rejected({ category: "uzay" }, /not bilim/);
+    const validRecord: ReferenceRecord = {
+      id: "accepted", url: "https://www.youtube.com/watch?v=accepted", baslik: "How this reaction works", kanal: "Lab", dil: "en", tarih: "2026-12-02T10:00:00.000Z",
+      targetCategory: "bilim", verifiedCategory: "bilim", categoryVerification: accepted, neden: "hourly category check",
+      olcum: { sureSn: 90, kesmeDk: 4, ortCekimSn: 15 }, kareler: [], ozet: "A study about laboratory experiments.",
+      dersler: [{ beyin: "kurgu", metin: "Show each experiment's result before explaining the setup", tr: "Sonucu önce göster." }], eksik: [],
+    };
+    const sequence = await tryCategoryStudyCandidates({
+      targetCategory: "bilim",
+      candidates: [hit("wrong", 10), hit("accepted", 9)],
+      study: async (candidate) => {
+        tried.push(candidate.id);
+        if (candidate.id === "wrong") throw new ReferenceCategoryRejectedError(mismatch);
+        return validRecord;
+      },
+      onRejected: (candidate, reason, audit) => { decisions.push(`${candidate.id}:${reason}`); assert.equal(audit?.decision, "rejected"); },
+      onNoLessons: () => assert.fail("a verified lesson should complete this sequence"),
+    });
+    assert.deepEqual(tried, ["wrong", "accepted"], "a rejected top hit falls through to the next candidate");
+    assert.equal(decisions.length, 1, "every rejected candidate is surfaced for audit logging");
+    assert.equal(sequence.status, "accepted");
+    if (sequence.status === "accepted") assert.equal(sequence.record.verifiedCategory, "bilim");
   });
 
   await scenario("H study requests are written for the watcher; the memory forgets a source studied again", async () => {
@@ -284,10 +377,12 @@ async function main() {
   });
 
   await scenario("I own searches, consolidation and the writer's shares: the same advice never piles up", async () => {
-    const list = JSON.parse(readFileSync(path.join("content", "v3", "referans-aramalari.json"), "utf8")) as { aramalar: StudySearch[] };
+    const list = JSON.parse(readFileSync(path.join("content", "v3", "referans-aramalari.json"), "utf8")) as { aramalar: StudySearch[]; kategori_aramalari: { kategori: string; sorgu: string }[] };
     assert.ok(list.aramalar.length >= 6);
     assert.ok(list.aramalar.every((s) => s.sorgu.trim() && (s.tur === "short" || s.tur === "uzun")));
     assert.ok(list.aramalar.some((s) => s.tur === "short") && list.aramalar.some((s) => s.tur === "uzun"));
+    assert.deepEqual(list.kategori_aramalari.map((s) => s.kategori), [...STUDY_CATEGORY_ORDER]);
+    assert.ok(list.kategori_aramalari.every((s) => s.sorgu.trim()));
     const s3 = [{ sorgu: "a", tur: "uzun" as const }, { sorgu: "b", tur: "short" as const }, { sorgu: "c", tur: "uzun" as const }];
     assert.equal(nextSearch(s3, {})!.sorgu, "a");
     assert.equal(nextSearch(s3, { a: "2026-11-02T10:00:00Z", b: "2026-11-02T09:00:00Z" })!.sorgu, "c");

@@ -21,7 +21,7 @@ import { ayasScopeEnabled, developerWindow, nextJob } from "../../src/lib/v3/cou
 import { openEvolutionJobs } from "../../src/lib/v3/council/EvolutionJobs";
 import { listStudyRequests } from "../../src/lib/v3/council/ReferenceStore";
 import { listLinkRequests, listSearchRequests } from "../../src/lib/ayas/research/AyasLinkRequests";
-import { CYCLE_EVERY_H, cycleDue, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
+import { categoryStudyIsDue, CYCLE_EVERY_H, cycleDue, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
 import { listOrders, orderDir, ordersSummary, placeOrder, productionCommand, type ProductionOrder, publishLine, recoverInterrupted, saveOrder } from "../../src/lib/v3/orders/ProductionOrders";
 import type { GateSummary } from "../../src/lib/v3/council/QualityGate";
 import { approvePublish } from "../../src/lib/v3/publish/PublishApproval";
@@ -79,6 +79,8 @@ async function runQueue(paths: V3Paths): Promise<number> {
 /** After a cycle that ended badly, the watcher waits this long before it starts another. */
 const CYCLE_RETRY_MS = 30 * 60_000;
 let lastCycleFailure = 0;
+const CATEGORY_STUDY_RETRY_MS = 5 * 60_000;
+let lastCategoryStudyFailure = 0;
 
 /**
  * The brains' self-improvement while the studio is idle (owner approval, 2 Nov 2026; scripts/v3/gelisim.ts): a cycle
@@ -109,6 +111,28 @@ async function idleImprovement(paths: V3Paths): Promise<void> {
   logFile.end();
   if (code !== 0) lastCycleFailure = Date.now();
   console.log(`gelişim döngüsü bitti (çıkış ${code})`);
+}
+
+/** One domain-matched YouTube study per elapsed hour, when the studio is idle. */
+async function hourlyCategoryStudy(paths: V3Paths): Promise<void> {
+  if (process.env.ATOLYE_V3_GELISIM === "0" || Date.now() - lastCategoryStudyFailure < CATEGORY_STUDY_RETRY_MS) return;
+  if ((await listOrders(paths.workRoot)).some((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor")) return;
+  if (!(await categoryStudyIsDue(paths.workRoot))) return;
+  const dir = improvementDir(paths.workRoot);
+  await fs.mkdir(dir, { recursive: true });
+  const logFile = createWriteStream(path.join(dir, "kategori-izleme.log"), { flags: "a" });
+  logFile.write(`\n=== ${new Date().toISOString()} saatlik kategori videosu\n`);
+  console.log("saatlik kategori video incelemesi başladı");
+  const code = await new Promise<number>((resolve) => {
+    const child = spawn(process.execPath, [path.join(paths.repoRoot, "node_modules", "tsx", "dist", "cli.mjs"), path.join(paths.repoRoot, "scripts", "v3", "gelisim.ts"), "kategori-izle"], { cwd: paths.repoRoot, env: process.env, windowsHide: true });
+    child.stdout.pipe(logFile, { end: false });
+    child.stderr.pipe(logFile, { end: false });
+    child.on("exit", (c) => resolve(c ?? 1));
+    child.on("error", () => resolve(1));
+  });
+  logFile.end();
+  if (code !== 0) lastCategoryStudyFailure = Date.now();
+  console.log(`saatlik kategori video incelemesi bitti (çıkış ${code})`);
 }
 
 /** After an evening run the watcher looks at the development queue again this much later at the soonest. */
@@ -228,6 +252,7 @@ async function main() {
     for (;;) {
       await runQueue(paths).catch((e: Error) => console.error(`kuyruk hatası: ${e.message}`));
       await idleImprovement(paths).catch((e: Error) => console.error(`gelişim döngüsü hatası: ${e.message}`));
+      await hourlyCategoryStudy(paths).catch((e: Error) => console.error(`saatlik kategori video incelemesi hatası: ${e.message}`));
       await eveningDevelopment(paths).catch((e: Error) => console.error(`akşam geliştirmesi hatası: ${e.message}`));
       await new Promise((r) => setTimeout(r, 30_000));
     }

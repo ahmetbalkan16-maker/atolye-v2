@@ -182,6 +182,7 @@ const RETENTION_BEATS: Readonly<Record<ScriptLanguage, string>> = {
    kelimesine tekrarlama veya başka sözlerle yeniden sorma. Erkenden açık bir soru sor, cevabını ancak ilerde ver (ve
    mutlaka ver). İlk görüntü bu kancayı hareket, belirgin bir ayrıntı ya da açığa çıkan sonuçla karşılasın. Her bölüm geçişinde küçük bir yeniden kanca: bölüm sıradakine
    merak uyandıran bir ipucuyla biter ya da yeni bölüm beklenmedik bir dönüşle açılır.
+   Açılışta ilk söz somut bir pay/tehlike/çelişki taşır; tarih, kronoloji ve arka plan kancadan önce gelmez. En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle veya açığa çıkış, anlatılan satırla aynı anda görünür — yalnız kamera kayması hamle sayılmaz. Savaş kategorisi haritayla açılır; diğer kategoriler kendi kanıtı, resmi, deneyi, nesnesi veya sahnesiyle açılır ve savaş haritası görünümünü ödünç almaz.
 `,
   en: `   Cold open: the video's very first line drops the viewer into the story — no greeting, no "welcome", no "in this
    video", no "today we". Within its first ~10 seconds, establish the title's promise through a concrete danger,
@@ -189,6 +190,7 @@ const RETENTION_BEATS: Readonly<Record<ScriptLanguage, string>> = {
    answer it later (and do answer it). The first image meets the hook with movement, a clear detail or a revealed result.
    At every chapter break, a small
    re-hook: end the chapter on a tease of what comes next, or open the new one with a turn the viewer did not expect.
+   The first spoken line carries a concrete stake, danger or contradiction; dates, chronology and background come after the hook. By 8 seconds, show a real category-matched action or reveal on the line that tells it — camera drift alone does not count. War is the map-first category; every other category opens on its own evidence, image, experiment, object or scene and does not borrow a battle-map opener.
 `,
 };
 

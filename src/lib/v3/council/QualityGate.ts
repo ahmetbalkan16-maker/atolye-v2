@@ -243,6 +243,7 @@ const ROW_RULES: readonly RowRule[] = [
   // Stock AI phrasing in the narration (owner goal 30 Nov 2026, SlopCheck): a small deduction in the story area, never a blocker.
   { test: /^Yapay zekâ kalıpları:/, stage: "senaryo", area: "hikaye", weight: 1 },
   { test: /^Soru başlık:/, stage: "senaryo", area: "tutma" },
+  { test: /^Uzun video açılışı:/, stage: "senaryo", area: "kanca", weight: 3 },
   { test: /^Sahne planı/, stage: "sahneler", area: "hikaye" },
   { test: /^Short açılışı/, stage: "animasyon", area: "kanca" },
   { test: /^İlk konuşma/, stage: "senaryo", area: "kanca", weight: 3 },

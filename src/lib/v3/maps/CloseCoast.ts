@@ -62,6 +62,8 @@ export interface CloseCoast {
   readonly water: Polygon[];
   /** Rivers and canals as wide as they are (`km`), from OpenStreetMap (CloseCoast.closeRiversFor). */
   readonly rivers?: readonly CloseRiver[];
+  /** False for explicit city-outline land patches: these repair a coarse fallback but do not claim a precise shoreline. */
+  readonly closeWater?: boolean;
 }
 
 /** A river or canal on the close map: its centre line and width. */

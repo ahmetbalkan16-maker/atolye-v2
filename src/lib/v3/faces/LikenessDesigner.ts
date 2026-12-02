@@ -278,6 +278,7 @@ PERSON: ${wiki} — ${c.rol}
 THE EPISODE: "${episode.konu}", set in ${episode.donem}. Draw them as they looked THEN.
 HISTORIAN'S NOTE for ${episode.donem}: ${note ? `age ${note.yas ?? "unknown"}; looks: ${note.gorunus}; dress: ${note.giyim}${note.simge ? `; carries: ${note.simge}` : ""}${note.fark ? `; differs from the famous portraits: ${note.fark}` : ""}` : "none"}
 ${portraitTitle ? `PORTRAIT (attached): ${portraitTitle.replace(/^File:/, "")} — take their features and dress from it, corrected by the historian's note for ${episode.donem}. ${PORTRAIT_OVER_NOTE}` : "No portrait was found: work from the historian's note."}
+MAP BADGE IDENTITY: This same canonical cast member may also appear as a small map portrait badge, cropped to the head inside a name plaque. Keep that head recognizable at badge size through the most distinctive supported face shape, hair, facial hair and period headwear. Use only the attached portrait and the historian's period evidence; never invent a crown, helmet, beard or other identifying feature. If evidence does not establish a detail, preserve the script's existing choice or leave it absent. The map badge reuses this character — do not design a separate portrait or identity.
 THE SCRIPT'S COSTUME (keep what already fits): ${JSON.stringify(c.kostum ?? {})}
 ${othersBlock}${lessonBlock}${historyBlock}${retouch}
 Choose:

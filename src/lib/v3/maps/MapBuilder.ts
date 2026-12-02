@@ -63,9 +63,9 @@ function linesOf(g: { type: string; coordinates: unknown } | null): Line[] {
  * The map data with a close map's own coast (OpenStreetMap) in place of Natural Earth's; its enclosed water and lakes
  * join the lakes, its rivers come with their widths.
  */
-export function withCoast(data: MapData, coast: { readonly land: Polygon[]; readonly water: Polygon[]; readonly rivers?: MapData["wideRivers"] } | undefined): MapData {
+export function withCoast(data: MapData, coast: { readonly land: Polygon[]; readonly water: Polygon[]; readonly rivers?: MapData["wideRivers"]; readonly closeWater?: boolean } | undefined): MapData {
   if (!coast) return data;
-  const base = coast.land.length ? { ...data, land: coast.land, lakes: [...coast.water, ...data.lakes], closeWater: true } : coast.water.length ? { ...data, lakes: [...coast.water, ...data.lakes] } : data;
+  const base = coast.land.length ? { ...data, land: coast.land, lakes: [...coast.water, ...data.lakes], closeWater: coast.closeWater !== false } : coast.water.length ? { ...data, lakes: [...coast.water, ...data.lakes] } : data;
   return coast.rivers?.length ? { ...base, wideRivers: coast.rivers, closeWater: true } : base;
 }
 
@@ -1110,7 +1110,9 @@ export function closeGround(map: SceneMap, v: MapView, toPx: (p: readonly [numbe
     const drawn = { kind: s.tur, ...(s.ad ? { label: s.ad } : {}), x: r1(centre.x), y: r1(centre.y), start: s.satir !== undefined ? lineStart(s.satir, i) : 0, ...(s.yanma_satir !== undefined ? { burn: lineStart(s.yanma_satir, i) } : {}), items };
     return { drawn, x: centre.x, y: centre.y, inside, radius, outline };
   });
-  const buildings = (map.yapilar ?? []).map((b, i) => ({ kind: b.tur, ...toPx(b.konum), ...(b.ad ? { label: b.ad } : {}), start: b.satir !== undefined ? lineStart(b.satir, i) : 0 }));
+  // A coarse or unavailable shoreline must never put a named castle, church or tower in the sea. Explicit city outlines
+  // are added to fallback land by MapGround; any remaining off-land structure is omitted rather than mislocated.
+  const buildings = buildingsOnLand(map, onLand).map(({ building: b, index: i }) => ({ kind: b.tur, ...toPx(b.konum), ...(b.ad ? { label: b.ad } : {}), start: b.satir !== undefined ? lineStart(b.satir, i) : 0 }));
   const roads = (map.yollar ?? []).map((r, i) => windingRoad(r.noktalar.map((p) => toPx(p)), i + 1, unit * 2, (p) => onLand(lonLatOf(p))));
   const roadNames = (map.yollar ?? []).flatMap((r, i) => (r.ad ? [{ road: i, label: r.ad, angle: 0 }] : []));
   // A burning town catches fire where the walls broke (owner, 23 Oct 2026: "the fire should start at the breach and
@@ -1314,6 +1316,11 @@ export const VEHICLE_TOKEN_PX = 30;
  */
 export function shipReachPx(count: number): number {
   return VEHICLE_TOKEN_PX * (1.5 * Math.ceil((Math.max(1, count) - 1) / 2) + 0.6);
+}
+
+/** Named buildings are only renderable when their point falls on the map's final land mask. */
+export function buildingsOnLand(map: SceneMap, onLand: (p: [number, number]) => boolean) {
+  return (map.yapilar ?? []).flatMap((building, index) => onLand([building.konum[0], building.konum[1]]) ? [{ building, index }] : []);
 }
 
 /**
