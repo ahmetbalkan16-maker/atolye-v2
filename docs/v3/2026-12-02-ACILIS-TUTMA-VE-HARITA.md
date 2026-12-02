@@ -38,8 +38,17 @@ Retention eğrisi, gösterim kaynağı, “izlemeyi seçti/kaydırdı” oranı 
 - `git diff --check`: PASS.
 - Video üretilmedi, kanal videosu/başlığı değiştirilmedi ve yayın yapılmadı.
 
+## Harita still QA (video üretilmeden)
+
+İki üretim-yolu PNG karesi 1920×1080 olarak render edilip incelendi:
+
+- `visual-qa/2026-12-02/nicopolis-wide-1s.png`: 1396 Nicopolis örneğinin geniş haritası. Plan bir yüksek çözünürlüklü Terrarium relief yaması taşıdı; relief, kıyı çizgisi, sınırlar, şehir etiketleri ve rota okunaklı.
+- `visual-qa/2026-12-02/constantinople-close-14s.png`: 1453 kuşatma örneğinin yakın haritası. Plan üç Terrarium relief yaması taşıdı; surlar, gedik, topçu, birlik dizilişi ve yer işaretleri görünür. Yerel OSM sur kaynağı 109 noktalı duvar izini sağladı.
+- Yalnız `--kare` ile still render çalıştırıldı; `--video` kullanılmadı. Asset kopyası, terrain cache, work ve çıktı kökleri `D:\URETIM\private\temp` altındaydı; kurulu üretim cache'ine yazılmadı.
+- Yakın örnekte Overpass kıyı/nehir istekleri 502 ve timeout aldı; mevcut Natural Earth fallback'i çalıştı. Bu iki fixture'da harita katmanları doğrulandı; altı kategori açılışlarının her biri için görsel örnek ve canlı videoda performans ölçümü yapılmadı.
+
 ## Claude için devam notu
 
-Checkpoint'in en üstündeki 2 Aralık açılış kaydı güncel oturum özetidir. Sonraki kalite incelemesinde, video üretmeden, harita için yalnız still kare önizlemesi istenirse mevcut `scripts/v3/harita-onizleme.ts --bolum <episode.json> --sahne <id> --kare <saniye>` yolunu kullan; `--video` ekleme. Çıktı konumunu kullanıcının D üretim yolu kurallarına ve geçerli filesystem iznine göre seç. Yeni relief'in keskinliği, kenar geçişi, kara maskesi ve birlik işaretlerinin okunabilirliği karede doğrulanmalıdır. İkinci olarak her kategoriden gerçek kaynaklı senaryoda başlığın tekrarlanmadığını ve ilk hamlenin anlatımla eşleştiğini incele. Retention verisi için yalnız sahibi bağlı vidIQ/Studio okuyucusunu tekrar dene.
+Checkpoint'in en üstündeki 2 Aralık açılış kaydı güncel oturum özetidir. Görsel örnekler `visual-qa/2026-12-02/` altındadır. Sonraki kalite incelemesinde altı kategoriden örnek yeni açılışların kaynak, görüntü ve kamera/konuşma eşleşmesini gözden geçir; video üretme. Retention verisi için yalnız sahibi bağlı vidIQ/Studio okuyucusunu tekrar dene.
 
-Bu belge kod değişikliklerinin kullanıcı tarafından görsel kabul edildiği anlamına gelmez. Exact HEAD Graphify ve Git oturum kapanışı checkpoint'e ayrıca yazılmalıdır.
+Bu iki örnek tüm içeriklerin görsel kabulü veya kullanıcı onayı anlamına gelmez. Exact HEAD Graphify ve Git oturum kapanışı checkpoint'teki makbuza ayrıca yazılır.
