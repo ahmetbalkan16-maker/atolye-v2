@@ -2,7 +2,7 @@
  * Atölye V3 — senaryo motoru: konudan doğrulanmış episode.json.
  *
  *   npx tsx scripts/v3/senaryo-yaz.ts --konu "Rumeli Hisarı'nın inşası" --donem "1452, Osmanlı" --sure 90sn
- *        [--ton mizahi|ciddi|epik] [--dil en|tr] [--saglayici openai|ollama] [--kaynaklar <banka.json>] [--cikti <klasör>]
+ *        [--ton mizahi|ciddi|epik] [--dil en|tr] [--saglayici openai|ollama] [--kategori <kategori id>] [--kaynaklar <banka.json>] [--cikti <klasör>]
  *
  * Sağlayıcı ve modeller `.env.v3.local`'dan (ATOLYE_V3_SCRIPT_PROVIDER, ATOLYE_V3_WRITER_MODEL, ATOLYE_V3_CHECKER_MODEL);
  * varsayılan yerel Ollama. OpenAI çağrıları video başına 1 $ tavanla sınırlıdır; tavanı aşacak çağrı yapılmaz,
@@ -16,6 +16,7 @@ import { OpenAIProvider } from "../../src/lib/ai/providers/OpenAIProvider";
 import { costumesRoot, packCatalog } from "../../src/lib/v3/costumes/CostumePackLoader";
 import { EPISODE_TONES, type EpisodeTone } from "../../src/lib/v3/episode/EpisodeTypes";
 import { type ScriptOutcome, writeScript } from "../../src/lib/v3/script/ScriptEngine";
+import { secKategori, KATEGORI_GUVEN_ESIGI } from "../../src/lib/v3/research/CategorySelector";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../../src/lib/v3/script/ScriptPrompts";
 import { V3Budget, type V3ModelChoice } from "../../src/lib/v3/script/V3Budget";
 import { coolGpuProvider, V3_OLLAMA_THERMAL } from "../../src/lib/v3/util/Gpu";
@@ -86,7 +87,6 @@ async function main() {
   if (dil !== "tr" && dil !== "en") throw new Error("--dil tr ya da en olmalı");
   const bankFile = arg("--kaynaklar");
   const bank = bankFile ? (JSON.parse(await fs.readFile(bankFile, "utf8")) as SourceBank) : undefined;
-  const brief: ScriptBrief = { konu, donem, hedefSureSn: seconds(arg("--sure") ?? "90"), ton, dil, ...(bank ? { kaynakBankasi: bank } : {}) };
 
   const paths = resolveV3Paths();
   const local = await readEnvFile(path.join(paths.repoRoot, ".env.v3.local"));
@@ -114,6 +114,16 @@ async function main() {
   const catalog = await packCatalog(costumesRoot(paths.repoRoot));
   const outDir = arg("--cikti") ?? path.join(paths.workRoot, "bolumler", `${slug(konu)}-${dil}`);
   await fs.mkdir(outDir, { recursive: true });
+
+  // Kategori seçici (owner plan, 30 Kas 2026): --kategori verilmişse doğrudan, yoksa konu çözümü ile eşleştirilir.
+  const kategoriSecim = arg("--kategori");
+  const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot);
+  if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
+    console.log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
+  }
+  await fs.writeFile(path.join(outDir, "kategori-cozumu.json"), `${JSON.stringify({ kategori: kategoriSecimi.kategori, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori }, null, 2)}\n`);
+
+  const brief: ScriptBrief = { konu, donem, hedefSureSn: seconds(arg("--sure") ?? "90"), ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), ...(kategoriSecimi.kategori ? { kategori: kategoriSecimi.kategori } : {}) };
 
   const t0 = Date.now();
   console.log(`senaryo: ${writer.provider}${writer.model ? `/${writer.model}` : `/${ollamaModel}`} · ${brief.hedefSureSn} sn · ${dil} · tavan $${budget.capUsd.toFixed(2)}`);
