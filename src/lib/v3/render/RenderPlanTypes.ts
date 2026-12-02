@@ -423,6 +423,15 @@ export interface V3StrengthSide {
 }
 
 /** A drawn map (Natural Earth), already projected into frame pixels; things appear at `start` (shot frame). */
+export interface V3ReliefDetail {
+  /** High-resolution terrain crop for a camera stop, positioned in the map world's pixels. */
+  readonly src: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface V3GeoMap {
   readonly land: string;
   readonly lakes: string;
@@ -456,6 +465,8 @@ export interface V3GeoMap {
   readonly camera?: readonly { readonly frame: number; readonly x: number; readonly y: number; readonly zoom: number }[];
   /** Terrain relief image (public dir) covering the world exactly (Natural Earth, public domain). */
   readonly relief?: string;
+  /** Optional high-resolution elevation crops, softly blended over the relief at closer camera stops. */
+  readonly reliefDetails?: readonly V3ReliefDetail[];
   /** Sea names (relief map): spaced italic capitals at the sea's centre, like an atlas. */
   readonly seas?: readonly { readonly x: number; readonly y: number; readonly label: string; readonly size: number }[];
   /** Kilometres per world pixel (the relief map's scale bar). */

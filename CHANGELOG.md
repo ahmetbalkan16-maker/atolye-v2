@@ -1,3 +1,10 @@
+## 2026-12-02 — All-category retention openings and closer map detail
+
+- Wired all six category opening recipes into long-form and Shorts script prompts. The title question remains visible while the first narration line adds a grounded stake instead of repeating it; category-specific visual action starts early, with camera, unit movement, and narration aligned where maps are used.
+- Added up to three higher-resolution Terrarium relief patches for close camera stops (at or below 2,000 km), blended into the existing map while keeping the current terrain fallback.
+- Tightened opening QC and channel beat guidance. No video was generated or published.
+- Root and Remotion TypeScript, focused smoke suites, and changed-file lint pass. Full ESLint remains blocked by a missing `@ljharb/eslint-config` dependency under `node_modules/es-abstract`. See `docs/v3/2026-12-02-ACILIS-TUTMA-VE-HARITA.md` for the YouTube observation, evidence limits, and handoff.
+
 ## 2026-11-05 (night, 2) — Controlled self-evolution switched on
 
 - The Stage 15 cycle now builds its Stage 13 register itself each discovery tick: the registered benchmark is measured at the current HEAD in the research sandbox (once per HEAD, at most two attempts) and every failing non-held-out capability × dimension becomes a HEAD-bound `LOCAL_EVALUATOR` opportunity (`AyasControlledEvolutionLocalGaps`). A hand-written register went stale with every commit, so the cycle had never run.

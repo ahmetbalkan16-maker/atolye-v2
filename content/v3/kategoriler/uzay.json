@@ -8,8 +8,8 @@
     "tur": "ikon-resim",
     "ilkSatirMin": 1,
     "aciklama": "İlk karede gerçek görev görüntüsü ve görevle ilgili araç ya da sonuç; NASA/ESA kaynağı tercih edilir. Genel galaksi görüntüsü ve harita yok.",
-    "video": "Görevin en riskli ya da şaşırtıcı doğrulanmış görüntüsüyle aç. İlk cümlede neyin tehlikede olduğunu merak ettir; görev çizelgesini, hedefi ve teknik bağlamı sonra açıkla. Genel galaksi fonu kullanma.",
-    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede gerçek görev fotoğrafı, arşiv görüntüsü ya da doğrulanmış araç görünür. Fırlatma, kenetlenme, dönüş veya arızanın sonucunu ilk hamlede göster; harita ve genel galaksi görüntüsü kullanma."
+    "video": "Görevin en riskli ya da şaşırtıcı doğrulanmış görüntüsüyle aç. Başlığı ilk cümlede tekrarlama; ilk cümle mürettebatın, aracın ya da görevin karşı karşıya olduğu somut riski kurar. Görev çizelgesini, hedefi ve teknik bağlamı sonra açıkla; genel galaksi fonu kullanma.",
+    "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan gerçek görevdeki yakın tehlikeyi, arızayı ya da sonucun belirsizliğini somutlaştırır. İlk karede gerçek görev fotoğrafı, arşiv görüntüsü ya da doğrulanmış araç görünür; ilk 3 saniyede anlamlı bir kamera hareketi, kesme veya görev ayrıntısının açığa çıkışı olsun. Fırlatma, kenetlenme, dönüş veya arızanın gerçek hamlesi en geç 8. saniyede gösterilir; harita ve genel galaksi görüntüsü kullanma."
   },
   "sahneTarifi": "Gerçek uzay görüntüsüyle açılır. Görüntü + ölçek + sahne.",
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },

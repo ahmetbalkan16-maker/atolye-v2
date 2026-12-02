@@ -188,7 +188,7 @@ const BADGE_TRAVEL_S = 3;
 export function badgeAt(map: V3GeoMap, b: V3MapBadge, frame: number, fps: number, H: number, duration?: number): { at: { x: number; y: number }; progress: number } {
   const moveFrom = b.moveStart ?? b.start;
   const left = duration === undefined ? Infinity : Math.max(1.5, (duration - moveFrom) / fps - 0.6);
-  const travelS = map.relief ? Math.min(left, MARCH_MAX_S, Math.max(MARCH_MIN_S, (pathLength(b.path) * 1080) / H / 150)) : BADGE_TRAVEL_S;
+  const travelS = map.relief || map.reliefDetails?.length ? Math.min(left, MARCH_MAX_S, Math.max(MARCH_MIN_S, (pathLength(b.path) * 1080) / H / 150)) : BADGE_TRAVEL_S;
   const progress = interpolate(frame, [moveFrom, moveFrom + fps * travelS], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.quad) });
   return { at: along(b.path, progress), progress };
 }
@@ -205,7 +205,7 @@ export function badgeAnchor(map: V3GeoMap, b: V3MapBadge, frame: number, fps: nu
   const cam = cameraAt(map.camera, frame, fps, W, H);
   const { at } = badgeAt(map, b, frame, fps, H, duration);
   const u = H / 1080;
-  const kind = map.relief ? "relief" : "flat";
+  const kind = map.relief || map.reliefDetails?.length ? "relief" : "flat";
   // On a tilted map the badge stands upright where its place lands on the tilted ground, sized by its depth there
   // (MapView's upright layer).
   const t = tiltAt(map, frame, fps, W, H);
@@ -277,7 +277,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
   const cam = cameraAt(map.camera, frame, fps, W, H);
   // Screen sizes: 1 at 1080p, divided by the zoom so marks keep their size on screen.
   const k = H / 1080 / cam.zoom;
-  const relief = Boolean(map.relief);
+  const relief = Boolean(map.relief || map.reliefDetails?.length);
   // A tilted map's upright things: hidden on its ground layer; on the upright one moved to where their place lands on
   // the tilted ground and sized by its depth there (smaller far off, never larger than flat: uprightScale), so names
   // placed apart on the flat map stay apart (absent: as drawn).
@@ -310,12 +310,17 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
   // The terrain picture is an SVG image, which Remotion does not wait for (Kosovo 1389: a render part opened on the
   // close map and its first two frames showed the land as all sea): the frame waits until the picture has loaded.
   // (A tilted map's upright layer draws no terrain.)
-  const [reliefWait] = useState(() => (map.relief && tilt?.kind !== "upright" ? delayRender(`kabartma ${map.relief}`) : undefined));
+  const reliefSources = [...(map.relief ? [map.relief] : []), ...(map.reliefDetails ?? []).map((detail) => detail.src)];
+  const [reliefWait] = useState(() => (reliefSources.length && tilt?.kind !== "upright" ? delayRender(`kabartma ${reliefSources.join(", ")}`) : undefined));
+  const reliefRemaining = useRef(reliefSources.length);
   const reliefDone = useRef(false);
   const reliefLoaded = () => {
     if (reliefWait === undefined || reliefDone.current) return;
-    reliefDone.current = true;
-    continueRender(reliefWait);
+    reliefRemaining.current = Math.max(0, reliefRemaining.current - 1);
+    if (reliefRemaining.current === 0) {
+      reliefDone.current = true;
+      continueRender(reliefWait);
+    }
   };
   // On the close battle map the states are only tinted: the ground, the walls and the houses must show through.
   // A state's fill fades as the camera dives deep inside it (Cajamarca Short, 26 Nov 2026: a 1,200 km → 60 km dive into
@@ -616,6 +621,17 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
           <stop offset="62%" stopColor="#000000" stopOpacity={0} />
           <stop offset="100%" stopColor="#000000" stopOpacity={0.38} />
         </radialGradient>
+        {(map.reliefDetails ?? []).map((detail, i) => (
+          <React.Fragment key={`${detail.src}-${i}`}>
+            <radialGradient id={`${id}-detail-fade-${i}`} cx="50%" cy="50%" r="72%">
+              <stop offset="62%" stopColor="#ffffff" />
+              <stop offset="100%" stopColor="#000000" />
+            </radialGradient>
+            <mask id={`${id}-detail-mask-${i}`} maskUnits="userSpaceOnUse" x={detail.x} y={detail.y} width={detail.width} height={detail.height}>
+              <rect x={detail.x} y={detail.y} width={detail.width} height={detail.height} fill={`url(#${id}-detail-fade-${i})`} />
+            </mask>
+          </React.Fragment>
+        ))}
       </defs>
       {tilt?.kind === "upright" ? null : <rect x={0} y={0} width={tilt ? tilt.width : W} height={tilt ? tilt.height : H} fill={`url(#${id}-sea)`} />}
       <g transform={tilt?.kind === "ground" ? `translate(${W / 2 + tilt.ox} ${H / 2 + tilt.oy}) scale(${cam.zoom}) translate(${-cam.x} ${-cam.y})` : `translate(${W / 2} ${H / 2}) scale(${cam.zoom}) translate(${-cam.x} ${-cam.y})`} {...(tilt?.kind === "upright" ? { visibility: "hidden" } : {})}>
@@ -624,7 +640,21 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
             {/* The terrain on the vector land only (its water filled with land by relief_crop.py): on a close view the
                 image's own coarse coast showed as steps of sea in the land (map trial, 22 Oct 2026). */}
             <g mask={`url(#${id}-land)`}>
-              <image href={staticFile(map.relief!)} x={0} y={0} width={world.width} height={world.height} preserveAspectRatio="none" onLoad={reliefLoaded} onError={reliefLoaded} />
+              {map.relief ? <image href={staticFile(map.relief)} x={0} y={0} width={world.width} height={world.height} preserveAspectRatio="none" onLoad={reliefLoaded} onError={reliefLoaded} /> : <path d={map.land} fill={LAND} fillRule="evenodd" />}
+              {(map.reliefDetails ?? []).map((detail, i) => (
+                <image
+                  key={`${detail.src}-${i}`}
+                  href={staticFile(detail.src)}
+                  x={detail.x}
+                  y={detail.y}
+                  width={detail.width}
+                  height={detail.height}
+                  preserveAspectRatio="none"
+                  mask={`url(#${id}-detail-mask-${i})`}
+                  onLoad={reliefLoaded}
+                  onError={reliefLoaded}
+                />
+              ))}
             </g>
             {/* Shallow water: a light band along every coast on the sea side, like the reference maps' bright shores. */}
             <g mask={`url(#${id}-sea)`}>

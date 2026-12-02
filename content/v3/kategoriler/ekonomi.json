@@ -8,8 +8,8 @@
     "tur": "sayac",
     "ilkSatirMin": 1,
     "aciklama": "İlk karede kaynağı belli çarpıcı miktarı onu temsil eden banknot, fiyat etiketi ya da borsa panosuyla göster. Harita yok.",
-    "video": "Somut bir ekonomik şok ve günlük hayattaki etkisiyle aç; ilk cümlede rakamı ve neyi değiştirdiğini merak ettir. Rakamı kaynağı ve ölçeğiyle netleştir, nedenlerini sonra anlat.",
-    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede aynı, kaynaklı miktar ile banknot, fiyat etiketi ya da borsa panosu birlikte görünür. Çöküşün veya sıçramanın etkisini ilk hamlede canlandır; doğrulanmamış rakam ve harita kullanma."
+    "video": "Somut bir ekonomik şok ve günlük hayattaki etkisiyle aç. Başlığı ilk cümlede tekrarlama; ilk cümle kaynaklı rakamın yarattığı etkiyi ve neyin değişmek üzere olduğunu kurarken ilk kare bu miktarı fiyat etiketi, banknot ya da piyasa görüntüsüyle gösterir. Rakamı kaynağı ve ölçeğiyle netleştir, nedenlerini sonra anlat.",
+    "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan kaynaklı ekonomik şoku ve gündelik etkisini somut bir kancayla kurar. İlk karede kaynaklı miktar banknot, fiyat etiketi ya da borsa panosuyla eşleşir; ilk 3 saniyede fiyat değişimi veya etkisi görsel olarak başlar. Çöküşün ya da sıçramanın gerçek ilk hamlesini en geç 8. saniyede göster; doğrulanmamış rakam ve harita kullanma."
   },
   "sahneTarifi": "Rakam shoku ile acilir. Sahne + grafik + belge. Harita acilmaz.",
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },

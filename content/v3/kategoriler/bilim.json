@@ -8,8 +8,8 @@
     "tur": "sahne",
     "ilkSatirMin": 1,
     "aciklama": "İlk karede deneyin sonucu ya da tanınır düzeneği göster; soru bu sonucun nasıl çıktığını merak ettirsin. Harita yok.",
-    "video": "Sonucu önce göster, ardından bu sonucun nasıl ortaya çıktığını sor. İlk cümlede keşfin etkisini kur; deneyin işleyişini ve bilim insanını sonra anlat. Genel laboratuvar görüntüsüyle başlama.",
-    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede doğrulanmış sonuç ya da gerçek deney düzeneği görünür. İlk hamlede keşfin dönüm anını göster, arka planı sonra ver; harita kullanma."
+    "video": "Sonucu önce göster, ardından bu sonucun nasıl ortaya çıktığını merak ettir. Başlığı ilk cümlede tekrarlama; ilk cümle keşfin beklenmedik etkisini kurarken ilk kare doğrulanmış sonucu ya da gerçek deney düzeneğini gösterir. Deneyin işleyişini ve bilim insanını sonra anlat; genel laboratuvar görüntüsüyle başlama.",
+    "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan doğrulanmış sonucun etkisini ya da deneyin beklenmedik riskini kurar. İlk karede doğrulanmış sonuç veya gerçek deney düzeneği görünür; ilk 3 saniyede yakınlaşma, kesme ya da deneyde anlamlı hareket olsun. Deneyin gerçek dönüm hamlesi en geç 8. saniyede gösterilir; arka plan sonra gelir, harita ve genel laboratuvar stok görüntüsü yok."
   },
   "sahneTarifi": "Sonuç görüntüsü ve soru ile açılır. Sahne (laboratuvar) + şema.",
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },

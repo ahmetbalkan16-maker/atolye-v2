@@ -171,19 +171,23 @@ function catalogText(catalog: readonly PackCatalogEntry[]): string {
 /**
  * A long video's retention beats beside rule 1 (owner, 19 Nov 2026: "content skills — bize yarıyorsa sisteme entegre
  * et"), paraphrased from github.com/sergebulaev/youtube-skills (MIT, f422cea3,
- * skills/yt-hook-scripter/references/retention-beats.md): a cold open, the title's promise said again early, an open
+ * skills/yt-hook-scripter/references/retention-beats.md): a cold open, the title's promise made concrete without repeating
+ * its wording, an open
  * question paid off later, a re-hook at every chapter break. A Short has its own opening rules (SHORTS_RULES).
  * EpisodeValidator.throatClearingOpening warns when the written first lines still open on a greeting.
  */
 const RETENTION_BEATS: Readonly<Record<ScriptLanguage, string>> = {
   tr: `   Soğuk açılış: videonun ilk satırı izleyiciyi doğrudan olayın içine atar — selam, "hoş geldiniz", "bu videoda",
-   "bugün sizlere" yok. İlk ~10 saniyede anlatım başlığın vaadini kendi sözleriyle yeniden söyler; erkenden açık bir soru
-   sorar, cevabını ancak ilerde verir (ve mutlaka verir). Her bölüm geçişinde küçük bir yeniden kanca: bölüm sıradakine
+   "bugün sizlere" yok. İlk ~10 saniyede başlığın vaadini somut bir tehlike, çelişki ya da sonuçla kur; başlığı kelimesi
+   kelimesine tekrarlama veya başka sözlerle yeniden sorma. Erkenden açık bir soru sor, cevabını ancak ilerde ver (ve
+   mutlaka ver). İlk görüntü bu kancayı hareket, belirgin bir ayrıntı ya da açığa çıkan sonuçla karşılasın. Her bölüm geçişinde küçük bir yeniden kanca: bölüm sıradakine
    merak uyandıran bir ipucuyla biter ya da yeni bölüm beklenmedik bir dönüşle açılır.
 `,
   en: `   Cold open: the video's very first line drops the viewer into the story — no greeting, no "welcome", no "in this
-   video", no "today we". Within its first ~10 seconds the narration restates the title's promise in its own words; early
-   on it raises one open question that the story answers only later (and does answer). At every chapter break, a small
+   video", no "today we". Within its first ~10 seconds, establish the title's promise through a concrete danger,
+   contradiction or consequence; never repeat or paraphrase the title as the hook. Raise one open question early and
+   answer it later (and do answer it). The first image meets the hook with movement, a clear detail or a revealed result.
+   At every chapter break, a small
    re-hook: end the chapter on a tease of what comes next, or open the new one with a turn the viewer did not expect.
 `,
 };
@@ -303,8 +307,8 @@ function shortOpeningVisualRule(brief: ScriptBrief, language: ScriptLanguage): s
   const opening = tariff && (!brief.kategori || tariff.id === brief.kategori) ? tariff.acilis : undefined;
   if (!opening || opening.tur === "harita") {
     return language === "tr"
-      ? "- İlk sahne bir HARİTA sahnesidir: sorunun bölgesi ilk kareden renkli ve adları yazılıdır (siyah ekran ya da önce yazı kartı yok)."
-      : "- The first scene is a MAP scene: the question's region is coloured and labelled from its first frame (no black screen or title card first).";
+      ? "- İlk sahne bir HARİTA sahnesidir: sorunun bölgesi ilk kareden renkli ve adları okunaklıdır; iki tarafı ve belirleyici araziyi gereksiz uzaklık olmadan kadraja al (siyah ekran ya da önce yazı kartı yok)."
+      : "- The first scene is a MAP scene: the question's region is coloured and labelled from its first frame; frame both sides and the decisive terrain at a useful, readable scale (no black screen or title card first).";
   }
   const recipe = opening.shorts ?? opening.aciklama ?? "İlk kare kategoriye uygun, tanınır bir görüntüyle açılır.";
   return language === "tr"
@@ -317,12 +321,12 @@ function shortStakesMotionRule(brief: ScriptBrief, language: ScriptLanguage): st
   const opening = tariff && (!brief.kategori || tariff.id === brief.kategori) ? tariff.acilis : undefined;
   if (!opening || opening.tur === "harita") {
     return language === "tr"
-      ? "- TEHLİKE SATIRININ ALTINDA HARİTA KIPIRDAR: tehlike satırı söylenirken (3–8. sn) haritada bir şey olur — iki ordu karşı karşıya belirir, bir birlik öne çıkar, ilk ok çizilir. Hazırlık satırının altında duran harita asla yok."
-      : "- THE MAP MOVES UNDER THE STAKES LINE: while the stakes line is said (3–8 s) something happens on the map — the two armies appear facing each other, a unit steps forward, a first arrow is drawn. Never a still map under a setup line.";
+      ? "- HARİTA İLK KAREDE NEYİ İZLEDİĞİMİZİ GÖSTERİR: iki taraf ve kritik arazi okunaklı, gereksiz uzaklık yok. Kamera ilk 3 sn içinde anlamlı bir yaklaşma ya da kaydırma yapar; bu tek başına hamle sayılmaz. İlk sözün altında birlik, cephe ya da kuşatma gerçekten ilerlemeye başlar; ilk gerçek çatışma/hamle en geç 8. sn'de haritada görünür. Anlatılan birlik aynı satırda hareket eder."
+      : "- THE MAP SHOWS WHAT WE ARE WATCHING FROM FRAME ONE: both sides and the decisive terrain are readable, with no needless distant view. The camera makes a meaningful push or pan in the first 3 s; camera motion alone is not an action. A unit, front or siege starts to move under the first line; the first actual clash/action is visible on the map by 8 s. The named unit moves on the same line as the narration.";
   }
   return language === "tr"
-    ? "- Tehlike satırı söylenirken açılış görüntüsünde olay görünür biçimde ilerler: deney, karar, fiyat değişimi, keşif ya da olayın kendisi ekranda hareket eder. İlk hamle için mevcut ~8 saniye sınırını koru; ilgisiz stok görüntü kullanma."
-    : "- While the stakes line is spoken, the opening image visibly advances the category's event: the experiment, decision, price change, discovery or moment itself. Keep the existing ~8-second first-action limit; use no unrelated stock image.";
+    ? "- İlk kare kategoriye uygun kanıtı ve sonucu gösterir. Görüntü ilk 3 sn içinde anlamlı bir kamera yaklaşması, kesme, jest veya açığa çıkışla ilerler; kamera hareketi tek başına olay değildir. İlk sözle birlikte deney, karar, fiyat değişimi, keşif ya da olay ekranda hareket eder ve gerçek ilk hamle en geç 8. sn'de görünür. İlgisiz stok görüntü kullanma."
+    : "- The first frame shows a category-specific image and the result at stake. Within 3 s the image advances through a meaningful camera push, cut, gesture or reveal; camera movement alone is not the event. The experiment, decision, price change, discovery or moment itself moves with the first line, and the actual first action is visible by 8 s. Use no unrelated stock image.";
 }
 
 function categoryOpeningRules(brief: ScriptBrief): string {
@@ -335,8 +339,8 @@ function categoryOpeningRules(brief: ScriptBrief): string {
   const frameLabel = brief.dil === "tr" ? "İlk kare" : "First frame";
   const formatLabel = brief.dil === "tr" ? (short ? "Shorts" : "Uzun video") : (short ? "Short" : "Long video");
   const rules = brief.dil === "tr"
-    ? "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta ilk anlatıcı satırı soru olarak kalır ve ilk hamle mevcut erken hamle kuralına uyar. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir."
-    : "This governs the opening scene only. In a Short, keep the question as the first spoken line and keep the existing early-action rule. In a long video, put the hook and stakes or outcome before dates and background.";
+    ? "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta soru başlık olarak ekranda kalır; ilk sesli satır onu tekrarlamaz, somut bir tehlike/çelişki/sonuç ekler ve görüntüye eşlik eder. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir; başlık ilk cümlede tekrar edilmez."
+    : "This governs the opening scene only. In a Short, the question stays on screen as the title; the first spoken line adds a concrete danger, contradiction or consequence without repeating it, and matches the image. In a long video, put the hook and stakes or outcome before dates and background; do not repeat the title as the first line.";
   const mapRule = brief.dil === "tr"
     ? recipe.acilis.tur === "harita" ? "Savaş açılışı harita üzerinde olur." : "Açılış türü harita değildir; ilk sahneyi kategori görüntüsüyle aç, haritayı yalnız hikâye gerektiğinde kullan."
     : recipe.acilis.tur === "harita" ? "Open this battle on its map." : "This opener is not a map; use the category image first and bring in a map only where the story needs one.";
@@ -351,10 +355,11 @@ function categoryOpeningRules(brief: ScriptBrief): string {
  * before it answers the first line (19 Nov 2026, retention beats — see RETENTION_BEATS). Since 23 Nov 2026 (owner, after the
  * Lake Trasimene Short's joke hook and its Alps backstory at 8–19 s) the hook carries a concrete anchor, never a joke
  * (HookFollow.hookAnchor), and no background comes before the first action (ShortOpening.backstoryProblems). Since the
- * same day's study of Knowledgia's Shorts (owner: "bütün planları uygula") the hook is the Short's question title read
- * out first by the narrator over a map (QuestionTitle), the Short is told on vertical maps (~90%) and shows one big number.
+ * same day's study of Knowledgia's Shorts (owner: "bütün planları uygula") the question remains the visible title while
+ * a concrete spoken hook complements it (QuestionTitle), the Short is told on vertical maps (~90%) and shows one big number.
  * Since 27 Nov 2026 (owner: "insanları çekecek başlangıçlar yapmamız gerekiyor"; docs/v3/KANCA_ANALIZI_2026-11-27.md) the
- * first action comes by ~10 s (~8 s and a map moving under the stakes line since the quality standard, 27 Nov 2026) and shows on the map itself (a badge's quip is not one), and the stakes line may be the
+ * first meaningful visual event appears by 3 s, the actual action by 8 s, and a map move is visible on the map itself (a
+ * badge's quip is not one); the stakes line may be the
  * main character's own, as in the channel's best Short.
  */
 const SHORTS_RULES: Readonly<Record<ScriptLanguage, (b: ScriptBrief, words: number) => string>> = {
@@ -365,15 +370,18 @@ YOUTUBE SHORTS — bu, telefonda akışta dik izlenen ${b.hedefSureSn} saniye ya
   yazacağı, bu Short'un cevapladığı soru; 4–14 kelime, Why/How/What/When/Who ile başlar, "?" ile biter, içinde bir ad ya
   da sayı vardır ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's Fleet?"). En çok
   izlenen soru kalıpları: bir şey nasıl oluştu ya da nasıl bu kadar hızlı büyüdü; bir şey neden OLMADI (X neden
-  fethedilemedi); bir şey neden çöktü. EN İLK satır, anlatıcının bu soruyu kelimesi kelimesine söylemesidir — ilk sahnenin
-  üstünde; videonun başlığı da budur. Önünde selam, espri ya da başka cümle yok. Espri sonraki satırlara kalır.
+  fethedilemedi); bir şey neden çöktü. "Soru" ilk kareden ekranda duran video başlığıdır; anlatıcı onu okumaz veya başka
+  sözlerle yeniden sormaz. İlk sesli satır en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle soruya YENİ bir şey ekler:
+  doğrulanmış somut tehlike, çelişki ya da yaklaşan sonuç. Merak uyandırır, cevabı hemen vermez; ad/sayı/sonuç dayanağı
+  taşır. Selam ve konu dışı espriyle açılmaz.
 ${shortOpeningVisualRule(b, "tr")}
-- Kancadan hemen sonraki satır izleyiciyi tutar: en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle ne olduğu ve neyin tehlikede olduğu (kim
+- İlk kancadan sonraki satır yeni bilgiyle ilerletir: ilk cümleyi tekrarlamaz; en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle ne olduğu ve neyin tehlikede olduğunu netleştirir (kim
   ne istiyor, ne ters gitmek üzere). Tarih, saat ya da "yer, tarih" ile AÇILMAZ — "yer_tarih" kartı nerede ve ne zaman
   olduğunu zaten gösteriyor; önemli bir tarih sonraki bir satıra girer. (Kanalın 45–56 sn'lik Short'larında izleyicinin
   yaklaşık yarısı tam bu satırda, 4–12. saniyede kaydırdı.) Bu satırı anlatıcı yerine ANA KARAKTER de rozetinden kendi
   sesiyle söyleyebilir: kazanmak ya da kaybetmek üzere olduğu şeyi söyleyen kısa, somut bir replik (kanalın en iyi
   Short'u, Caesar, "Twenty? I've seen farmhands go for more than that!" diye açıldı).
+- İlk anlamlı görsel olay ilk 3 sn içinde görünür; bu kamera hareketi, jest, birimin yerleşmesi ya da kategori kanıtının açığa çıkması olabilir. Gerçek olay/çatışma ise ilk 8 sn içinde başlar; kamera hareketini tek başına hamle sayma.
 ${shortStakesMotionRule(b, "tr")}
 - İlk hamleden önce geçmiş YOK: tehlike satırından hemen sonra ilk hamle ya da çatışma ekrandadır (en geç ~8. saniyede:
   bir hücum, kurulan tuzağın kapanması, bir yangın, sahnede iki karakterin çatışması). Haritada bir karakterin rozet
@@ -406,16 +414,18 @@ YOUTUBE SHORT — this is a YouTube Short of ${b.hedefSureSn} seconds or less, w
   viewer would type into search, which this Short answers; 4–14 words, opening with Why/How/What/When/Who, ending in "?",
   with a name or a number in it ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's
   Fleet?"). The questions that draw most: how something was formed or grew so fast; why something did NOT happen (why
-  wasn't X conquered); why something collapsed. The VERY FIRST line is the narrator saying exactly that question, word for
-  word, over the first scene; it is also the video's title. No greeting, no joke, nothing before it. The jokes come in
-  the lines after it.
+  wasn't X conquered); why something collapsed. Keep "soru" visible from frame one as the video's title; the narrator
+  does not read or paraphrase it. The first spoken line adds a NEW, source-grounded danger, contradiction or imminent
+  consequence in at most ${HOOK_FOLLOW_MAX_WORDS} words. It carries a name, number or concrete stake, creates curiosity
+  without giving away the answer, and contains no greeting or unrelated joke.
 ${shortOpeningVisualRule(b, "en")}
-- The line right after the hook keeps the scroller: what is happening and what is at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words
+- The next line advances the hook with new information, never a restatement: what is happening and what is at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words
   (who wants what, what is about to go wrong). It NEVER opens on a date, a time or "place, date" — the "yer_tarih" card
   already shows where and when; a date that matters goes in a later line. (On our 45–56 s Shorts about half the viewers
   swiped away on exactly this line, between 4 and 12 seconds.) Instead of the narrator, the MAIN CHARACTER may say this
   line from their badge, in their own voice: a short, concrete line of what they are about to win or lose (our best
   Short, Caesar's, opened on "Twenty? I've seen farmhands go for more than that!").
+- The first meaningful visual event appears within 3 s: camera movement, a gesture, a unit taking position or a category-specific detail being revealed. The actual event/clash starts within 8 s; camera movement alone is not an action.
 ${shortStakesMotionRule(b, "en")}
 - NO backstory before the first action: right after the stakes line the first action or clash is on screen (by about
   8 seconds: a charge, the trap sprung, a fire, two characters clashing on a stage). On a map a character's badge quip

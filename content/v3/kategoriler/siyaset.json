@@ -8,8 +8,8 @@
     "tur": "ikon-resim",
     "ilkSatirMin": 1,
     "aciklama": "Dönüm anının arşiv fotoğrafı ya da manşeti ilk karede; karar, kişi veya değişen sınır seçilebilir. Harita yalnız coğrafya gerektiğinde.",
-    "video": "Kararı ya da sonuç doğuran görüntüyü önce göster. İlk cümlede neyin değiştiğini ve neyin tehlikede olduğunu kur; kişileri, tarihi ve siyasi bağlamı sonra aç. Kronolojiyle başlama.",
-    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede dönüm anının arşiv fotoğrafı ya da manşeti görünür. Kararın veya sınır değişiminin sonucunu erken göster; coğrafya anlatılmıyorsa harita açma."
+    "video": "Kararı ya da sonuç doğuran arşiv görüntüsünü önce göster. Başlığı ilk cümlede tekrarlama; ilk cümle somut sonucu, çelişkiyi ya da tehlikedeki gücü kurar. Kişileri, tarihi ve siyasi bağlamı sonra aç; kronolojiyle başlama.",
+    "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan kararın insanlara veya iktidar dengesine getirdiği somut sonucu ve riski kurar. İlk karede dönüm anının arşiv fotoğrafı ya da manşeti görünür; ilk 3 saniyede yakınlaşma, manşet/reveal ya da arşiv kesmesi olsun. Kararın veya sınır değişiminin gerçek sonucu en geç 8. saniyede görünür; coğrafya anlatılmıyorsa harita açma."
   },
   "sahneTarifi": "Anın fotoğrafı veya manşetiyle açılır. Sahne + harita (sınır) + belge.",
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },

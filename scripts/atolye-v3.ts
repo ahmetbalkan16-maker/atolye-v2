@@ -89,7 +89,7 @@ import { OPENING_PICTURE_FLOOR, SHORT_MIN_PICTURES, SHORT_SHARES_FROM_S, toldNot
 import { slopHits } from "../src/lib/v3/script/SlopCheck";
 import { openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { episodeNames, hookFollowLine } from "../src/lib/v3/script/HookFollow";
-import { opensWithQuestion } from "../src/lib/v3/script/QuestionTitle";
+import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
@@ -1160,16 +1160,19 @@ async function main() {
   // Terrain relief under every drawn map (Natural Earth, public domain), cut for the map's world; none: flat map.
   // A close battle map gets its own coast (OpenStreetMap) and real elevation instead.
   const reliefs = new Map<string, string>();
+  const reliefDetails = new Map<string, import("../src/lib/v3/render/RenderPlanTypes").V3ReliefDetail[]>();
   const coasts = new Map<string, CloseCoast>();
   for (const sc of episode.sahneler) {
     if (!sc.harita?.merkez || !sc.harita.genislik_km || !baseMap) continue;
     // A native vertical Short's map ground is cut for its tall stage (Format.mapStageFor).
     const ground = await mapGroundFor(paths, sc.harita, path.join(work, "public"), baseMap.land, log, mapStageFor(shorts, layout));
     if (ground.relief) reliefs.set(sc.id, ground.relief);
+    if (ground.reliefDetails?.length) reliefDetails.set(sc.id, [...ground.reliefDetails]);
     if (ground.coast) coasts.set(sc.id, ground.coast);
   }
   const plan = buildRenderPlan({
     ...(reliefs.size ? { reliefs } : {}),
+    ...(reliefDetails.size ? { reliefDetails } : {}),
     ...(coasts.size ? { coasts } : {}),
     ...(mapData ? { mapData } : {}),
     episode,
@@ -1334,7 +1337,7 @@ async function main() {
     const maps = episode.sahneler.flatMap((x) => (x.harita?.merkez && x.harita.genislik_km ? [x.harita.genislik_km] : []));
     // OpenHistoricalMap is credited when the close maps' walls or castles came from it (yakin-harita.json's sources).
     const siteSources = existsSync(f("yakin-harita.json")) ? ((await readJson<{ kaynaklar?: string[] }>(f("yakin-harita.json")).catch(() => ({}))) as { kaynaklar?: string[] }).kaynaklar ?? [] : [];
-    const mapCredits = [...(maps.some((km) => km > CLOSE_MAP_MAX_KM) && reliefAvailable(paths) ? [RELIEF_CREDIT] : []), ...(maps.some((km) => km <= CLOSE_MAP_MAX_KM) ? [OSM_CREDIT, CLOSE_RELIEF_CREDIT] : []), ...(siteSources.includes("ohm") ? [OHM_CREDIT] : [])];
+    const mapCredits = [...(maps.some((km) => km > CLOSE_MAP_MAX_KM) && reliefAvailable(paths) ? [RELIEF_CREDIT] : []), ...(maps.some((km) => km <= CLOSE_MAP_MAX_KM) ? [OSM_CREDIT, CLOSE_RELIEF_CREDIT] : []), ...(reliefDetails.size && !maps.some((km) => km <= CLOSE_MAP_MAX_KM) ? [CLOSE_RELIEF_CREDIT] : []), ...(siteSources.includes("ohm") ? [OHM_CREDIT] : [])];
     const en = dil === "en";
     // The description's picture credits (12 Nov 2026): the ones a licence requires and the map data first, never cut;
     // public-domain ones fold into a count line when the description would not fit (CREDITS.md keeps every one).
@@ -1451,7 +1454,7 @@ async function main() {
             firstSceneCards: (episode.sahneler[0]?.yazi_karti ?? []).map((k) => k.stil),
             ...(followLine ? { followUp: { text: splitDirections(followLine.metin).speech, byCharacter: !followLine.anlatici } } : {}),
             names: episodeNames(episode),
-            // A question Short opens on its question (QuestionTitle; owner 23 Nov 2026), never on an empty frame.
+            // A question Short keeps its title visible from frame one, never on an empty frame.
             ...(episode.soru ? { question: episode.soru } : {}),
             blankMeasured: true,
             ...((b) => (b ? { blank: b } : {}))(blankOpening(plan)),
@@ -1464,7 +1467,7 @@ async function main() {
       : [];
     const qc = [
       shorts && episode.soru
-        ? row(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S, `Açılış sorusu: ${opensWithQuestion(episode) ? `${timeline.lines[0]!.start.toFixed(1)} sn'de anlatıcı "${episode.soru}" diye soruyor` : `ilk söz başlıktaki soru değil ("${episode.soru}")`} (Short: ilk ${HOOK_S} sn içinde başlıktaki soru)`)
+        ? row(!repeatsQuestion(episode) && !!timeline.lines[0] && timeline.lines[0].start <= HOOK_S, `Açılış kancası: ${!repeatsQuestion(episode) ? `${timeline.lines[0]?.start.toFixed(1) ?? "?"} sn'de ses başlığı tamamlıyor` : "ilk ses başlık sorusunu aynen tekrar ediyor"} (Short: ilk ${HOOK_S} sn içinde, başlık sorusunu tekrarlamadan)`)
         : shorts
         ? row(!!opening && opening.at <= HOOK_S, `Kanca: ${opening ? `${opening.at.toFixed(1)} sn'de ${openingWho} ${opening.kind === "replik" ? "konuşuyor" : "hareket ediyor"}` : "açılış sahnesinde karakter yok"} (Short: ilk ${HOOK_S} sn içinde karakterin repliği ya da hareketi)`)
         : row((timeline.lines[0]?.start ?? 99) < 10, `İlk konuşma ${timeline.lines[0]?.start.toFixed(1)} sn'de (kanca ilk 10 sn içinde)`),
@@ -1530,7 +1533,7 @@ async function main() {
     const rms = lipsync.filter((l) => l.lipSync === "rms").length;
     if (rms) council.find({ beyin: "ses", onem: "uyari", baslik: "ağız senkronu yedekte", ayrinti: `${rms}/${lipsync.length} satır Rhubarb yerine ses düzeyiyle`, oneri: "Rhubarb çalıştırma ortamını kontrol et", tur: "ayar" });
     if (!lengthRight) council.find({ beyin: "kurgu", onem: "uyari", baslik: shorts ? "Short süre sınırı dışında" : "süre hedef dışı", ayrinti: shorts ? `${durationS.toFixed(0)} sn / üst sınır ${target} sn (en az ${Math.round(shortsMinS(target))})` : `${durationS.toFixed(0)} sn / hedef ${target} sn`, oneri: durationS < target ? "senaryoya sahne bazlı satır ekle" : "satırları kısalt", tur: "ayar" });
-    if (shorts && episode.soru && !(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short sorusuyla açılmıyor", ayrinti: `ilk söz: "${splitDirections(episode.sahneler[timeline.lines[0]?.sceneIndex ?? 0]?.satirlar[timeline.lines[0]?.lineIndex ?? 0]?.metin ?? "").speech.slice(0, 80)}"`, oneri: `ilk satır anlatıcının "${episode.soru}" sorusu olmalı (QuestionTitle.questionFirst)`, tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
+    if (shorts && episode.soru && (repeatsQuestion(episode) || (timeline.lines[0]?.start ?? 99) > HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short açılış kancası tekrarlı ya da geç", ayrinti: `başlık: "${episode.soru}"; ilk söz: "${splitDirections(episode.sahneler[timeline.lines[0]?.sceneIndex ?? 0]?.satirlar[timeline.lines[0]?.lineIndex ?? 0]?.metin ?? "").speech.slice(0, 80)}"`, oneri: "başlık sorusunu ekranda tut; ilk sesli satırda başlığı tekrar etmeden kaynaklı, kategoriye özgü bir tehlike ya da sonuç kancası ver", tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (shorts && blankOpening(plan)) council.find({ beyin: "kalite", onem: "uyari", baslik: "Short boş/siyah kareyle açılıyor", ayrinti: blankOpening(plan)!, oneri: "ilk sahne düz kesmeyle ve resimle açılmalı (Director: Short'un ilk geçişi kes)", tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (shorts && !episode.soru && !(opening && opening.at <= HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short kancası geç", ayrinti: opening ? `ilk karakter ${opening.kind === "replik" ? "repliği" : "hareketi"} ${opening.at.toFixed(1)} sn'de (${openingWho})` : "açılış sahnesinde karakter yok", oneri: `ilk satırı bir karaktere ver ya da açılışı karakterli bir sahneyle yap (ilk ${HOOK_S} sn)`, tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (openingPlan && !openingPlan.ok) council.find({ beyin: "kurgu", onem: "eksik", baslik: "Short açılışında kamera/efekt yok", ayrinti: openingPlan.text, oneri: openingFixList.length ? `rötuş turunda eklenir: ${openingFixList.map(openingFixLine).join(" · ")}` : "haritalı ya da boş sahne: senaryoda harita kamerası ya da satıra sfx ver", tur: "veri", yer: openingPlan.eksik.map((x) => x.sahne).join(", ") });

@@ -5,7 +5,8 @@ import { sideProcessEnv } from "../tts/Tts";
 import { USER_AGENT } from "../backgrounds/CommonsProvider";
 import { runChecked } from "../util/Proc";
 import type { V3Paths } from "../V3Paths";
-import type { MapWorld } from "./MapBuilder";
+import { project, type MapWorld } from "./MapBuilder";
+import type { V3ReliefDetail } from "../render/RenderPlanTypes";
 
 /**
  * Terrain relief under drawn maps (owner, 21 Oct 2026: narration over maps like the reference channel Hayalhanem
@@ -22,6 +23,86 @@ const MAX_WIDTH = 8192;
 const MIN_WIDTH = 960;
 /** How far past the source's own resolution the cut is enlarged (Lanczos + a light sharpening in relief_crop.py). */
 const MAX_UPSCALE = 2.5;
+
+/** Camera stops this wide or closer use real elevation over the Natural Earth overview. */
+export const RELIEF_DETAIL_MAX_KM = 2000;
+const RELIEF_DETAIL_PADDING = 1.5;
+const RELIEF_DETAIL_OVERSAMPLE = 1.5;
+const RELIEF_DETAIL_LIMIT = 3;
+
+export interface ReliefDetailPatch {
+  readonly world: MapWorld;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Camera stops to enrich with local elevation; pure so selection and placement stay testable without touching storage. */
+export function reliefDetailPatches(world: MapWorld): ReliefDetailPatch[] {
+  const candidates = world.keys
+    .map((key, index) => {
+      const kx = Math.max(0.2, Math.cos((key.view.lat0 * Math.PI) / 180));
+      return { view: key.view, index, widthKm: key.view.spanLon * 111.32 * kx };
+    })
+    .filter((key) => Number.isFinite(key.widthKm) && key.widthKm > 0 && key.widthKm <= RELIEF_DETAIL_MAX_KM)
+    .sort((a, b) => a.widthKm - b.widthKm || a.index - b.index);
+  const firstView = candidates.find((key) => key.index === 0);
+  const ordered = [...(firstView ? [firstView] : []), ...candidates.filter((key) => key.index !== 0)];
+
+  const selected: { patch: ReliefDetailPatch; center: readonly [number, number]; widthKm: number }[] = [];
+  for (const candidate of ordered) {
+    const duplicate = selected.some(({ center, widthKm }) => {
+      const lat = (center[1] + candidate.view.lat0) / 2;
+      const dxKm = Math.abs(center[0] - candidate.view.lon0) * 111.32 * Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+      const dyKm = Math.abs(center[1] - candidate.view.lat0) * 110.57;
+      return Math.max(widthKm, candidate.widthKm) / Math.min(widthKm, candidate.widthKm) <= 3 && dxKm < Math.min(widthKm, candidate.widthKm) * 0.55 && dyKm < Math.min(widthKm, candidate.widthKm) * 0.55;
+    });
+    if (duplicate) continue;
+
+    const view = candidate.view;
+    const halfLon = (view.spanLon * RELIEF_DETAIL_PADDING) / 2;
+    const halfLat = (view.spanLat * RELIEF_DETAIL_PADDING) / 2;
+    const bounds = {
+      west: view.lon0 - halfLon,
+      east: view.lon0 + halfLon,
+      south: Math.max(-85, view.lat0 - halfLat),
+      north: Math.min(85, view.lat0 + halfLat),
+    };
+    if (bounds.east <= bounds.west || bounds.north <= bounds.south) continue;
+    const lonSpan = bounds.east - bounds.west;
+    const latSpan = bounds.north - bounds.south;
+    const [x, y] = project(world.view, bounds.west, bounds.north);
+    const [right, bottom] = project(world.view, bounds.east, bounds.south);
+    const width = Math.max(1, right - x);
+    const height = Math.max(1, bottom - y);
+    const sourceWidth = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width * RELIEF_DETAIL_OVERSAMPLE)));
+    const patchLat = (bounds.south + bounds.north) / 2;
+    const sourceHeight = Math.max(1, Math.round(sourceWidth * latSpan / (lonSpan * Math.max(0.2, Math.cos((patchLat * Math.PI) / 180)))));
+    const patchView = {
+      lon0: (bounds.west + bounds.east) / 2,
+      lat0: patchLat,
+      spanLon: lonSpan,
+      spanLat: latSpan,
+      width: sourceWidth,
+      height: sourceHeight,
+    };
+    selected.push({
+      center: [view.lon0, view.lat0],
+      widthKm: candidate.widthKm,
+      patch: {
+        world: { view: patchView, bounds, keys: [{ view }] },
+        x,
+        y,
+        width,
+        height,
+      },
+    });
+    if (selected.length >= RELIEF_DETAIL_LIMIT) break;
+  }
+  // Draw broader areas first so the sharpest crop remains visible where patches overlap.
+  return selected.sort((a, b) => b.widthKm - a.widthKm).map(({ patch }) => patch);
+}
 
 export function reliefTilesDir(paths: Pick<V3Paths, "mapsDir">): string {
   return path.join(paths.mapsDir, "relief");
@@ -112,6 +193,17 @@ export async function closeReliefFor(paths: V3Paths, world: MapWorld, publicDir:
   await fs.mkdir(path.join(publicDir, "bg"), { recursive: true });
   await fs.copyFile(lib, path.join(publicDir, "bg", name));
   return `bg/${name}`;
+}
+
+/** Create bounded high-resolution terrain crops at close camera stops, keeping the same source/cache path as close maps. */
+export async function closeReliefDetailsFor(paths: V3Paths, world: MapWorld, publicDir: string, log: (s: string) => void = () => {}): Promise<V3ReliefDetail[]> {
+  const patches = reliefDetailPatches(world);
+  const details: V3ReliefDetail[] = [];
+  for (const patch of patches) {
+    const src = await closeReliefFor(paths, patch.world, publicDir, log);
+    if (src) details.push({ src, x: patch.x, y: patch.y, width: patch.width, height: patch.height });
+  }
+  return details;
 }
 
 /** The relief for a map world, copied into the episode's public dir; returns its `src`, or undefined (flat map). */

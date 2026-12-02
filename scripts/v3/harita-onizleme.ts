@@ -126,6 +126,7 @@ async function main() {
   const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla"), ...crowdCast(episode, "kukla")];
   const plan = buildRenderPlan({
     ...(relief ? { reliefs: new Map([[scene.id, relief]]) } : {}),
+    ...(ground.reliefDetails?.length ? { reliefDetails: new Map([[scene.id, ground.reliefDetails]]) } : {}),
     ...(ground.coast ? { coasts: new Map([[scene.id, ground.coast]]) } : {}),
     mapData: { ...base, ...(historical.size ? { historical } : {}) },
     episode,

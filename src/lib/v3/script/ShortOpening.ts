@@ -16,15 +16,18 @@ import { CLOSE_MAP_MAX_KM } from "../episode/EpisodeTypes";
  * on all ten measured Shorts the steepest early drop fell between 4.4 and 9.8 s, on a setup line while nothing happened on
  * screen, and the three question Shorts made since 23 Nov showed their first move on the map only at 13.6–24 s.
  * 8 s since the owner's quality standard of the same day ("videoya giriş hook bunu daha da etkin hale gelmeli"): 10 s
- * still sat inside that 4.4–9.8 s drop; the action now comes with the stakes line.
+ * still sat inside that 4.4–9.8 s drop; the action now comes with the stakes line. For question-title Shorts the title
+ * is visible but not spoken, so the spoken-word allowance is shorter.
  */
 export const FIRST_ACTION_BY_S = 8;
 /**
- * Spoken words before the first action at most: FIRST_ACTION_BY_S at the channel's ~2.4 spoken words a second — the
- * question title (~10 words) and the stakes line (at most 12), so the action comes with the stakes line or the next one.
+ * Spoken-word budget before the first action: question-title Shorts keep the title on screen and use at most 19 spoken
+ * words for the complementary hook and follow-up (~8 s at the channel's pace); older no-title Shorts retain 24.
  */
-// Kept at 24 when the target moved to 8 s: the channel's best organic Short (Caesar) acted after exactly 24 words.
+// Non-question legacy Shorts keep the 24-word limit that matched the channel's best organic Caesar Short.
 export const FIRST_ACTION_MAX_WORDS = 24;
+/** A question title takes no spoken time; keep title-based Shorts' first action within about 8 s of narration. */
+const QUESTION_SHORT_FIRST_ACTION_MAX_WORDS = 19;
 /** The channel's spoken pace, for the seconds a count of words takes (HookFollow: 2.3–2.5 words a second). */
 const WORDS_PER_S = 2.4;
 
@@ -46,7 +49,7 @@ interface OpeningScene {
   };
   readonly kalabalik?: readonly { readonly hareket?: { readonly tur?: string; readonly satir?: number } }[];
 }
-export interface OpeningEpisode { readonly oyuncu_kadrosu?: readonly { readonly id?: string; readonly gorunur?: boolean }[]; readonly sahneler?: readonly OpeningScene[] }
+export interface OpeningEpisode { readonly soru?: string; readonly oyuncu_kadrosu?: readonly { readonly id?: string; readonly gorunur?: boolean }[]; readonly sahneler?: readonly OpeningScene[] }
 
 const fold = (text: string) => text.replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const wordCount = (text: string) => text.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length;
@@ -148,7 +151,8 @@ function scanOpening(episode: OpeningEpisode): { readonly action?: { readonly sa
 /**
  * The opening of a Short up to its first action: where that action is (the first line, after the hook, on which
  * something happens on screen, or that a visible character speaks on a stage), the spoken words before it, and the
- * narrator's lines between the line after the hook and it that tell background. Undefined when nothing in the episode
+ * narrator's lines between the line after the hook and it that tell background. Question-title Shorts allow 19 spoken
+ * words before the first action because the visible title is not spoken; older Shorts without a question keep 24. Undefined when nothing in the episode
  * acts at all (not measurable). On a map a character's line is a badge's quip, not an action (27 Nov 2026: the
  * Stalingrad, Cajamarca and Iran question Shorts passed this rule on a quip at 8.6–16.4 s while their maps showed their
  * first move only at 13.6–24 s); on a stage it stays one — the clash of two characters the channel's best Short opened on.
@@ -172,11 +176,12 @@ export function openingBeforeAction(episode: OpeningEpisode): {
 export function backstoryProblems(episode: OpeningEpisode): string[] {
   const o = scanOpening(episode);
   if (!o.action && !(episode.sahneler ?? []).some((s) => s.harita)) return [];
-  if (o.action && !o.arkaPlan.length && o.kelime <= FIRST_ACTION_MAX_WORDS) return [];
+  const wordLimit = episode.soru?.trim() ? QUESTION_SHORT_FIRST_ACTION_MAX_WORDS : FIRST_ACTION_MAX_WORDS;
+  if (o.action && !o.arkaPlan.length && o.kelime <= wordLimit) return [];
   const told = o.arkaPlan.map((b) => `scene "${b.sahne}" line ${b.satir} ("${b.metin.slice(0, 70)}…": ${b.ifadeler.join(", ")})`).join("; ");
   const late = o.action
-    ? `the first action comes at scene "${o.action.sahne}" line ${o.action.satir}, after ${o.kelime} spoken words (~${Math.round(o.kelime / WORDS_PER_S)} s; at most ${FIRST_ACTION_MAX_WORDS}, on screen by ~${FIRST_ACTION_BY_S} s)`
-    : `no line of the Short shows an action on screen (only badges speak; at most ${FIRST_ACTION_MAX_WORDS} spoken words before one, on screen by ~${FIRST_ACTION_BY_S} s)`;
+    ? `the first action comes at scene "${o.action.sahne}" line ${o.action.satir}, after ${o.kelime} spoken words (~${Math.round(o.kelime / WORDS_PER_S)} s; at most ${wordLimit}, on screen by ~${FIRST_ACTION_BY_S} s)`
+    : `no line of the Short shows an action on screen (only badges speak; at most ${wordLimit} spoken words before one, on screen by ~${FIRST_ACTION_BY_S} s)`;
   return [`${told ? `background told before the first action — ${told}; ` : ""}${late}: in a Short the first action or clash comes right after the stakes line (a charge, the trap sprung, a fire, two characters clashing on a stage; on a map a move drawn on it — a unit's attack step, a move's arrow, a border spreading; a badge's quip is not the action); marches, routes, troop counts, "X crossed the Alps", "Rome sent…" come AFTER the first clash, in one line at most — BACKSTORY FIRST`];
 }
 

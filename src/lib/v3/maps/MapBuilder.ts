@@ -1,7 +1,7 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { CLOSE_MAP_MAX_KM, type MapVehicle, type SceneMap, type UnitFormation } from "../episode/EpisodeTypes";
-import type { V3GeoMap, V3StrengthSide } from "../render/RenderPlanTypes";
+import type { V3GeoMap, V3ReliefDetail, V3StrengthSide } from "../render/RenderPlanTypes";
 import { type AdminUnit, assignUnits, coastEdges, dissolve, inOutline, loadAdminUnits, unitPolygons, unitsIn } from "./AdminUnits";
 import { castleRing, castleStyleFor, kmBetween } from "./CastleShapes";
 import { nameBox, placeCloseLabels } from "./CloseLabels";
@@ -829,6 +829,7 @@ export function mapOnScreen(m: V3GeoMap, frame: number, width: number, height: n
 /** `lineEnd`: the frame a line ends (a glow lasts while its line is told). */
 type GeoMapOptions = {
   readonly relief?: string;
+  readonly reliefDetails?: readonly V3ReliefDetail[];
   readonly castName?: (id: string) => string | undefined;
   readonly language?: "tr" | "en";
   readonly era?: V3GeoMap["era"];
@@ -2561,6 +2562,7 @@ function projectGeoMap(
     ...(siegeLines.length ? { siegeLines } : {}),
     ...(moving ? { world: { width: v.width, height: v.height }, camera } : {}),
     ...(opts.relief ? { relief: opts.relief } : {}),
+    ...(opts.reliefDetails?.length ? { reliefDetails: opts.reliefDetails } : {}),
     ...(allBadges.length ? { badges: allBadges } : {}),
     ...(battles.length ? { battles } : {}),
     ...(units.length ? { units } : {}),
@@ -2576,7 +2578,7 @@ function projectGeoMap(
     ...(looks ? tiltViewFrames(looks, lineStart, opts) : {}),
     // The close map's units as small round tokens (or, switched back, as blocks): only where there are kinded units.
     ...(close && units.some((u) => u.kind) ? { unitStyle: closeUnitStyle() } : {}),
-    ...(opts.relief ? atlasMarks(data, v, world.bounds, zoom0, height, opts.language ?? "en", nameClip) : {}),
+    ...(opts.relief || opts.reliefDetails?.length ? atlasMarks(data, v, world.bounds, zoom0, height, opts.language ?? "en", nameClip) : {}),
     // The story's main state (the script names it first) gets the stronger border, like the main state of an atlas map.
     ...(named.length ? { mainTerritory: others.length } : {}),
     ...(strength.length ? { strength } : {}),

@@ -8,8 +8,8 @@
     "tur": "ikon-resim",
     "ilkSatirMin": 1,
     "aciklama": "Olayı tanıtan kişi, nesne ya da dönüm anı ilk karede; harita yalnız yolculuk gerekiyorsa.",
-    "video": "Kaynaklarla doğrulanmış en şaşırtıcı anı veya nesneyi ilk karede göster. İlk cümlede kimin ne kaybedebileceğini ya da kazanabileceğini merak ettir; biyografi ve kronoloji sonra gelsin.",
-    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede tanınır kişi, nesne ya da olay görünür. Kanıtlı dönüm anını ilk hamlede göster; ilk hamleden önce biyografi ve arka plan verme. Harita yalnız yolculuk için."
+    "video": "Kaynaklarla doğrulanmış en şaşırtıcı anı veya nesneyi ilk karede göster. Başlığı ilk cümlede tekrarlama; ilk cümle kimin ne kaybedebileceğini, kazanabileceğini ya da neden şaşıracağını kurar. Biyografi ve kronoloji sonra gelsin.",
+    "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan kişinin, nesnenin ya da olayın ne kaybettirebileceğini veya neden beklenmedik olduğunu kurar. İlk karede tanınır kişi, nesne ya da olay görünür; ilk 3 saniyede kanıtlı bir ayrıntı açığa çıkar. Dönüm anının gerçek hamlesini en geç 8. saniyede göster; öncesinde biyografi ve arka plan verme. Harita yalnız yolculuk için."
   },
   "sahneTarifi": "Konunun taninar goruntusuyla acilir. Harita yalnız yolculuk icin acilir; diger tum sahne sahne-agirli. Ilk hamle <= 8 sn kurali tarih-savas ozelidir, burada degil.",
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },

@@ -2,7 +2,8 @@ import { CLOSE_MAP_MAX_KM, type SceneMap } from "../episode/EpisodeTypes";
 import type { V3Paths } from "../V3Paths";
 import { type CloseCoast, closeCoastFor, closeRiversFor } from "./CloseCoast";
 import { closeMapTilt, type MapWorld, mapWorld, type Polygon } from "./MapBuilder";
-import { closeReliefFor, reliefFor } from "./Relief";
+import type { V3ReliefDetail } from "../render/RenderPlanTypes";
+import { closeReliefDetailsFor, closeReliefFor, reliefFor } from "./Relief";
 import { groundOf } from "./UnitFraming";
 import { STAGE_SIZE } from "../render/Format";
 
@@ -13,7 +14,7 @@ type Stage = { readonly width: number; readonly height: number };
  * A map scene's ground, for the production and the map preview alike: a close battle map (genislik_km ≤ 120) gets
  * OpenStreetMap's coast and real elevation painted like an atlas's close map; a wider one Natural Earth's relief.
  */
-export async function mapGroundFor(paths: V3Paths, map: SceneMap, publicDir: string, baseLand: readonly Polygon[], log: (s: string) => void = () => {}, stage: Stage = STAGE_SIZE): Promise<{ relief?: string; coast?: CloseCoast }> {
+export async function mapGroundFor(paths: V3Paths, map: SceneMap, publicDir: string, baseLand: readonly Polygon[], log: (s: string) => void = () => {}, stage: Stage = STAGE_SIZE): Promise<{ relief?: string; reliefDetails?: readonly V3ReliefDetail[]; coast?: CloseCoast }> {
   // The world the director draws this map on (UnitFraming.groundOf: the writer's, widened where the director's camera
   // goes past it), so the ground lies exactly under the map; with ATOLYE_V3_EGIK_HARITA=0 the writer's as before.
   const world = groundOf(map, stage.width, stage.height)?.world ?? mapWorld(map, stage.width, stage.height);
@@ -24,11 +25,13 @@ export async function mapGroundFor(paths: V3Paths, map: SceneMap, publicDir: str
     // Its rivers and lakes too (an inland battle's front, crossing or fleet road), joined to the coast it has.
     const water = await closeWaterFor(map, world, (w) => closeRiversFor(paths, w, log), stage);
     const relief = await closeReliefFor(paths, world, publicDir, log);
+    const reliefDetails = world.keys.length > 1 ? await closeReliefDetailsFor(paths, world, publicDir, log) : [];
     const ground = coast || water ? { land: coast?.land ?? [], water: [...(coast?.water ?? []), ...(water?.lakes ?? [])], ...(water?.rivers.length ? { rivers: water.rivers } : {}) } : undefined;
-    return { ...(relief ? { relief } : {}), ...(ground ? { coast: ground } : {}) };
+    return { ...(relief ? { relief } : {}), ...(reliefDetails.length ? { reliefDetails } : {}), ...(ground ? { coast: ground } : {}) };
   }
   const relief = await reliefFor(paths, world, publicDir, log);
-  return relief ? { relief } : {};
+  const reliefDetails = await closeReliefDetailsFor(paths, world, publicDir, log);
+  return { ...(relief ? { relief } : {}), ...(reliefDetails.length ? { reliefDetails } : {}) };
 }
 
 /**

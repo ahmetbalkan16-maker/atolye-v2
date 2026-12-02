@@ -21,6 +21,7 @@ import type {
   V3Performer,
   V3Prop,
   V3RenderPlan,
+  V3ReliefDetail,
   V3Shake,
   V3Shot,
   V3Strip,
@@ -75,6 +76,8 @@ export interface DirectorInput {
   readonly mapData?: MapData;
   /** Per scene id: the terrain relief image cut for its map's world (public dir); absent, the flat drawn map. */
   readonly reliefs?: ReadonlyMap<string, string>;
+  /** Per scene id: detailed elevation crops, blended over the map at closer camera stops. */
+  readonly reliefDetails?: ReadonlyMap<string, readonly V3ReliefDetail[]>;
   /** Per scene id: a close battle map's own coast (OpenStreetMap), drawn instead of Natural Earth's. */
   readonly coasts?: ReadonlyMap<string, CloseCoast>;
   readonly fps: number;
@@ -927,6 +930,7 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
     const geo = mapped
       ? buildGeoMap(kamera ? { ...sceneMap!, kamera } : sceneMap!, mapData!, MW, MH, (index, order) => (index !== undefined && lines[index] ? local(lines[index]!.start) : f(0.4 + order * 1.2)), {
           ...(input.reliefs?.get(scene.id) ? { relief: input.reliefs.get(scene.id)! } : {}),
+          ...(input.reliefDetails?.get(scene.id)?.length ? { reliefDetails: input.reliefDetails.get(scene.id)! } : {}),
           castName: (id) => episode.oyuncu_kadrosu.find((c) => c.id === id)?.ad,
           ...(input.language ? { language: input.language } : {}),
           era: eraOf(episode.donem),

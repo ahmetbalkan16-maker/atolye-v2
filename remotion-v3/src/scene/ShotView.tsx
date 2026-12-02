@@ -47,8 +47,8 @@ function Rider({ p, s, m, frame, fps, accessories }: { p: V3Performer; s: Perfor
 }
 
 /**
- * A native vertical Short's question over a whole 16:9 shot (owner, 23 Nov 2026, after Knowledgia's Shorts: the title is
- * a question, read out first and kept in view): big white capitals with a dark edge, centred in the empty band above the
+ * A native vertical Short's question over a whole 16:9 shot: the title stays visible while a complementary spoken hook
+ * opens over it; big white capitals with a dark edge, centred in the empty band above the
  * stage (the size steps down for a long question; the cover's lettering, TitleCard).
  */
 /** Stage rows stretched over a vertical frame's empty band (the set's sky above, its ground below). */
