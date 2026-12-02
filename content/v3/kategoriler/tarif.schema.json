@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Kategori Tarifi Şeması (taslak)",
+  "type": "object",
+  "required": ["id", "tanim", "ornekKonular", "tanimaIpuclari", "acilis", "harita", "gorsel", "kartlar", "kaliteOlcutleri"],
+  "properties": {
+    "id": { "type": "string", "description": "Kategori kimliği; dosya adıyla aynı, örn. tarih-savas" },
+    "tanim": { "type": "string" },
+    "ornekKonular": { "type": "array", "items": { "type": "string" } },
+    "tanimaIpuclari": { "type": "array", "items": { "type": "string" }, "description": "Kategori seçiciye (KategoriSecici) ipuçları" },
+    "acilis": {
+      "type": "object",
+      "required": ["tur"],
+      "properties": {
+        "tur": { "type": "string", "enum": ["harita", "ikon-resim", "sahne", "sayac"] },
+        "ilkSatirMin": { "type": "integer", "minimum": 0, "description": "Savaş: ≥ 2; diğerleri: 0–1" },
+        "aciklama": { "type": "string" }
+      }
+    },
+    "sahneTarifi": { "type": "string", "description": "Yazar için sahne sırası + JSON örneği (veri, kod değil)" },
+    "harita": {
+      "type": "object",
+      "required": ["kullan"],
+      "properties": {
+        "kullan": { "type": "string", "enum": ["her-zaman", "cografya-gerekirse", "hayir"] },
+        "birliklerZorunlu": { "type": "boolean" },
+        "ilkHamleMaxSn": { "type": "number", "description": "Savaş: 8; diğer kategorilerde geçerli değil" }
+      }
+    },
+    "gorsel": {
+      "type": "object",
+      "properties": {
+        "kaynakOnceligi": { "type": "array", "items": { "type": "string" }, "description": "donem-foto | nasa | gazete | tasarlanan-an | cizim" },
+        "taninirlik": { "type": "boolean", "description": "Açılış resminde konu ilk bakışta tanınır mı" },
+        "gorselKaynakNotu": { "type": "string" }
+      }
+    },
+    "kartlar": { "type": "array", "items": { "type": "string" }, "description": "sayac | liste | sema | guc | grafik | olcek" },
+    "gecisler": { "type": "array", "items": { "type": "string" } },
+    "muzikRuhHali": { "type": "string" },
+    "kapakStili": { "type": "string" },
+    "kaliteOlcutleri": {
+      "type": "object",
+      "properties": {
+        "ilkDonus": { "type": "string", "description": "Savaş: ilk hamle; ekonomi: paranın batışı/fırlaması; bilim: keşif anı" },
+        "tempo": { "type": "object" },
+        "savasKontrolleri": { "type": "boolean", "description": "Savaş kontrolleri başka kategoriye uygulanmaz" },
+        "acilisHaritaZorunlu": { "type": "boolean" }
+      }
+    }
+  },
+  "additionalProperties": false
+}

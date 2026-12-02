@@ -90,6 +90,13 @@ export interface ScriptBrief {
    * 2026: the research brain's lessons were written but never read before the render).
    */
   readonly denetciDersleri?: readonly string[];
+  /**
+   * The topic category the owner chose (--kategori) or that KategoriSecici resolved from
+   * content/v3/kategoriler/<id>.json. The production line never forks on category; it only
+   * reads this recipe and branches on its fields. Missing means "tarih-savas" keeps today's
+   * behavior (backward compatible).
+   */
+  readonly kategori?: string;
   /** Real historical borders available near the episode's year (HistoricalBorders): snapshot year → polity names. */
   readonly tarihiSinirlar?: readonly { readonly yil: number; readonly adlar: readonly string[] }[];
   /** The series this episode belongs to, with what its earlier episodes told (Series). */

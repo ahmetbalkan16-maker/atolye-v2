@@ -1,0 +1,21 @@
+{
+  "$schema": "../tarif.schema.json",
+  "id": "tarih-savas",
+  "tanim": "İki karşıt ordunun karşı karşıya geldiği, harita üzerinden anlatılan bir savaş veya savaş sonrası dönüşüm konusu.",
+  "ornekKonular": ["Cannae", "Stalingrad", "Gaugamela", "Çanakkale", "Malazgirt"],
+  "tanimaIpuclari": ["iki karşıt ordu", "harała", "zarif", "harita", "ordular", "savaş", "kusatma", "savaş sonrası"],
+  "acilis": { "tur": "harita", "ilkSatirMin": 2, "aciklama": "Sorunun bölgesi, ilk kareden renkli ve adları yazılı harita." },
+  "sahneTarifi": "İlk hamle ≤ 8 sn: iki taraf karşı karşıya, bir hücum, bir ok. HaritaMoving altında risk satırı. Arka plan:savaşın özeti sonraya bırakılır.",
+  "harita": { "kullan": "her-zaman", "birliklerZorunlu": true, "ilkHamleMaxSn": 8 },
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Savaş: dönem eseri + harita" },
+  "kartlar": ["guc", "ok", "sayac"],
+  "gecisler": ["kesme"],
+  "muzikRuhHali": "savas",
+  "kapakStili": "harita-baslikli",
+  "kaliteOlcutleri": {
+    "ilkDonus": "ilk hamle",
+    "tempo": { "ilkHamleMaxSn": 8, "ikiTarafGosterilmesi": true },
+    "savasKontrolleri": true,
+    "acilisHaritaZorunlu": true
+  }
+}

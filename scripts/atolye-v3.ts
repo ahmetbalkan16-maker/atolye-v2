@@ -4,7 +4,7 @@
  *
  *   npx tsx scripts/atolye-v3.ts uret --konu "…" --donem "…" [--sure 90sn|45dk] [--ton mizahi] [--dil en|tr] (varsayılan en: Amerikan İngilizcesi)
  *        [--dizi "<dizi adı>" --dizi-no <n>] (bir dizinin bölümü: yazar önceki bölümleri bilir, kapakta "Fatih 06")
- *        [--kaynaklar <banka.json> | --wiki "Makale 1|Makale 2" | --arastirma-yok] [--saglayici ollama|openai]
+ *        [--kaynaklar <banka.json> | --wiki "Makale 1|Makale 2" | --arastirma-yok] [--saglayici ollama|openai] [--kategori <kategori id>]
  *        [--anlatici <ses id>] [--bolum <episode.json>] [--cikti <klasör>] [--altyazi-gom]
  *        [--from-step senaryo|gardirop|ses|senkron|gorsel|render|miks|birlestir] [--onizleme] [--yalniz-senaryo]
  *
@@ -93,6 +93,7 @@ import { opensWithQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
+import { secKategori, KATEGORI_GUVEN_ESIGI } from "../src/lib/v3/research/CategorySelector";
 import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
 import { EXTRA_CAP_MAX_USD, fellBackChecks, V3Budget, type V3ModelChoice, type V3SpendEntry, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { buildTimeline, DEFAULT_TIMELINE, type EpisodeTimeline, fitTimeline, type LineAudio } from "../src/lib/v3/timeline/Timeline";
@@ -693,6 +694,9 @@ async function main() {
   const seriesNo = Number(arg("--dizi-no") ?? 1);
   if (arg("--dizi") !== undefined && (!Number.isInteger(seriesNo) || seriesNo < 1 || seriesNo > 99)) throw new Error("--dizi-no 1..99 arası olmalı");
   const series = arg("--dizi")?.trim() ? { ad: arg("--dizi")!.trim().slice(0, 40), no: seriesNo } : undefined;
+  // Owner plan (30 Kas 2026): --kategori "<id>" forces the category recipe; otherwise KategoriSecici resolves
+  // from the topic and the recipes under content/v3/kategoriler/*.json.
+  const kategoriSecim = arg("--kategori");
   const work = path.resolve(arg("--cikti") ?? path.join(paths.workRoot, "bolumler", `${slug(konu)}-${dil}`));
   await fs.mkdir(work, { recursive: true });
   const f = (name: string) => path.join(work, name);
@@ -814,6 +818,15 @@ async function main() {
             log(`konu çözümü: "${topic.konu}"${topic.donem ? ` (${topic.donem})` : ""}; makaleler: ${topic.wiki.join(" | ") || "—"}`);
           }
         }
+
+        // Kategori seçici (owner plan, 30 Kas 2026): --kategori verilmişse doğrudan, yoksa konu çözümü ile
+        // eşleştirilir; içerik dosyası content/v3/kategoriler/<id>.json, kod değişmez.
+        const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot);
+        const kategoriId = kategoriSecimi.kategori;
+        if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
+          log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
+        }
+        await writeJson(f("kategori-cozumu.json"), { kategori: kategoriId, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori });
         // The owner's own period wins; the resolved one stands in only for a period without a year.
         const period = periodEndYear(donem) === undefined && topic?.donem ? topic.donem : donem;
         if (!bank && !process.argv.includes("--arastirma-yok")) {
@@ -872,7 +885,7 @@ async function main() {
         // earlier draft of this very script got wrong goes to the writer of the next one.
         const historyErrors = existsSync(f("tarih-hatalari.json")) ? (await readJson<{ hatalar: string[] }>(f("tarih-hatalari.json"))).hatalar : [];
         for (const h of historyErrors) dersler.push(`An earlier draft of THIS script got this history wrong — tell it right, with the deed or words given to the person history gives them to: ${h}`);
-        const brief: ScriptBrief = { konu, donem: period, hedefSureSn: shortS, ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), ...(sesler ? { sesler } : {}), ...(dersler.length ? { dersler } : {}), ...(denetciDersleri.length ? { denetciDersleri } : {}), ...(tarihiSinirlar.length ? { tarihiSinirlar } : {}), ...(dizi ? { dizi } : {}), ...(kisaZamanHaritasi ? { kisaZamanHaritasi } : {}), ...(donemKiyafetleri ? { donemKiyafetleri } : {}) };
+        const brief: ScriptBrief = { konu, donem: period, hedefSureSn: shortS, ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), ...(sesler ? { sesler } : {}), ...(dersler.length ? { dersler } : {}), ...(denetciDersleri.length ? { denetciDersleri } : {}), ...(tarihiSinirlar.length ? { tarihiSinirlar } : {}), ...(dizi ? { dizi } : {}), ...(kisaZamanHaritasi ? { kisaZamanHaritasi } : {}), ...(donemKiyafetleri ? { donemKiyafetleri } : {}), ...(kategoriId ? { kategori: kategoriId } : {}) };
         // Invented people (owner, 11 Nov 2026, the Taranto Short's "Admiral Luigi de Pignati"): a character called real
         // must have their Wikipedia article, an invented one no rank and full name — else the history gate's redraft.
         const wikiCache = path.join(paths.workRoot, "_onbellek", "wikipedia");
