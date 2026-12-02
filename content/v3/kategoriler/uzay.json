@@ -1,0 +1,21 @@
+{
+  "$schema": "../tarif.schema.json",
+  "id": "uzay",
+  "tanim": "Uzay tarihi: roket, gezegen, misyon. Gerçek uzay görüntüsüyle açılır.",
+  "ornekKonular": ["Apollo 13", "Voyager", "Ayassa ilk ayak izi"],
+  "tanimaIpuclari": ["uzay", "roket", "gezegen", "misyon", "NASA", "uydu", "astronaut"],
+  "acilis": { "tur": "ikon-resim", "ilkSatirMin": 0, "aciklama": "Gerçek uzay görüntüsü" },
+  "sahneTarifi": "Gerçek uzay görüntüsüyle açılır. Görüntü + ölçek + sahne.",
+  "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
+  "gorsel": { "kaynakOnceligi": ["NASA", "ESA"], "taninirlik": true, "gorselKaynakNotu": "Uzay: NASA (kamu malı), ESA (CC BY-SA IGO, atıf)" },
+  "kartlar": ["ölçek karşılaştırma", "yörünge çizimi"],
+  "gecisler": ["kesme"],
+  "muzikRuhHali": "hayranlık",
+  "kapakStili": "uzay-goruntulu",
+  "kaliteOlcutleri": {
+    "ilkDonus": "yörünge/varış",
+    "tempo": {},
+    "savasKontrolleri": false,
+    "acilisHaritaZorunlu": false
+  }
+}

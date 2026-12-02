@@ -93,6 +93,24 @@ scenario("secKategori maps Tulip mania to ekonomi with high confidence", () => {
   assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
 });
 
+scenario("secKategori maps Berlin Duvarı to siyaset with high confidence", () => {
+  const s = secKategori("Berlin Duvarı", "1989", undefined, paths.contentRoot);
+  assert.strictEqual(s.kategori, "siyaset");
+  assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
+});
+
+scenario("secKategori maps Çernobil to bilim with high confidence", () => {
+  const s = secKategori("Çernobil", "1986", undefined, paths.contentRoot);
+  assert.strictEqual(s.kategori, "bilim");
+  assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
+});
+
+scenario("secKategori maps Apollo 13 to uzay with high confidence", () => {
+  const s = secKategori("Apollo 13", "1970", undefined, paths.contentRoot);
+  assert.strictEqual(s.kategori, "uzay");
+  assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
+});
+
 scenario("secKategori falls back to tarih-savas with low confidence for unknown topic", () => {
   const s = secKategori("köpekler sevimli memeliler", undefined, undefined, paths.contentRoot);
   assert.strictEqual(s.kategori, "tarih-savas");

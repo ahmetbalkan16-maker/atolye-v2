@@ -1,0 +1,21 @@
+{
+  "$schema": "../tarif.schema.json",
+  "id": "bilim",
+  "tanim": "Bilim tarihi: keşif, icat, felaket. Sonuç görüntüsü + soru ile açılır.",
+  "ornekKonular": ["penisilin", "Çernobil", "Ayrica geçmiş bilim"],
+  "tanimaIpuclari": ["bilim", "keşif", "icat", "laboratuvar", "şema", "deney", "araştırma"],
+  "acilis": { "tur": "sahne", "ilkSatirMin": 0, "aciklama": "Sonuç görüntüsü + soru" },
+  "sahneTarifi": "Sonuç görüntüsü ve soru ile açılır. Sahne (laboratuvar) + şema.",
+  "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema" },
+  "kartlar": ["süreç şeması", "ölçek", "büyütme"],
+  "gecisler": ["kesme"],
+  "muzikRuhHali": "merak",
+  "kapakStili": "sorgu-baslikli",
+  "kaliteOlcutleri": {
+    "ilkDonus": "keşif anı",
+    "tempo": {},
+    "savasKontrolleri": false,
+    "acilisHaritaZorunlu": false
+  }
+}

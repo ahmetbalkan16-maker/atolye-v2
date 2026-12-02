@@ -1,0 +1,21 @@
+{
+  "$schema": "../tarif.schema.json",
+  "id": "siyaset",
+  "tanim": "Siyasi tarih: darbe, sınır değişikliği, manşet. Anın fotoğrafıyla açılır.",
+  "ornekKonular": ["Berlin Duvarı", "darbe", "Küba mühimmesi"],
+  "tanimaIpuclari": ["siyaset", "darbe", "sınır", "manşet", "hükümet", "siyasetçi", "askerî", "anlaşma"],
+  "acilis": { "tur": "ikon-resim", "ilkSatirMin": 0, "aciklama": "Anın fotoğrafı / manşet" },
+  "sahneTarifi": "Anın fotoğrafı veya manşetiyle açılır. Sahne + harita (sınır) + belge.",
+  "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
+  "gorsel": { "kaynakOnceligi": ["arşiv foto", "gazete"], "taninirlik": true, "gorselKaynakNotu": "Siyaset: arşiv foto, gazete" },
+  "kartlar": ["şema", "zaman çizelgesi"],
+  "gecisler": ["kesme"],
+  "muzikRuhHali": "ciddi",
+  "kapakStili": "manşet-baslikli",
+  "kaliteOlcutleri": {
+    "ilkDonus": "anın fotoğrafı",
+    "tempo": {},
+    "savasKontrolleri": false,
+    "acilisHaritaZorunlu": false
+  }
+}
