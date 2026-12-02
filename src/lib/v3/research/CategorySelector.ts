@@ -75,11 +75,12 @@ function turkceFold(s: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-/** 1 when at least one keyword is contained in the text, else 0. */
+/** 1 when at least one keyword (3+ chars) is contained in the text, else 0. */
 function keywordScore(metin: string, anahtarlar: readonly string[]): number {
   const fold = turkceFold(metin);
   for (const a of anahtarlar) {
-    if (a && fold.includes(turkceFold(a))) return 1;
+    const key = turkceFold(a);
+    if (key && key.length >= 3 && fold.includes(key)) return 1;
   }
   return 0;
 }
@@ -143,13 +144,18 @@ export function secKategori(
     if (ornekPuan === 1) puan = Math.max(puan, 0.9);   // örnek konu doğrudan geçti
     if (konuPuan === 1) puan = Math.max(puan, 0.5);   // ipucu eşleşmesi
     if (ornekPuan === 1 && konuPuan === 1) puan = 0.95;
-    if (!enIyi || puan > enIyi.puan) {
+    if (puan > 0 && (!enIyi || puan > enIyi.puan)) {
       enIyi = { id, puan, gerekce: `"${konu}" konusu "${tarifi.tanim}" tarifiyle eşleşti (puan ${puan.toFixed(2)}).` };
     }
   }
 
   if (!enIyi) {
-    return { kategori: "tarih-savas", guven: 0, gerekce: "Hiç kategori tarifi bulunamadı; varsayılan tarih-savas kullanıldı." };
+    return {
+      kategori: "tarih-savas",
+      guven: 0,
+      gerekce: "Hiç kategori tarifi eşleşmedi; varsayılan tarih-savas kullanıldı.",
+      onerilenKategori: "tarih-savas",
+    };
   }
 
   const guven = enIyi.puan;

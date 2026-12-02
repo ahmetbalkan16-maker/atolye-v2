@@ -81,6 +81,12 @@ scenario("secKategori maps Cannae to tarih-savas", () => {
   assert(s.guven >= KATEGORI_GUVEN_ESIGI);
 });
 
+scenario("secKategori maps Eyfel satisi to tarih-olay with high confidence", () => {
+  const s = secKategori("Eyfel satisi", "19. yy", undefined, paths.contentRoot);
+  assert.strictEqual(s.kategori, "tarih-olay");
+  assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
+});
+
 scenario("secKategori falls back to tarih-savas with low confidence for unknown topic", () => {
   const s = secKategori("köpekler sevimli memeliler", undefined, undefined, paths.contentRoot);
   assert.strictEqual(s.kategori, "tarih-savas");
