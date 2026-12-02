@@ -203,11 +203,11 @@ export function openingScreenChecks(
   return [
     {
       ok: at !== undefined && at <= FIRST_ACTION_BY_S,
-      text: `Açılışta ilk hamle: ${at === undefined ? "ekranda hamle YOK (yalnız rozet esprisi ya da yürüyüş oku)" : `${at.toFixed(1)} sn'de (${o.action!.sahne} ${o.action!.satir}. satır)`} (hedef ≤ ${FIRST_ACTION_BY_S} sn: iki taraf karşı karşıya, bir hücum, bir ok — yürüyüş oku ya da rozet esprisi sayılmaz)`,
+      text: `Açılışta ilk hamle: ${at === undefined ? "ekranda hamle YOK (yalnız rozet esprisi ya da yürüyüş oku)" : `${at.toFixed(1)} sn'de (${o.action!.sahne} ${o.action!.satir}. satır)`} (hedef ≤ ${FIRST_ACTION_BY_S} sn: harita açılışında görünür harita hamlesi, sahne açılışında olayın kendisi)`,
     },
     {
       ok: !covered.length,
-      text: `Açılış resmi: ${covered.length ? `gerçek resim ${covered.map((p) => `${p.start.toFixed(1)}–${Math.min(p.end, openEnd).toFixed(1)} sn`).join(", ")} soru/tehlike satırını örtüyor (ilk ${floor} satır haritada kalmalı)` : `soru ve tehlike satırı haritada`} (izleyicinin çoğu 4–10. sn'de gidiyor; orada harita kıpırdamalı)`,
+      text: `Açılış resmi: ${covered.length ? `gerçek resim ${covered.map((p) => `${p.start.toFixed(1)}–${Math.min(p.end, openEnd).toFixed(1)} sn`).join(", ")} soru/tehlike satırını örtüyor (ilk ${floor} satır açılış görüntüsüyle okunaklı kalmalı)` : `soru ve tehlike satırı açılış görüntüsüyle okunaklı`} (izleyicinin çoğu 4–10. sn'de gidiyor; o sırada kategoriye uygun görüntü ilerlemeli)`,
     },
   ];
 }

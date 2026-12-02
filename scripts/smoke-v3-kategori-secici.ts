@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolveV3Paths } from "../src/lib/v3/V3Paths";
 import { KATEGORI_GUVEN_ESIGI, secKategori, kategoriYukle, kategoriListesi } from "../src/lib/v3/research/CategorySelector";
+import { writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 
 const paths = resolveV3Paths();
 const dir = `${paths.contentRoot}/kategoriler`;
@@ -57,6 +58,25 @@ scenario("kategoriYukle returns typed tariff for tarih-savas", () => {
   const t = kategoriYukle(paths.contentRoot, "tarih-savas");
   assert.strictEqual(t.id, "tarih-savas");
   assert.strictEqual(t.harita.kullan, "her-zaman");
+});
+
+scenario("all six category opening recipes reach long-video and Shorts writer prompts", () => {
+  const ids = kategoriListesi(paths.contentRoot).filter((id) => id !== "tarif.schema");
+  assert.strictEqual(ids.length, 6, `altı kategori bekleniyordu: ${ids.join(", ")}`);
+  for (const id of ids) {
+    const tariff = kategoriYukle(paths.contentRoot, id);
+    assert(tariff.acilis.video?.trim(), `${id}: uzun video açılışı yok`);
+    assert(tariff.acilis.shorts?.trim(), `${id}: Shorts açılışı yok`);
+    const base = { konu: "örnek konu", donem: "2026", ton: "ciddi" as const, dil: "tr" as const, kategori: id, kategoriTarifi: tariff };
+    const shortPrompt = writingPrompt({ ...base, hedefSureSn: 90 }, []);
+    const longPrompt = writingPrompt({ ...base, hedefSureSn: 600 }, []);
+    assert(shortPrompt.includes(tariff.acilis.shorts!), `${id}: Shorts yönergesi prompta girmedi`);
+    assert(longPrompt.includes(tariff.acilis.video!), `${id}: video yönergesi prompta girmedi`);
+    if (tariff.acilis.tur !== "harita") assert(!shortPrompt.includes("İlk sahne bir HARİTA sahnesidir"), `${id}: açılış gereksiz yere harita istiyor`);
+    const englishBase = { ...base, dil: "en" as const };
+    assert(writingPrompt({ ...englishBase, hedefSureSn: 90 }, []).includes(tariff.acilis.shorts!), `${id}: English Shorts yönergesi prompta girmedi`);
+    assert(writingPrompt({ ...englishBase, hedefSureSn: 600 }, []).includes(tariff.acilis.video!), `${id}: English video yönergesi prompta girmedi`);
+  }
 });
 
 // --- KategoriSecici: deterministic, 0 $ -----------------------------------------

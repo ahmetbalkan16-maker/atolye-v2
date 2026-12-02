@@ -110,12 +110,18 @@ export function chapterEnding(scenes: readonly Record<string, unknown>[], cast: 
 }
 
 /**
- * A chapter's brief: its own length, the whole video's for what kind of video it is. Since Shorts run up to 3 minutes
+ * A chapter's brief: its own length, the whole video's for what kind of video it is. Only the first chapter receives
+ * the category opening recipe. Since Shorts run up to 3 minutes
  * (11 Nov 2026) a two-minute chapter by its own length was a Short: every chapter of a long video was written under the
  * Shorts rules (a character's 2-second hook, one moment, no chapter card, a subscribe line at its end) and 92% of its words.
  */
-export function chapterBrief(brief: ScriptBrief, ch: Pick<ChapterPlan, "sure_sn">): ScriptBrief {
-  return { ...brief, hedefSureSn: ch.sure_sn, butunSureSn: brief.butunSureSn ?? brief.hedefSureSn };
+export function chapterBrief(brief: ScriptBrief, ch: Pick<ChapterPlan, "sure_sn">, openingChapter = false): ScriptBrief {
+  return {
+    ...brief,
+    ...(openingChapter ? {} : { kategoriTarifi: undefined }),
+    hedefSureSn: ch.sure_sn,
+    butunSureSn: brief.butunSureSn ?? brief.hedefSureSn,
+  };
 }
 
 /**
@@ -149,7 +155,7 @@ export function chapterPrompt(brief: ScriptBrief, catalog: readonly PackCatalogE
     : ch.baglanti
       ? `HOW THIS CHAPTER FOLLOWS THE ONE BEFORE: ${ch.baglanti}\n`
       : "";
-  return `${writingPrompt(chapterBrief(brief, ch), catalog)}
+  return `${writingPrompt(chapterBrief(brief, ch, index === 0), catalog)}
 
 LONG EPISODE "${String(outline.header.baslik ?? brief.konu)}" — CHAPTER ${index + 1} OF ${outline.bolumler.length}: "${ch.baslik}".
 THIS CHAPTER: ${ch.ozet}

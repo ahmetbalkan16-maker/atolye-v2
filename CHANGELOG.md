@@ -4364,3 +4364,9 @@ Sıradaki iş: yeni video VISUAL_QA.json ve başarısız kareyi okuyup puppet sl
 ## 2026-11-26 — Yerel ofis gerçekçilik ince ayarı
 
 Modüler halı dokusu, sınırlı yumuşak temas gölgeleri, daha tutarlı masa aksesuarları, bahçe ağacı biçimleri ve hafif karakter göz kırpması eklendi. Düşük güç / 25 FPS / 1.25 DPR ayarları korundu; fazla mesh oluşturan masa altı ayrıntıları kaldırıldı. Yalnız sandbox önizlemesi güncellendi; canlıya alınmadı. TypeScript ve diff kontrolü geçti. Son WebGL ekran görüntüsü araç zaman aşımına takıldı; owner'ın yerel görsel incelemesi gerekli.
+## 2026-12-02 — Category-specific long-video and Shorts openings
+
+- Owner request: improve the openings for every category, for both regular videos and Shorts. All six category recipes now define separate `acilis.video` and `acilis.shorts` guidance, with topic-appropriate first images and hooks.
+- Wired each recipe into the existing writer prompt through `ScriptBrief`; the main V3 producer and standalone script command load the selected recipe. The first chapter of a long video gets the category opening; later chapters keep their continuation prompt. Non-war Shorts can open on their category image while the existing question and early-action rules remain.
+- Repaired the malformed `tarih-savas.json` and removed a duplicate file with the wrong Unicode filename.
+- Verification: category smoke 14/14, Stage 5 12/12, V3 script 72 scenarios, TypeScript, changed-file ESLint, JSON parsing, and `git diff --check` all pass.

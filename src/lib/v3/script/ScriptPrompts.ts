@@ -17,6 +17,7 @@ import {
 } from "../episode/EpisodeTypes";
 import { isShorts } from "../render/Format";
 import { type SeriesBrief, seriesText } from "./Series";
+import type { KategoriTarifi } from "../research/CategorySelector";
 import { SHORT_SHARES_FROM_S } from "./MapRules";
 import { HOOK_FOLLOW_MAX_WORDS } from "./HookFollow";
 
@@ -97,6 +98,8 @@ export interface ScriptBrief {
    * behavior (backward compatible).
    */
   readonly kategori?: string;
+  /** Loaded category recipe. Its opening instructions are included in the writer prompt. */
+  readonly kategoriTarifi?: KategoriTarifi;
   /** Real historical borders available near the episode's year (HistoricalBorders): snapshot year → polity names. */
   readonly tarihiSinirlar?: readonly { readonly yil: number; readonly adlar: readonly string[] }[];
   /** The series this episode belongs to, with what its earlier episodes told (Series). */
@@ -268,14 +271,14 @@ const SHORT_PICTURES: Readonly<Record<ScriptLanguage, string>> = {
 const SHORT_SHARES: Readonly<Record<ScriptLanguage, string>> = {
   tr: `- SHORT PAYLARI (en çok izlenen tarih Short'ları baştan sona harita hikâyesidir): sürenin yaklaşık %90'ı (%85–95)
   haritada; çöp adamlar en çok bir kısa sahnede (en fazla ~8 sn) sonucu ya da son espriyi oynar, öteki karakterler
-  rozetlerinden konuşur. Soruyla açılan harita sahnesinden sonra an haritada anlatılır — birkaç saniye geniş harita (nerede;
+  rozetlerinden konuşur. Soruyla açılan kategori sahnesinden sonra yerler arası olaylar haritada anlatılır — birkaç saniye geniş harita (nerede;
   ilk çatışmadan önce orada yürüyüş ya da yol anlatılmaz), sonra olayın geçtiği yakın harita ("genislik_km" ≤ 120): gemiler yol alır, pullar yaklaşır ve teker teker
   düşer, oklar satırla vurur; oradaki bir karakter tek cümlesini rozetinden söyler (o harita sahnesinde kendi satırı).
   Sonuç ya da son espri yakın haritada ya da tek kısa karakter sahnesinde oynanır.
 ${SHORT_PICTURES.tr}`,
   en: `- SHARES OF A SHORT (the most-watched history Shorts are map stories from start to end): about 90% (85–95%) of the
   running time on the map; the stick figures play at most one short scene (about 8 s at most) for the payoff or the last
-  quip, the other characters speak from their badges. After the map scene that opens on the question, tell it on the map — a few seconds of the
+  quip, the other characters speak from their badges. After the category scene that opens on the question, tell movement between places on the map — a few seconds of the
   wider map for where it happens (no march or route told there before the first clash), then the close map where it happens ("genislik_km" ≤ 120): ships sail, tokens close in
   and fall one by one, arrows strike with the lines; a character there says a one-liner from their badge (their own
   line in that map scene). Play the payoff or the last quip on the close map or in the one short character scene.
@@ -293,6 +296,51 @@ export function shortsShape(targetS: number): { readonly min: number; readonly m
     max: Math.max(5, Math.round(targetS / 15)),
     karakter: targetS > 90 ? "3–5" : "3",
   };
+}
+
+function shortOpeningVisualRule(brief: ScriptBrief, language: ScriptLanguage): string {
+  const tariff = brief.kategoriTarifi;
+  const opening = tariff && (!brief.kategori || tariff.id === brief.kategori) ? tariff.acilis : undefined;
+  if (!opening || opening.tur === "harita") {
+    return language === "tr"
+      ? "- İlk sahne bir HARİTA sahnesidir: sorunun bölgesi ilk kareden renkli ve adları yazılıdır (siyah ekran ya da önce yazı kartı yok)."
+      : "- The first scene is a MAP scene: the question's region is coloured and labelled from its first frame (no black screen or title card first).";
+  }
+  const recipe = opening.shorts ?? opening.aciklama ?? "İlk kare kategoriye uygun, tanınır bir görüntüyle açılır.";
+  return language === "tr"
+    ? `- İlk sahne kategori görüntüsüyle açılır: ${recipe} Siyah ekran ya da önce yazı kartı yok; açılış türü harita değilse ilk sahneye harita koyma.`
+    : `- Open the first scene on the category image: ${recipe} No black screen or title card first. When the selected opener is not a map, do not force a map into the first scene.`;
+}
+
+function shortStakesMotionRule(brief: ScriptBrief, language: ScriptLanguage): string {
+  const tariff = brief.kategoriTarifi;
+  const opening = tariff && (!brief.kategori || tariff.id === brief.kategori) ? tariff.acilis : undefined;
+  if (!opening || opening.tur === "harita") {
+    return language === "tr"
+      ? "- TEHLİKE SATIRININ ALTINDA HARİTA KIPIRDAR: tehlike satırı söylenirken (3–8. sn) haritada bir şey olur — iki ordu karşı karşıya belirir, bir birlik öne çıkar, ilk ok çizilir. Hazırlık satırının altında duran harita asla yok."
+      : "- THE MAP MOVES UNDER THE STAKES LINE: while the stakes line is said (3–8 s) something happens on the map — the two armies appear facing each other, a unit steps forward, a first arrow is drawn. Never a still map under a setup line.";
+  }
+  return language === "tr"
+    ? "- Tehlike satırı söylenirken açılış görüntüsünde olay görünür biçimde ilerler: deney, karar, fiyat değişimi, keşif ya da olayın kendisi ekranda hareket eder. İlk hamle için mevcut ~8 saniye sınırını koru; ilgisiz stok görüntü kullanma."
+    : "- While the stakes line is spoken, the opening image visibly advances the category's event: the experiment, decision, price change, discovery or moment itself. Keep the existing ~8-second first-action limit; use no unrelated stock image.";
+}
+
+function categoryOpeningRules(brief: ScriptBrief): string {
+  const recipe = brief.kategoriTarifi;
+  if (!recipe || (brief.kategori && recipe.id !== brief.kategori)) return "";
+  const short = isShortBrief(brief);
+  const formatRule = (short ? recipe.acilis.shorts : recipe.acilis.video) ?? "";
+  const visualSources = recipe.gorsel?.gorselKaynakNotu;
+  const title = brief.dil === "tr" ? "KATEGORİYE ÖZGÜ AÇILIŞ" : "CATEGORY-SPECIFIC OPENING";
+  const frameLabel = brief.dil === "tr" ? "İlk kare" : "First frame";
+  const formatLabel = brief.dil === "tr" ? (short ? "Shorts" : "Uzun video") : (short ? "Short" : "Long video");
+  const rules = brief.dil === "tr"
+    ? "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta ilk anlatıcı satırı soru olarak kalır ve ilk hamle mevcut erken hamle kuralına uyar. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir."
+    : "This governs the opening scene only. In a Short, keep the question as the first spoken line and keep the existing early-action rule. In a long video, put the hook and stakes or outcome before dates and background.";
+  const mapRule = brief.dil === "tr"
+    ? recipe.acilis.tur === "harita" ? "Savaş açılışı harita üzerinde olur." : "Açılış türü harita değildir; ilk sahneyi kategori görüntüsüyle aç, haritayı yalnız hikâye gerektiğinde kullan."
+    : recipe.acilis.tur === "harita" ? "Open this battle on its map." : "This opener is not a map; use the category image first and bring in a map only where the story needs one.";
+  return `\n\n${title} — ${brief.kategori ?? recipe.id}\n- ${frameLabel}: ${recipe.acilis.tur}; ${recipe.acilis.aciklama}\n- ${formatLabel}: ${formatRule ?? recipe.acilis.aciklama}\n${recipe.sahneTarifi ? `- Sahne akışı / scene flow: ${recipe.sahneTarifi}\n` : ""}${visualSources ? `- Görsel kaynağı / image source: ${visualSources}\n` : ""}- ${rules} ${mapRule}`;
 }
 
 /**
@@ -319,16 +367,14 @@ YOUTUBE SHORTS — bu, telefonda akışta dik izlenen ${b.hedefSureSn} saniye ya
   izlenen soru kalıpları: bir şey nasıl oluştu ya da nasıl bu kadar hızlı büyüdü; bir şey neden OLMADI (X neden
   fethedilemedi); bir şey neden çöktü. EN İLK satır, anlatıcının bu soruyu kelimesi kelimesine söylemesidir — ilk sahnenin
   üstünde; videonun başlığı da budur. Önünde selam, espri ya da başka cümle yok. Espri sonraki satırlara kalır.
-- İlk sahne bir HARİTA sahnesidir: sorunun bölgesi, ilk kareden renkli ve adları yazılı (siyah ekran ya da önce yazı
-  kartı yok).
+${shortOpeningVisualRule(b, "tr")}
 - Kancadan hemen sonraki satır izleyiciyi tutar: en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle ne olduğu ve neyin tehlikede olduğu (kim
   ne istiyor, ne ters gitmek üzere). Tarih, saat ya da "yer, tarih" ile AÇILMAZ — "yer_tarih" kartı nerede ve ne zaman
   olduğunu zaten gösteriyor; önemli bir tarih sonraki bir satıra girer. (Kanalın 45–56 sn'lik Short'larında izleyicinin
   yaklaşık yarısı tam bu satırda, 4–12. saniyede kaydırdı.) Bu satırı anlatıcı yerine ANA KARAKTER de rozetinden kendi
   sesiyle söyleyebilir: kazanmak ya da kaybetmek üzere olduğu şeyi söyleyen kısa, somut bir replik (kanalın en iyi
   Short'u, Caesar, "Twenty? I've seen farmhands go for more than that!" diye açıldı).
-- TEHLİKE SATIRININ ALTINDA HARİTA KIPIRDAR: tehlike satırı söylenirken (3–8. sn) haritada bir şey olur — iki ordu karşı
-  karşıya belirir, bir birlik öne çıkar, ilk ok çizilir. Hazırlık satırının altında duran harita asla yok.
+${shortStakesMotionRule(b, "tr")}
 - İlk hamleden önce geçmiş YOK: tehlike satırından hemen sonra ilk hamle ya da çatışma ekrandadır (en geç ~8. saniyede:
   bir hücum, kurulan tuzağın kapanması, bir yangın, sahnede iki karakterin çatışması). Haritada bir karakterin rozet
   esprisi ilk hamle SAYILMAZ: hamle haritanın kendisinde görünür — bir birliğin hücum adımı, bir hamle oku, bir yangın,
@@ -363,16 +409,14 @@ YOUTUBE SHORT — this is a YouTube Short of ${b.hedefSureSn} seconds or less, w
   wasn't X conquered); why something collapsed. The VERY FIRST line is the narrator saying exactly that question, word for
   word, over the first scene; it is also the video's title. No greeting, no joke, nothing before it. The jokes come in
   the lines after it.
-- The first scene is a MAP scene: the region the question is about, coloured and labelled from its first frame (no black
-  screen, no title card first).
+${shortOpeningVisualRule(b, "en")}
 - The line right after the hook keeps the scroller: what is happening and what is at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words
   (who wants what, what is about to go wrong). It NEVER opens on a date, a time or "place, date" — the "yer_tarih" card
   already shows where and when; a date that matters goes in a later line. (On our 45–56 s Shorts about half the viewers
   swiped away on exactly this line, between 4 and 12 seconds.) Instead of the narrator, the MAIN CHARACTER may say this
   line from their badge, in their own voice: a short, concrete line of what they are about to win or lose (our best
   Short, Caesar's, opened on "Twenty? I've seen farmhands go for more than that!").
-- THE MAP MOVES UNDER THE STAKES LINE: while the stakes line is said (3–8 s) something already happens on the map — the
-  two armies appear facing each other, a unit steps forward, a first arrow is drawn. Never a still map under a setup line.
+${shortStakesMotionRule(b, "en")}
 - NO backstory before the first action: right after the stakes line the first action or clash is on screen (by about
   8 seconds: a charge, the trap sprung, a fire, two characters clashing on a stage). On a map a character's badge quip
   is NOT the first action: the action shows on the map itself — a unit's attack step, a move's arrow, a fire, a border
@@ -440,7 +484,7 @@ function lessonsText(lessons: readonly string[] | undefined): string {
 /** The writer's prompt: rules in the narration language, then one shared contract section. */
 export function writingPrompt(brief: ScriptBrief, catalog: readonly PackCatalogEntry[]): string {
   const words = wordBudget(brief);
-  return `${RULES[brief.dil](brief, words)}${isShortBrief(brief) ? SHORTS_RULES[brief.dil](brief, words) : ""}${seriesText(brief.dizi)}${bankText(brief.kaynakBankasi)}${lessonsText(brief.dersler)}
+  return `${RULES[brief.dil](brief, words)}${isShortBrief(brief) ? SHORTS_RULES[brief.dil](brief, words) : ""}${categoryOpeningRules(brief)}${seriesText(brief.dizi)}${bankText(brief.kaynakBankasi)}${lessonsText(brief.dersler)}
 
 CAST / KADRO
 - One narrator: id "anlatici", "gorunur": false, "kostum_paketi": "" and no "kostum".

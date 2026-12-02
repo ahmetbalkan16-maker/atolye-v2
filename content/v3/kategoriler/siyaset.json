@@ -4,7 +4,13 @@
   "tanim": "Siyasi tarih: darbe, sınır değişikliği, manşet. Anın fotoğrafıyla açılır.",
   "ornekKonular": ["Berlin Duvarı", "darbe", "Küba mühimmesi"],
   "tanimaIpuclari": ["siyaset", "darbe", "sınır", "manşet", "hükümet", "siyasetçi", "askerî", "anlaşma"],
-  "acilis": { "tur": "ikon-resim", "ilkSatirMin": 0, "aciklama": "Anın fotoğrafı / manşet" },
+  "acilis": {
+    "tur": "ikon-resim",
+    "ilkSatirMin": 1,
+    "aciklama": "Dönüm anının arşiv fotoğrafı ya da manşeti ilk karede; karar, kişi veya değişen sınır seçilebilir. Harita yalnız coğrafya gerektiğinde.",
+    "video": "Kararı ya da sonuç doğuran görüntüyü önce göster. İlk cümlede neyin değiştiğini ve neyin tehlikede olduğunu kur; kişileri, tarihi ve siyasi bağlamı sonra aç. Kronolojiyle başlama.",
+    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede dönüm anının arşiv fotoğrafı ya da manşeti görünür. Kararın veya sınır değişiminin sonucunu erken göster; coğrafya anlatılmıyorsa harita açma."
+  },
   "sahneTarifi": "Anın fotoğrafı veya manşetiyle açılır. Sahne + harita (sınır) + belge.",
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["arşiv foto", "gazete"], "taninirlik": true, "gorselKaynakNotu": "Siyaset: arşiv foto, gazete" },

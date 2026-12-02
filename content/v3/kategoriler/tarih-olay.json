@@ -4,7 +4,13 @@
   "tanim": "Tek bir tarihsel an veya olay: kişi, soygun, dolandiricilik, keisf. Sahne odakli, harita sadece yolculuk icin kullanilir.",
   "ornekKonular": ["Eyfel satisi", "Caesar korsanlar", "Zanzibar", "Taranto", "Katip Celebi keşfi"],
   "tanimaIpuclari": ["tek an", "kişi", "soygun", "dolandiricilik", "keşif", "sahne", "an", "olay"],
-  "acilis": { "tur": "ikon-resim", "ilkSatirMin": 0, "aciklama": "Konunun taninir goruntusu ya da sahinedeki an" },
+  "acilis": {
+    "tur": "ikon-resim",
+    "ilkSatirMin": 1,
+    "aciklama": "Olayı tanıtan kişi, nesne ya da dönüm anı ilk karede; harita yalnız yolculuk gerekiyorsa.",
+    "video": "Kaynaklarla doğrulanmış en şaşırtıcı anı veya nesneyi ilk karede göster. İlk cümlede kimin ne kaybedebileceğini ya da kazanabileceğini merak ettir; biyografi ve kronoloji sonra gelsin.",
+    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede tanınır kişi, nesne ya da olay görünür. Kanıtlı dönüm anını ilk hamlede göster; ilk hamleden önce biyografi ve arka plan verme. Harita yalnız yolculuk için."
+  },
   "sahneTarifi": "Konunun taninar goruntusuyla acilir. Harita yalnız yolculuk icin acilir; diger tum sahne sahne-agirli. Ilk hamle <= 8 sn kurali tarih-savas ozelidir, burada degil.",
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Tarih olay: donem fotografi, tasarlanmis an" },

@@ -15,6 +15,8 @@ export interface KategoriAcilis {
   readonly tur: "harita" | "ikon-resim" | "sahne" | "sayac";
   readonly ilkSatirMin?: number;
   readonly aciklama?: string;
+  readonly video?: string;
+  readonly shorts?: string;
 }
 
 export interface KategoriHarita {

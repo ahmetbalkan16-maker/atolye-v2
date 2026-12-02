@@ -1,3 +1,11 @@
+## 2 Aralık 2026 — bütün kategorilerde uzun video ve Shorts açılışları (tamamlandı)
+
+- Owner order: “bütün kategorilerin açılışlarını iyileştir”; kapsam açıklaması: video ve Shorts açılışları.
+- OpenCode'un bıraktığı değişiklikler altı kategori JSON'undaydı; açılış tarifleri `ScriptPrompts` tarafından okunmadığı için senaryo çıktısını etkilemiyordu. `tarih-savas.json` içinde virgül eksikti; aynı id'yi taşıyan `tarih-savaş.json` yanlış adlı kopya kaldırıldı.
+- Altı kategori (`tarih-savas`, `tarih-olay`, `ekonomi`, `siyaset`, `bilim`, `uzay`) için `acilis.video` ve `acilis.shorts` eklendi. Senaryo komutları tarifi `ScriptBrief`'e yüklüyor; yazar istemi formatına göre doğru açılışı alıyor. Uzun videoda yalnız ilk bölüm açılış tarifini alıyor. Savaş dışı Shorts ilk sahnede kategori görüntüsünü kullanabiliyor; Shorts soru/kanca ve mevcut erken hamle şartları korunuyor.
+- İlgili smoke'lar: kategori seçici 14/14, Stage 5 12/12, V3 script 72 senaryo PASS; `npx tsc --noEmit`, değişen dosyalar ESLint, JSON parse ve `git diff --check` PASS.
+- `git pull` başarılı: `claude/short-uc-gercek-gorsel` yerel `origin` işaretçisiyle senkron. Kaynak, istem ve dokümantasyon işi tamamlandı. Video üretilmedi; canlıya alma/yayın yapılmadı.
+
 ## 30 Kasım 2026 (3) — Beceri ajanı, Depo ajanı, ofis büyütme (8×5 + yatakhane); toplu canlı alma
 
 - Owner: "beceri ajanı … her birimle bağlantılı; depo ajanı bu yaptıklarımızı kayıt altına alsın; ofisi baya genişlet, yatak odası

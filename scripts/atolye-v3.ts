@@ -93,7 +93,7 @@ import { opensWithQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
-import { secKategori, KATEGORI_GUVEN_ESIGI } from "../src/lib/v3/research/CategorySelector";
+import { secKategori, kategoriListesi, kategoriYukle, KATEGORI_GUVEN_ESIGI } from "../src/lib/v3/research/CategorySelector";
 import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
 import { EXTRA_CAP_MAX_USD, fellBackChecks, V3Budget, type V3ModelChoice, type V3SpendEntry, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { buildTimeline, DEFAULT_TIMELINE, type EpisodeTimeline, fitTimeline, type LineAudio } from "../src/lib/v3/timeline/Timeline";
@@ -823,6 +823,9 @@ async function main() {
         // eşleştirilir; içerik dosyası content/v3/kategoriler/<id>.json, kod değişmez.
         const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot);
         const kategoriId = kategoriSecimi.kategori;
+        const kategoriTarifi = kategoriId !== "tarif.schema" && kategoriListesi(paths.contentRoot).includes(kategoriId)
+          ? kategoriYukle(paths.contentRoot, kategoriId)
+          : undefined;
         if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
           log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
         }
@@ -885,7 +888,7 @@ async function main() {
         // earlier draft of this very script got wrong goes to the writer of the next one.
         const historyErrors = existsSync(f("tarih-hatalari.json")) ? (await readJson<{ hatalar: string[] }>(f("tarih-hatalari.json"))).hatalar : [];
         for (const h of historyErrors) dersler.push(`An earlier draft of THIS script got this history wrong — tell it right, with the deed or words given to the person history gives them to: ${h}`);
-        const brief: ScriptBrief = { konu, donem: period, hedefSureSn: shortS, ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), ...(sesler ? { sesler } : {}), ...(dersler.length ? { dersler } : {}), ...(denetciDersleri.length ? { denetciDersleri } : {}), ...(tarihiSinirlar.length ? { tarihiSinirlar } : {}), ...(dizi ? { dizi } : {}), ...(kisaZamanHaritasi ? { kisaZamanHaritasi } : {}), ...(donemKiyafetleri ? { donemKiyafetleri } : {}), ...(kategoriId ? { kategori: kategoriId } : {}) };
+        const brief: ScriptBrief = { konu, donem: period, hedefSureSn: shortS, ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), ...(sesler ? { sesler } : {}), ...(dersler.length ? { dersler } : {}), ...(denetciDersleri.length ? { denetciDersleri } : {}), ...(tarihiSinirlar.length ? { tarihiSinirlar } : {}), ...(dizi ? { dizi } : {}), ...(kisaZamanHaritasi ? { kisaZamanHaritasi } : {}), ...(donemKiyafetleri ? { donemKiyafetleri } : {}), kategori: kategoriId, kategoriTarifi };
         // Invented people (owner, 11 Nov 2026, the Taranto Short's "Admiral Luigi de Pignati"): a character called real
         // must have their Wikipedia article, an invented one no rank and full name — else the history gate's redraft.
         const wikiCache = path.join(paths.workRoot, "_onbellek", "wikipedia");

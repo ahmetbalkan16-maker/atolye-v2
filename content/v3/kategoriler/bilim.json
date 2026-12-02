@@ -4,7 +4,13 @@
   "tanim": "Bilim tarihi: keşif, icat, felaket. Sonuç görüntüsü + soru ile açılır.",
   "ornekKonular": ["penisilin", "Çernobil", "Ayrica geçmiş bilim"],
   "tanimaIpuclari": ["bilim", "keşif", "icat", "laboratuvar", "şema", "deney", "araştırma"],
-  "acilis": { "tur": "sahne", "ilkSatirMin": 0, "aciklama": "Sonuç görüntüsü + soru" },
+  "acilis": {
+    "tur": "sahne",
+    "ilkSatirMin": 1,
+    "aciklama": "İlk karede deneyin sonucu ya da tanınır düzeneği göster; soru bu sonucun nasıl çıktığını merak ettirsin. Harita yok.",
+    "video": "Sonucu önce göster, ardından bu sonucun nasıl ortaya çıktığını sor. İlk cümlede keşfin etkisini kur; deneyin işleyişini ve bilim insanını sonra anlat. Genel laboratuvar görüntüsüyle başlama.",
+    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede doğrulanmış sonuç ya da gerçek deney düzeneği görünür. İlk hamlede keşfin dönüm anını göster, arka planı sonra ver; harita kullanma."
+  },
   "sahneTarifi": "Sonuç görüntüsü ve soru ile açılır. Sahne (laboratuvar) + şema.",
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema" },

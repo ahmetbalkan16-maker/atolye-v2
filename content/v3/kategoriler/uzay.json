@@ -4,7 +4,13 @@
   "tanim": "Uzay tarihi: roket, gezegen, misyon. Gerçek uzay görüntüsüyle açılır.",
   "ornekKonular": ["Apollo 13", "Voyager", "Ayassa ilk ayak izi"],
   "tanimaIpuclari": ["uzay", "roket", "gezegen", "misyon", "NASA", "uydu", "astronaut"],
-  "acilis": { "tur": "ikon-resim", "ilkSatirMin": 0, "aciklama": "Gerçek uzay görüntüsü" },
+  "acilis": {
+    "tur": "ikon-resim",
+    "ilkSatirMin": 1,
+    "aciklama": "İlk karede gerçek görev görüntüsü ve görevle ilgili araç ya da sonuç; NASA/ESA kaynağı tercih edilir. Genel galaksi görüntüsü ve harita yok.",
+    "video": "Görevin en riskli ya da şaşırtıcı doğrulanmış görüntüsüyle aç. İlk cümlede neyin tehlikede olduğunu merak ettir; görev çizelgesini, hedefi ve teknik bağlamı sonra açıkla. Genel galaksi fonu kullanma.",
+    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede gerçek görev fotoğrafı, arşiv görüntüsü ya da doğrulanmış araç görünür. Fırlatma, kenetlenme, dönüş veya arızanın sonucunu ilk hamlede göster; harita ve genel galaksi görüntüsü kullanma."
+  },
   "sahneTarifi": "Gerçek uzay görüntüsüyle açılır. Görüntü + ölçek + sahne.",
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["NASA", "ESA"], "taninirlik": true, "gorselKaynakNotu": "Uzay: NASA (kamu malı), ESA (CC BY-SA IGO, atıf)" },

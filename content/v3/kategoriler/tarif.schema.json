@@ -14,7 +14,9 @@
       "properties": {
         "tur": { "type": "string", "enum": ["harita", "ikon-resim", "sahne", "sayac"] },
         "ilkSatirMin": { "type": "integer", "minimum": 0, "description": "Savaş: ≥ 2; diğerleri: 0–1" },
-        "aciklama": { "type": "string" }
+        "aciklama": { "type": "string" },
+        "video": { "type": "string", "description": "Uzun video açılışı; ilk görüntü, kanca ve bağlama geçiş" },
+        "shorts": { "type": "string", "description": "Shorts açılışı; ilk görüntü, soru ve erken hamle" }
       }
     },
     "sahneTarifi": { "type": "string", "description": "Yazar için sahne sırası + JSON örneği (veri, kod değil)" },

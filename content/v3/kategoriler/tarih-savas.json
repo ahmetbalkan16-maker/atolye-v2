@@ -4,8 +4,14 @@
   "tanim": "İki karşıt ordunun karşı karşıya geldiği, harita üzerinden anlatılan bir savaş veya savaş sonrası dönüşüm konusu.",
   "ornekKonular": ["Cannae", "Stalingrad", "Gaugamela", "Çanakkale", "Malazgirt"],
   "tanimaIpuclari": ["iki karşıt ordu", "harała", "zarif", "harita", "ordular", "savaş", "kusatma", "savaş sonrası"],
-  "acilis": { "tur": "harita", "ilkSatirMin": 2, "aciklama": "Sorunun bölgesi, ilk kareden renkli ve adları yazılı harita." },
-  "sahneTarifi": "İlk hamle ≤ 8 sn: iki taraf karşı karşıya, bir hücum, bir ok. HaritaMoving altında risk satırı. Arka plan:savaşın özeti sonraya bırakılır.",
+  "acilis": {
+    "tur": "harita",
+    "ilkSatirMin": 2,
+    "aciklama": "Renkli, adları okunaklı yakın savaş haritası; iki karşıt taraf ilk karede karşı karşıya, ilk hamle en geç 8. saniyede.",
+    "video": "İlk cümlede savaşın kritik sorusunu veya kaybedilecek şeyi kur. İlk karede araziyi ve iki tarafı göster; ilk hamle 8 saniye içinde haritada görünür. Nedenleri ve uzun arka planı sonra aç.",
+    "shorts": "İlk söz sorudur ve ilk karede dikey, renkli savaş haritası görünür. İki tarafı hemen yerleştir; tehlike cümlesinin altında bir birlik hamle yapsın ve ilk hücum en geç 8. saniyede görünsün."
+  },
+  "sahneTarifi": "İlk hamle ≤ 8 sn: iki taraf karşı karşıya, bir hücum, bir ok. Risk satırı haritanın altında kalır. Savaşın arka planı ilk hamleden sonra anlatılır.",
   "harita": { "kullan": "her-zaman", "birliklerZorunlu": true, "ilkHamleMaxSn": 8 },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Savaş: dönem eseri + harita" },
   "kartlar": ["guc", "ok", "sayac"],

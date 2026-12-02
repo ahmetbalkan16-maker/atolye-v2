@@ -4,8 +4,14 @@
   "tanim": "Ekonomi tarihi: enflasyon, kriz, borsa, para. Rakam/shok odakli, harita yok.",
   "ornekKonular": ["Lale çılgınlığı", "1923 enflasyonu", "1929 borsası krachı"],
   "tanimaIpuclari": ["ekonomi", "enflasyon", "borsa", "banknot", "para", "krize", "fiyat", "lale", "tulip"],
-  "acilis": { "tur": "sayac", "ilkSatirMin": 0, "aciklama": "Rakam shoku (sayac) ya da ikon (borsa, banknot)" },
-  "sahneTarifi": "Rakam shoku ile acilir. Sahne + grafik + belge. Harita hayir.",
+  "acilis": {
+    "tur": "sayac",
+    "ilkSatirMin": 1,
+    "aciklama": "İlk karede kaynağı belli çarpıcı miktarı onu temsil eden banknot, fiyat etiketi ya da borsa panosuyla göster. Harita yok.",
+    "video": "Somut bir ekonomik şok ve günlük hayattaki etkisiyle aç; ilk cümlede rakamı ve neyi değiştirdiğini merak ettir. Rakamı kaynağı ve ölçeğiyle netleştir, nedenlerini sonra anlat.",
+    "shorts": "İlk söylenen satır kısa bir sorudur; ilk karede aynı, kaynaklı miktar ile banknot, fiyat etiketi ya da borsa panosu birlikte görünür. Çöküşün veya sıçramanın etkisini ilk hamlede canlandır; doğrulanmamış rakam ve harita kullanma."
+  },
+  "sahneTarifi": "Rakam shoku ile acilir. Sahne + grafik + belge. Harita acilmaz.",
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "gazete", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Ekonomi: donem fotografi, banknot, gazete manşeti" },
   "kartlar": ["sayac", "grafik", "once-sonra"],
