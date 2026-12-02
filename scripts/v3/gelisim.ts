@@ -632,6 +632,10 @@ async function main() {
     return;
   }
   if (cmd === "kategori-izle") {
+    if (process.env.ATOLYE_V3_GELISIM === "0") {
+      log("saatlik kategori öğrenmesi owner ayarıyla kapalı");
+      return;
+    }
     const budget = brainBudget(paths, CYCLE_CAP_USD);
     const result = await studyNextCategory(paths, budget);
     log(`${result.sonuc}: ${result.ayrinti} ($${budget.budget.spentUsd.toFixed(4)})`);

@@ -120,6 +120,20 @@ async function main() {
     assert.doesNotMatch(src, /git\s+(add|commit|push)|production:acceptance:(execute|resume)|writeFileSync\([^)]*data[\\/]projects/i);
   });
 
+  await scenario("continuous observer dispatches only the isolated hourly category-study command behind health, clean-tree and fresh-Graphify gates", () => {
+    const src = read("scripts/ayas-autonomy-daemon.ts");
+    assert.ok(src.includes('path.join(root, "scripts", "v3", "gelisim.ts")'));
+    assert.ok(src.includes('script, "kategori-izle"'));
+    assert.ok(src.includes("if (!gate.continuous)"));
+    assert.ok(src.includes('gate.machineAction !== "ALLOW"'));
+    assert.ok(src.includes('git(["status", "--porcelain"])'));
+    assert.ok(src.includes("graphifyFresh(currentHead)"));
+    assert.ok(src.includes("const CATEGORY_STUDY_CHECK_MS = 5 * 60_000"), "the observer cheaply rechecks after a new order or owner setting change");
+    assert.ok(!src.includes('path.join(root, "scripts", "v3", "yapim.ts")'), "never starts the video-production watcher");
+    const study = read("scripts/v3/gelisim.ts");
+    assert.ok(study.includes('if (process.env.ATOLYE_V3_GELISIM === "0")'), "the child's owner opt-out is enforced after V3 settings load");
+  });
+
   await scenario("/brain legacy approval panel delegates to the single Gelişim Merkezi implementation", () => {
     const src = read("src/components/brain/AyasApprovalInboxPanel.tsx");
     assert.match(src, /<AyasDevelopmentCenter inbox=\{inbox\}/);

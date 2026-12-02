@@ -186,6 +186,41 @@ async function main() {
     assert.equal((await listProposals(root)).find((x) => x.proposal.id === p.id)!.proposal.durum, "onaylandi");
   });
 
+  await scenario("B2 measured and recurring code proposals reach AYAS suggestions transparently; owner requests and auto-approval stay closed", async () => {
+    const measuredRoot = mkdtempSync(path.join(os.tmpdir(), "v3-ayas-measured-"));
+    await proposeDevelopment(measuredRoot, { beyin: "ses", baslik: "Mixer hides measured dialogue", neden: "Episode QC measured dialogue 8 dB below the target under battle ambience; the mix balance code is the only repair path.", kaynak: "episode-41", kaynakTuru: "olcum" }, new Date(T0));
+    const measured = (await listProposals(measuredRoot))[0]!.proposal;
+    assert.equal(measured.durum, "bekliyor");
+    assert.equal(needsOwner(measured), true);
+    assert.match(measured.ayasOneriyor?.kaynak ?? "", /kanıt filtresi/);
+    assert.match(measured.ayasOneriyor?.yarar ?? "", /Ölçülmüş kod bulgusu/);
+    assert.match(measured.ayasOneriyor?.zarar ?? "", /gerçek etkisini veya tüm yan etkilerini değerlendirmez/);
+    assert.equal(measured.ayasOneriyor?.otomatikOnay, "kapalı");
+
+    const repeatedRoot = mkdtempSync(path.join(os.tmpdir(), "v3-ayas-recurring-"));
+    const idea = { beyin: "ortam" as const, baslik: "Close map needs verified harbor boundary", neden: "Two independently reviewed battle scenes show the harbor edge is missing, which pushes ships onto the coast.", kaynakTuru: "fikir" as const };
+    await proposeDevelopment(repeatedRoot, { ...idea, kaynak: "episode-42" }, new Date(T0));
+    let repeated = (await listProposals(repeatedRoot))[0]!.proposal;
+    assert.equal(repeated.ayasOneriyor, undefined, "one unmeasured source remains an idea");
+    assert.equal(needsOwner(repeated), false);
+    await proposeDevelopment(repeatedRoot, { ...idea, kaynak: "episode-43" }, new Date(T0 + H));
+    repeated = (await listProposals(repeatedRoot))[0]!.proposal;
+    assert.equal(repeated.durum, "bekliyor");
+    assert.equal(needsOwner(repeated), true);
+    assert.match(repeated.ayasOneriyor?.yarar ?? "", /tekrarlanan fikir/);
+    assert.equal(repeated.ayasOneriyor?.otomatikOnay, "kapalı");
+
+    const requestRoot = mkdtempSync(path.join(os.tmpdir(), "v3-ayas-owner-request-"));
+    await proposeDevelopment(requestRoot, { beyin: "sef", baslik: "Owner requested a studio workflow change", neden: "This is an explicit owner request with enough descriptive detail to reach the developer queue.", kaynak: "owner", kaynakTuru: "istek", kapsam: "ayas" }, new Date(T0));
+    assert.equal((await listProposals(requestRoot))[0]!.proposal.ayasOneriyor, undefined, "owner requests keep their direct owner-decision route");
+
+    const explicitRoot = mkdtempSync(path.join(os.tmpdir(), "v3-ayas-explicit-review-"));
+    const explicitReview = { kaynak: "Bekçi (güvenlik beyni)", yarar: "a bounded check", zarar: "one additive file", otomatikOnay: new Date(T0 + 5 * 60_000).toISOString() };
+    await proposeDevelopment(explicitRoot, { beyin: "sef", baslik: "Measured security control needs a narrower check", neden: "A recurring measured security finding needs a narrowly scoped check.", kaynak: "bekci:needs-1", kaynakTuru: "olcum", kapsam: "ayas", ayasOneriyor: explicitReview }, new Date(T0));
+    await proposeDevelopment(explicitRoot, { beyin: "sef", baslik: "Measured security control needs a narrower check", neden: "A recurring measured security finding needs a narrowly scoped check.", kaynak: "bekci:needs-1-repeat", kaynakTuru: "olcum", kapsam: "ayas" }, new Date(T0 + H));
+    assert.deepEqual((await listProposals(explicitRoot))[0]!.proposal.ayasOneriyor, explicitReview, "an explicit authorized grace review is preserved on repeat");
+  });
+
   await scenario("C a report's wants: the manager's developments and code findings, not the repair brain's own", async () => {
     const report = {
       sef: { gelistirmeler: [{ baslik: "Draw siege towers", neden: "missing", beyin: "ortam" as const }, { baslik: "No brain named", neden: "x" }, { neden: "no title" }] },

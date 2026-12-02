@@ -184,10 +184,9 @@ export interface DevProposal {
    */
   readonly kapsam?: "v3" | "ayas";
   /**
-   * A proposal another AYAS brain raised and AYAS itself reviewed before it reached the owner (owner 2026-11-26: "buraya
-   * gelen gelişimleri gelişim merkezine bağlayalım, ayasa önersin, ayas da kendisi kontrol etsin bize ne yararı var ne
-   * zararı var, sonra gelişim merkezindeki AYAS öneriyor'a düşsün"). `otomatikOnay`: when it is approved by itself if the
-   * owner has not rejected it (the 5-minute grace, owner the same day).
+   * A proposal another AYAS brain raised and an AYAS review/evidence gate surfaced to the owner (owner 2026-11-26).
+   * `kaynak` must distinguish a deterministic evidence filter from a substantive AYAS review. `otomatikOnay` is either
+   * `kapalı` or an explicit grace deadline for callers that have owner authorization for that behavior.
    */
   readonly ayasOneriyor?: { readonly kaynak: string; readonly yarar: string; readonly zarar: string; readonly otomatikOnay: string };
   /**
@@ -248,6 +247,26 @@ async function writeProposal(file: string, p: DevProposal): Promise<void> {
 export const SAME_PROPOSAL = 0.45;
 
 /**
+ * A single AYAS pre-review for code-only brain proposals. Measured findings
+ * can be surfaced immediately; unmeasured ideas need to recur from a second
+ * source. This creates an owner-review card only: auto-approval stays off.
+ */
+function ayasEvidenceGateForDevelopment(p: { readonly beyin: BrainId; readonly baslik: string; readonly neden: string; readonly kaynakTuru?: DevProposal["kaynakTuru"] }, occurrences: number, sourceCount: number): DevProposal["ayasOneriyor"] | undefined {
+  if (p.kaynakTuru === "istek") return undefined;
+  const measured = p.kaynakTuru === "olcum";
+  const recurringIdea = (p.kaynakTuru ?? "fikir") === "fikir" && occurrences >= 2 && sourceCount >= 2;
+  if ((!measured && !recurringIdea) || p.baslik.trim().length < 12 || p.neden.trim().length < 20) return undefined;
+  const title = p.baslik.replace(/\s+/g, " ").trim().slice(0, 150);
+  const reason = p.neden.replace(/\s+/g, " ").trim().slice(0, 260);
+  return {
+    kaynak: `AYAS kanıt filtresi · ${BRAIN_NAMES[p.beyin] ?? p.beyin}`,
+    yarar: `${measured ? "Ölçülmüş kod bulgusu" : "En az iki ayrı kaynaktan tekrarlanan fikir"}: ${title}. Dayanak: ${reason}`.slice(0, 600),
+    zarar: "Bu otomatik filtre değişikliğin gerçek etkisini veya tüm yan etkilerini değerlendirmez. Kod yazımı için owner onayı, ardından diff/test/geri alma incelemesi gerekir; otomatik onay kapalıdır.",
+    otomatikOnay: "kapalı",
+  };
+}
+
+/**
  * Adds a proposal, or counts it again on the one it repeats (same brain, similar title): the owner sees how often a
  * want came back instead of the same thing ten times. A rejected want is counted, never reopened.
  */
@@ -258,12 +277,18 @@ export async function proposeDevelopment(workRoot: string, p: { readonly beyin: 
     const q = same.proposal;
     // Raised again by the same production counts nothing; by another, once more. A measured repeat makes it measured.
     const again = !q.kaynaklar.includes(p.kaynak);
-    await writeProposal(same.file, { ...q, sayi: q.sayi + (again ? 1 : 0), kaynaklar: [...new Set([...q.kaynaklar, p.kaynak])].slice(-10), ...(p.kaynakTuru === "olcum" ? { kaynakTuru: "olcum" as const } : {}) });
+    const sayi = q.sayi + (again ? 1 : 0);
+    const kaynaklar = [...new Set([...q.kaynaklar, p.kaynak])].slice(-10);
+    const measured = p.kaynakTuru === "olcum" || q.kaynakTuru === "olcum";
+    const reviewInput = { beyin: q.beyin, baslik: q.baslik, neden: p.neden.trim().length >= 20 ? p.neden : q.neden, kaynakTuru: measured ? "olcum" as const : p.kaynakTuru ?? q.kaynakTuru };
+    const ayasOneriyor = q.ayasOneriyor ?? p.ayasOneriyor ?? ayasEvidenceGateForDevelopment(reviewInput, sayi, kaynaklar.length);
+    await writeProposal(same.file, { ...q, sayi, kaynaklar, ...(p.kaynakTuru === "olcum" ? { kaynakTuru: "olcum" as const } : {}), ...(ayasOneriyor ? { ayasOneriyor } : {}) });
     return "tekrar";
   }
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
   const id = `${stamp}-${p.beyin}-${all.length + 1}`;
-  await writeProposal(path.join(proposalDir(workRoot), `${id}.json`), { id, tarih: now.toISOString(), beyin: p.beyin, baslik: p.baslik.slice(0, 200), neden: p.neden.slice(0, 600), kaynaklar: [p.kaynak], sayi: 1, kaynakTuru: p.kaynakTuru ?? "fikir", durum: "bekliyor", ...(p.kapsam ? { kapsam: p.kapsam } : {}), ...(p.ayasOneriyor ? { ayasOneriyor: p.ayasOneriyor } : {}) });
+  const ayasOneriyor = p.ayasOneriyor ?? ayasEvidenceGateForDevelopment(p, 1, 1);
+  await writeProposal(path.join(proposalDir(workRoot), `${id}.json`), { id, tarih: now.toISOString(), beyin: p.beyin, baslik: p.baslik.slice(0, 200), neden: p.neden.slice(0, 600), kaynaklar: [p.kaynak], sayi: 1, kaynakTuru: p.kaynakTuru ?? "fikir", durum: "bekliyor", ...(p.kapsam ? { kapsam: p.kapsam } : {}), ...(ayasOneriyor ? { ayasOneriyor } : {}) });
   return "yeni";
 }
 

@@ -322,8 +322,9 @@ const OTHER_ENTRIES: Readonly<Record<string, string>> = {
   // 2026-11-05: GETs to key-free public APIs and the owner's own links, all through AyasSafePublicFetch; writes only
   // data/brain/knowledge (and, with --v3, one V3 study request). No agent, server or daemon imports it.
   "scripts/ayas-web-research.ts": "operator CLI (owner or Claude); web search and link study through the safe public fetch into the shared knowledge store",
-  // 2026-11-05: the idle loop reads the links the owner gave AYAS (the live server only wrote the request file).
-  "scripts/v3/gelisim.ts": "the V3 idle loop, a child of the order watcher (scripts/v3/yapim.ts); reads owner-given links and runs owner-asked topic searches through the safe public fetch into the shared knowledge store",
+  // 2026-11-05 + owner request 2026-12-03: the V3 idle loop reads owner links; the continuous Observer may run only
+  // its isolated, gated hourly category-study subcommand (never the production watcher or the proposal decision CLI).
+  "scripts/v3/gelisim.ts": "the V3 idle loop child of scripts/v3/yapim.ts plus the Observer's fixed kategori-izle child; safe public study only for the Observer path",
   "scripts/lib/AyasRetrievalEvaluation.ts": "evaluation library; imported only by evaluation smokes",
   "scripts/live-ayas-action-runtime-reliability.ts": "operator-run live acceptance with the real local model; read tools only",
   "scripts/live-ayas-action-runtime.ts": "operator-run live acceptance with the real local model; read tools only",
@@ -496,11 +497,19 @@ async function main() {
     assert.deepEqual(reaching.filter((file) => !known.includes(file)), [], "a new entry point reaches leased or owner-only work: add it to SURFACES with its map, or to OTHER_ENTRIES with who runs it");
     // Surfaces are checked module by module above; the observer, for one, reaches only read-only probes.
     assert.deepEqual(Object.keys(OTHER_ENTRIES).filter((file) => !reaching.includes(file)), [], "remove these from OTHER_ENTRIES");
-    // None of the operator scripts is started by the application, the observer or a package script.
+    // None of the operator scripts is started by the application, the observer or a package script, except the
+    // Observer's fixed, isolated category-study subcommand. It cannot select an owner decision or production command.
     const pkg = fs.readFileSync(path.join(repo, "package.json"), "utf8");
     for (const entry of Object.keys(OTHER_ENTRIES).filter((file) => file.startsWith("scripts/"))) {
       const name = path.basename(entry);
-      for (const starter of ["scripts/ayas-autonomy-daemon.ts", "scripts/ayas-discovery-daemon.ts", "scripts/ayas-durable-task-recovery.ts"]) assert.ok(!read(starter).includes(name), `${starter} starts ${name}`);
+      for (const starter of ["scripts/ayas-autonomy-daemon.ts", "scripts/ayas-discovery-daemon.ts", "scripts/ayas-durable-task-recovery.ts"]) {
+        const source = read(starter);
+        if (entry === "scripts/v3/gelisim.ts" && starter === "scripts/ayas-autonomy-daemon.ts") {
+          assert.ok(source.includes('script, "kategori-izle"'), "Observer may dispatch only the category-study subcommand");
+          assert.match(source, /gate\.continuous[\s\S]*gate\.machineAction !== "ALLOW"[\s\S]*git\(\["status", "--porcelain"\]\)[\s\S]*graphifyFresh\(currentHead\)/, "the child remains behind continuous, health, clean-tree and Graphify gates");
+          assert.doesNotMatch(source, /script,\s*"(?:dongu|onayla|reddet|yapim)"/, "no owner decision or production command is dispatched");
+        } else assert.ok(!source.includes(name), `${starter} starts ${name}`);
+      }
       for (const [file, source] of sources) if (rel(file).startsWith("app/")) assert.ok(!source.includes(name), `${rel(file)} names ${name}`);
       if (!PACKAGE_SCRIPTS.includes(entry)) assert.ok(!pkg.includes(name), `package.json runs ${name}`);
     }

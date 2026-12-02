@@ -50,6 +50,12 @@ export function SecurityWatchPanel() {
       {report && (
         <>
           <p className="bc-security-watch__meta">Son tur: {when(report.checkedAt)} · {report.findings.length === 0 ? "bulgu yok" : `${report.findings.length} bulgu`}{report.exam ? ` · haftalık sınav ${report.exam.passed}/${report.exam.total}${report.exam.falseAlarms ? `, ${report.exam.falseAlarms} yanlış alarm` : ""}` : ""}</p>
+          {report.improvement && (
+            <p className="bc-security-watch__meta" data-testid="bc-security-improvement">
+              {report.improvement.status === "ok" ? "AYAS öneri bağlantısı" : "AYAS öneri bağlantısı bu turda tamamlanmadı"}: {report.improvement.needs} ölçülmüş ihtiyaç · {report.improvement.filed} öneri sunuldu · {report.improvement.refused} aday elendi · {report.improvement.approved} grace ile onaylandı
+              {report.improvement.status === "error" ? " · sayılar kısmi olabilir" : ""}
+            </p>
+          )}
           {report.findings.length > 0 && (
             <ul className="bc-security-watch__findings">
               {report.findings.map((f) => (

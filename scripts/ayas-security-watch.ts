@@ -40,7 +40,7 @@ function readPublishedLiveRoot(repoRoot: string): string {
 }
 import {
   evaluateSecurityWatch, publicShieldLine, runSecurityExam, vetLearnedChecks, WATCHED_PORTS,
-  type FirewallAllowRule, type ListeningPort, type Measured, type SecretHit, type SecretScannerFacts, type SecurityExamResult, type SecurityFinding, type SecurityWatchFacts, type VulnerabilityCount,
+  type FirewallAllowRule, type ListeningPort, type Measured, type SecretHit, type SecretScannerFacts, type SecurityExamResult, type SecurityFinding, type SecurityWatchFacts, type SecurityWatchReport, type VulnerabilityCount,
 } from "../src/lib/brain/security/SecurityWatchModel";
 import { LEARNED_SECURITY_CHECKS } from "../src/lib/security-watch/LearnedChecks";
 import { deriveSecurityNeeds, graceApproveSecurityProposals, proposeSecurityImprovements } from "../src/lib/brain/security/SecurityWatchImprovement";
@@ -303,19 +303,27 @@ async function main(): Promise<void> {
     ...(facts.research.value ? { research: summarizeResearch(facts.research.value, facts.research.at) } : {}),
     ...(facts.secretScanner.value ? { scanner: facts.secretScanner.value } : {}),
     sharedNetwork: publicShieldLine(facts.publicShield),
-  };
+  } satisfies SecurityWatchReport;
   writeSecurityWatchReport(report, root);
   // Self-improvement: measured needs → AYAS's review → Gelişim Merkezi ("AYAS ÖNERİYOR · Bekçi'den") → grace approval.
   let improvement: unknown = null;
+  let improvementSummary: NonNullable<SecurityWatchReport["improvement"]> = { status: "error", needs: 0, filed: 0, refused: 0, approved: 0 };
   try {
     const workRoot = resolveV3Paths(root).workRoot;
     const needs = deriveSecurityNeeds(readSecurityCases(400, root), report, nowMs);
+    improvementSummary = { ...improvementSummary, needs: needs.length };
     const proposed = await proposeSecurityImprovements(workRoot, needs, process.env, now);
+    improvementSummary = { ...improvementSummary, filed: proposed.filed.length, refused: proposed.refused.length };
     const approved = await graceApproveSecurityProposals(workRoot, process.env, now);
-    improvement = { needs: needs.length, filed: proposed.filed.length, refused: proposed.refused.length, approved: approved.length };
+    improvementSummary = { ...improvementSummary, status: "ok", approved: approved.length };
+    improvement = improvementSummary;
   } catch (error) {
     improvement = { error: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
   }
+  // Persist only bounded counts/status, not exception text or proposal content, so an empty run is distinguishable
+  // from a broken connection in the owner's Security panel. The earlier report write above is intentionally retained
+  // before this pipeline so a proposal-lane failure never hides fresh measured findings.
+  writeSecurityWatchReport({ ...report, improvement: improvementSummary }, root);
   writeWatchState({
     schemaVersion: 1, lastRoundAt: nowIso,
     hourlyAt: hourly ? nowIso : state.hourlyAt,

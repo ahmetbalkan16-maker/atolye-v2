@@ -116,10 +116,17 @@ try {
   await check("the panel view shows an unreadable report as an error, not as clean", () => {
     const root = fs.mkdtempSync(path.join(temp, "view-"));
     assert.equal(loadSecurityWatchView(NOW, root).report, null, "assert.equal(loadSecurityWatchView(NOW, root).report, null)");
-    writeSecurityWatchReport({ schemaVersion: 1, checkedAt: "2026-11-26T12:00:00.000Z", findings: [], measuredAt: {} as SecurityWatchReport["measuredAt"] }, root);
+    writeSecurityWatchReport({ schemaVersion: 1, checkedAt: "2026-11-26T12:00:00.000Z", findings: [], measuredAt: {} as SecurityWatchReport["measuredAt"], improvement: { status: "ok", needs: 2, filed: 1, refused: 1, approved: 0 } }, root);
     assert.equal(loadSecurityWatchView(NOW, root).report?.findings.length, 0, "assert.equal(loadSecurityWatchView(NOW, root).report?.findings.length, 0)");
+    assert.deepEqual(loadSecurityWatchView(NOW, root).report?.improvement, { status: "ok", needs: 2, filed: 1, refused: 1, approved: 0 }, "AYAS link activity survives the report/store path");
     fs.writeFileSync(path.join(securityWatchDir(root), "report.json"), "{broken");
     assert.ok(loadSecurityWatchView(NOW, root).error, "assert.ok(loadSecurityWatchView(NOW, root).error)");
+  });
+
+  await check("the security panel exposes whether the AYAS recommendation link ran or failed", () => {
+    const panel = fs.readFileSync("src/components/brain/SecurityWatchPanel.tsx", "utf8");
+    assert.ok(panel.includes('data-testid="bc-security-improvement"'), "the owner can identify the improvement activity line");
+    assert.ok(panel.includes("AYAS öneri bağlantısı bu turda tamamlanmadı") && panel.includes("aday elendi"), "a clean pass and a failed pass are distinguishable");
   });
 
   await check("the login route checks the lock before comparing any passcode, and records the outcome", () => {

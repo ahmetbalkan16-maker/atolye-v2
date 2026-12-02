@@ -351,6 +351,14 @@ export interface SecurityWatchReport {
   readonly scanner?: SecretScannerFacts;
   /** The shared-network information line (publicShieldLine): shown in the panel, never a finding (owner 2026-11-27). */
   readonly sharedNetwork?: string;
+  /** Sanitized counts from this round's connection to AYAS's development proposals. */
+  readonly improvement?: {
+    readonly status: "ok" | "error";
+    readonly needs: number;
+    readonly filed: number;
+    readonly refused: number;
+    readonly approved: number;
+  };
 }
 
 /** Turkish one-line status for the rail / Control Center. */

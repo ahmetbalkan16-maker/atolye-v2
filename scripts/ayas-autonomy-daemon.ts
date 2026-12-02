@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { bindAyasConstitutionRun, readAyasOwnerConstitution } from "../src/lib/ayas/governance/AyasOwnerConstitutionReader";
@@ -14,6 +14,9 @@ const root = process.cwd();
 const autonomyDir = path.join(root, "data", "brain", "autonomy");
 const lockFile = path.join(autonomyDir, "daemon.lock");
 const stateFile = path.join(autonomyDir, "daemon-state.json");
+let categoryStudyChild: ChildProcess | undefined;
+let categoryStudyNextCheckAt = 0;
+const CATEGORY_STUDY_CHECK_MS = 5 * 60_000;
 
 function git(args: readonly string[]): string { return execFileSync("git", [...args], { cwd: root, encoding: "utf8", windowsHide: true }).trim(); }
 function graphifyFresh(head: string): boolean {
@@ -97,6 +100,52 @@ function runAyasSecurityWatch(): { readonly ok: boolean; readonly summary: strin
   }
 }
 
+/**
+ * The owner asked for one verified video per category each hour. Dispatch only the isolated study command; never start
+ * the production watcher (`yapim.ts izle`), which also polls video generation and publishing orders.
+ */
+function dispatchV3CategoryStudy(gate: { readonly continuous: boolean; readonly activityAllowed: boolean; readonly machineAction: string }): string {
+  if (!gate.continuous) return "SKIPPED_NOT_CONTINUOUS";
+  if (!gate.activityAllowed) return "SKIPPED_GOVERNANCE_OR_UPDATE";
+  if (gate.machineAction !== "ALLOW") return "SKIPPED_MACHINE_HEALTH";
+  if (categoryStudyChild) return "ALREADY_RUNNING";
+  if (Date.now() < categoryStudyNextCheckAt) return "SKIPPED_NOT_DUE";
+  try {
+    const currentHead = git(["rev-parse", "HEAD"]);
+    if (git(["status", "--porcelain"]).length !== 0) return "SKIPPED_DIRTY_TREE";
+    if (!graphifyFresh(currentHead)) return "SKIPPED_STALE_GRAPHIFY";
+    const configured = process.env.ATOLYE_V3_GELISIM ?? (() => {
+      try {
+        return fs.readFileSync(path.join(root, ".env.v3.local"), "utf8").split(/\r?\n/).find((line) => line.trim().startsWith("ATOLYE_V3_GELISIM="))?.split("=").slice(1).join("=").trim().replace(/^["']|["']$/g, "");
+      } catch { return undefined; }
+    })();
+    if (configured === "0") {
+      categoryStudyNextCheckAt = Date.now() + CATEGORY_STUDY_CHECK_MS;
+      return "SKIPPED_OWNER_DISABLED";
+    }
+    const tsxCli = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
+    const script = path.join(root, "scripts", "v3", "gelisim.ts");
+    const child = spawn(process.execPath, ["--env-file-if-exists=.env.local", tsxCli, script, "kategori-izle"], { cwd: root, windowsHide: true, stdio: "ignore" });
+    categoryStudyChild = child;
+    categoryStudyNextCheckAt = Date.now() + CATEGORY_STUDY_CHECK_MS;
+    child.once("exit", (code) => {
+      if (categoryStudyChild === child) categoryStudyChild = undefined;
+      if (code !== 0) {
+        categoryStudyNextCheckAt = Date.now() + 5 * 60_000;
+        console.log(JSON.stringify({ status: "CATEGORY_STUDY_FAILED", exitCode: code }));
+      }
+    });
+    child.once("error", () => {
+      if (categoryStudyChild === child) categoryStudyChild = undefined;
+      categoryStudyNextCheckAt = Date.now() + 5 * 60_000;
+      console.log(JSON.stringify({ status: "CATEGORY_STUDY_FAILED", reason: "SPAWN_ERROR" }));
+    });
+    return "DISPATCHED_CATEGORY_ONLY_CHILD";
+  } catch {
+    return "CATEGORY_STUDY_DISPATCH_FAILED";
+  }
+}
+
 // Owner decisions 2026-10-15 — after an owner-approved update committed a new
 // package-lock.json, the update executor leaves this marker. The tree's
 // node_modules can be replaced only while no process of this tree holds it,
@@ -115,7 +164,7 @@ function dependencySyncRestartDue(startedAtMs: number): boolean {
   return markedAtMs > startedAtMs || Date.now() - startedAtMs >= SYNC_RETRY_MS;
 }
 
-async function tick(observer: ReturnType<typeof createAyasAutonomyObserver>, intervalMs: number, continuous: boolean, constitution: ReturnType<typeof bindAyasConstitutionRun>): Promise<void> {
+async function tick(observer: ReturnType<typeof createAyasAutonomyObserver>, intervalMs: number, continuous: boolean, constitution: ReturnType<typeof bindAyasConstitutionRun>): Promise<{ readonly observation: { readonly machineAction: string }; readonly activityAllowed: boolean }> {
   const now = new Date().toISOString();
   const telemetry = await collectAyasMachineTelemetry({ cwd: root, now: () => now });
   const policy = readAyasOwnerConstitution(root);
@@ -131,7 +180,7 @@ async function tick(observer: ReturnType<typeof createAyasAutonomyObserver>, int
   const constitutionRefusal = constitution.refusal();
   if (constitutionRefusal) {
     console.log(JSON.stringify({ status: "CONSTITUTION_HOLD", code: constitutionRefusal, constitution: constitution.evidence, machineAction: observation.machineAction }));
-    return; // observation/cleanup remain available; no new discovery or activity dispatch
+    return { observation, activityAllowed: false }; // observation/cleanup remain available; no new discovery or activity dispatch
   }
   const nextExpectedAt = continuous ? new Date(Date.parse(now) + intervalMs).toISOString() : undefined;
   const discovery = runAyasDiscoveryDaemon(nextExpectedAt);
@@ -142,6 +191,7 @@ async function tick(observer: ReturnType<typeof createAyasAutonomyObserver>, int
   const updates = observation.machineAction === "ALLOW" && observation.repoClean ? runAyasUpdateExecutor() : { ok: true, summary: observation.repoClean ? "SKIPPED_MACHINE_HEALTH" : "SKIPPED_DIRTY_TREE" };
   if (!updates.ok) observation.gaps.push(`update executor failed: ${updates.summary}`);
   console.log(JSON.stringify({ status: "OBSERVED", phase: observer.state.phase, branch: observation.branch, head: observation.head, repoClean: observation.repoClean, graphifyFresh: observation.graphifyFresh, machineAction: observation.machineAction, gaps: observation.gaps.length, discovery: discovery.ok ? discovery.summary : "FAILED", durableTasks: durableTasks.ok ? durableTasks.summary : "FAILED", updates: updates.ok ? updates.summary : "FAILED", constitution: constitution.evidence }));
+  return { observation, activityAllowed: updates.ok };
 }
 
 async function main(): Promise<void> {
@@ -157,10 +207,12 @@ async function main(): Promise<void> {
   const startedAtMs = Date.now();
   try {
     do {
-      await tick(observer, intervalMs, continuous, constitution);
+      const tickResult = await tick(observer, intervalMs, continuous, constitution);
       // Read-only observation, so it runs even under a constitution hold; kept outside `tick` on purpose.
       const security = runAyasSecurityWatch();
       console.log(JSON.stringify({ status: "SECURITY_WATCH", ok: security.ok, summary: security.summary.slice(0, 400) }));
+      const categoryStudy = dispatchV3CategoryStudy({ continuous, activityAllowed: tickResult.activityAllowed, machineAction: tickResult.observation.machineAction });
+      if (categoryStudy.endsWith("FAILED")) console.log(JSON.stringify({ status: "CATEGORY_STUDY_DISPATCH_FAILED", result: categoryStudy }));
       if (continuous && dependencySyncRestartDue(startedAtMs)) {
         console.log(JSON.stringify({ status: "DEPENDENCY_SYNC_RESTART", marker: syncMarker }));
         process.exitCode = SYNC_RESTART_EXIT_CODE;
