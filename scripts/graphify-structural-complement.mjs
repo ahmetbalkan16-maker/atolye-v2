@@ -150,10 +150,14 @@ export function extractStructuralComplement({ root, graph, graphifyModuleRoot, f
     const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
     for (const item of parsed) {
       const file = item.file, parser = `${item.parser}/${item.version}`;
-      reports.push({ file, source_sha256: sha256(source.get(file)), parser, errors: item.errors, functions: item.functions.length, staticCommands: item.commands.filter(c => c.name).length, dynamicCommands: item.commands.filter(c => !c.name).map(c => ({ line: c.line, invocation: c.invocation })) });
+      reports.push({ file, source_sha256: sha256(source.get(file)), parser, errors: item.errors, functions: item.functions.length, staticCommands: item.commands.filter(c => c.name).length, scriptScopeCommands: item.commands.filter(c => c.ownerOffset == null).length, dynamicCommands: item.commands.filter(c => !c.name).map(c => ({ line: c.line, invocation: c.invocation })) });
       if (item.errors.length) continue;
       const fileId = addNode(file, 'file', path.posix.basename(file), 1, parser);
       const functions = new Map(), byName = new Map();
+      const scriptScopeId = item.commands.some(c => c.ownerOffset == null)
+        ? addNode(file, 'scope:script', `${path.posix.basename(file)} script scope`, 1, parser, { node_kind: 'script_scope' })
+        : null;
+      if (scriptScopeId) addEdge(file, fileId, scriptScopeId, 'contains', 1, parser);
       for (const f of item.functions) {
         const id = addNode(file, `function:${f.offset}`, `${f.name}()`, f.line, parser);
         functions.set(f.offset, id);
@@ -169,7 +173,7 @@ export function extractStructuralComplement({ root, graph, graphifyModuleRoot, f
           const id = nodeId(file, `command:${c.name.toLowerCase()}`);
           target = nodes.has(id) ? id : addNode(file, `command:${c.name.toLowerCase()}`, c.name, c.line, parser, { node_kind: 'static_command_name', resolution: 'runtime_binding_not_asserted' });
         }
-        addEdge(file, functions.get(c.ownerOffset) ?? fileId, target, 'calls', c.line, parser);
+        addEdge(file, functions.get(c.ownerOffset) ?? scriptScopeId ?? fileId, target, 'calls', c.line, parser);
       }
       for (const literal of item.literals) {
         const target = resolveFile(literal.value, file);
@@ -236,7 +240,8 @@ const COMPLEMENT_ID_PREFIX = 'atolye_structural:';
 /**
  * Replaces the previous complement in a node-link graph.json with this one: its nodes are added
  * by id (never label-merged) and every link that touched an earlier complement node is dropped.
- * Fails closed on a taken id, a dangling link or a duplicate link; writes atomically.
+ * Fails closed on a taken id, a dangling link or a repeated endpoint pair (Graphify uses a
+ * non-multigraph, undirected graph); writes atomically.
  */
 export function applyStructuralComplement(graphPath, graphBytes, extraction) {
   const graph = JSON.parse(graphBytes);
@@ -250,11 +255,19 @@ export function applyStructuralComplement(graphPath, graphBytes, extraction) {
   }
   const links = graph.links.filter(l => !previous.has(l.source) && !previous.has(l.target));
   const key = l => `${l.source}\0${l.target}\0${l.relation}`;
+  const pairKey = l => l.source < l.target ? `${l.source}\0${l.target}` : `${l.target}\0${l.source}`;
   const seen = new Set(links.map(key));
+  const seenPairs = new Set();
+  for (const link of links) {
+    if (seenPairs.has(pairKey(link))) throw new Error('COMPLEMENT_PARALLEL_ENDPOINT_PAIR');
+    seenPairs.add(pairKey(link));
+  }
   for (const edge of extraction.edges) {
     if (!ids.has(edge.source) || !ids.has(edge.target)) throw new Error('COMPLEMENT_DANGLING_EDGE');
     if (seen.has(key(edge))) throw new Error('COMPLEMENT_DUPLICATE_EDGE');
+    if (seenPairs.has(pairKey(edge))) throw new Error('COMPLEMENT_PARALLEL_ENDPOINT_PAIR');
     seen.add(key(edge));
+    seenPairs.add(pairKey(edge));
     links.push({ ...edge, _src: edge.source, _tgt: edge.target, confidence_score: 1 });
   }
   const temporary = `${graphPath}.complement-${process.pid}.tmp`;

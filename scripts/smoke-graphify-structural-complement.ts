@@ -61,6 +61,8 @@ async function main() {
   await scenario("graph stays structurally clean after apply", () => {
     const { duplicateIds, duplicateEdges, dangling, selfLoops } = summary.fact;
     assert.deepEqual({ duplicateIds, duplicateEdges, dangling, selfLoops }, { duplicateIds: 0, duplicateEdges: 0, dangling: 0, selfLoops: 0 }, "assert.deepEqual({ duplicateIds, duplicateEdges, dangling, selfLoops }, { duplicateIds: 0, duplicateEdges: 0, dangling: 0, selfLoops: 0 })");
+    const endpointPairs = first.links.map((link: { source: string; target: string }) => link.source < link.target ? `${link.source}\0${link.target}` : `${link.target}\0${link.source}`);
+    assert.equal(new Set(endpointPairs).size, endpointPairs.length, "undirected Graphify graph must have one link per endpoint pair");
   });
   await scenario("complement-only files are attested; native files are not", () => {
     assert(summary.attestedOnlyFiles.has("scripts/ayas-access-daemon.ps1"));
@@ -94,6 +96,25 @@ async function main() {
     assert.throws(() => applyStructuralComplement(target, before, { nodes: [{ id: "atolye_structural:x:file", source_file: "x" }],
       edges: [{ source: "atolye_structural:x:file", target: "missing", relation: "calls" }] }), /COMPLEMENT_DANGLING_EDGE/);
     assert.deepEqual(fs.readFileSync(target), before, "assert.deepEqual(fs.readFileSync(target), before)");
+  });
+  await scenario("parallel relations for one Graphify endpoint pair are refused before write", () => {
+    const target = path.join(temp, "parallel.json");
+    fs.writeFileSync(target, JSON.stringify(baseGraph()));
+    const before = fs.readFileSync(target);
+    const a = "atolye_structural:x:file", b = "atolye_structural:x:function:A";
+    assert.throws(() => applyStructuralComplement(target, before, { nodes: [{ id: a }, { id: b }], edges: [
+      { source: a, target: b, relation: "contains" }, { source: a, target: b, relation: "calls" },
+    ] }), /COMPLEMENT_PARALLEL_ENDPOINT_PAIR/);
+    assert.deepEqual(fs.readFileSync(target), before, "assert.deepEqual(fs.readFileSync(target), before)");
+    const nativeTarget = path.join(temp, "native-parallel.json");
+    const native = { ...baseGraph(), nodes: [{ id: "native_a" }, { id: "native_b" }], links: [
+      { source: "native_a", target: "native_b", relation: "contains" },
+      { source: "native_a", target: "native_b", relation: "calls" },
+    ] };
+    fs.writeFileSync(nativeTarget, JSON.stringify(native));
+    const nativeBefore = fs.readFileSync(nativeTarget);
+    assert.throws(() => applyStructuralComplement(nativeTarget, nativeBefore, { nodes: [], edges: [] }), /COMPLEMENT_PARALLEL_ENDPOINT_PAIR/);
+    assert.deepEqual(fs.readFileSync(nativeTarget), nativeBefore, "native duplicate graph must remain unchanged");
   });
   process.stdout.write(`Graphify structural complement smoke: PASS (${passed} scenarios)\n`);
 }
