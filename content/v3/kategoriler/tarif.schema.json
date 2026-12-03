@@ -73,7 +73,7 @@
     "gorsel": {
       "type": "object",
       "properties": {
-        "kaynakOnceligi": { "type": "array", "items": { "type": "string", "enum": ["donem-foto", "arsiv-foto", "nasa", "esa", "gazete", "banknot", "tasarlanan-an", "cizim"] }, "description": "En iyiden aza arama sırası; yazar istemine girer, aramanın kendisine henüz bağlı değil (HistorySources)" },
+        "kaynakOnceligi": { "type": "array", "items": { "type": "string", "enum": ["donem-foto", "arsiv-foto", "nasa", "esa", "gazete", "banknot", "tasarlanan-an", "cizim"] }, "description": "En iyiden aza arama sırası; yazar istemine girer ve aramanın sırasını belirler (HistorySources.findPeriodCandidates; nasa = NASA Images, gazete = Chronicling America, diğerleri genel arama)" },
         "taninirlik": { "type": "boolean", "description": "Açılış resminde konu ilk bakışta tanınır mı" },
         "gorselKaynakNotu": { "type": "string" }
       }
@@ -81,7 +81,7 @@
     "kartlar": { "type": "array", "items": { "type": "string", "enum": ["sayac", "liste", "sema", "guc", "grafik", "olcek"] }, "description": "Öne çıkan bilgi kartları. Bugün çizilen: sayac, liste, sema, guc (EpisodeTypes.INFO_CARD_KINDS); grafik ve olcek planlı, çizici gelene dek tarifte yer almaz (validateRecipe reddeder)." },
     "gecisler": { "type": "array", "items": { "type": "string", "enum": ["kes", "kaydir", "murekkep", "beyaz", "cozul"] }, "description": "Sahne geçişi ağırlığı (EpisodeTypes.TRANSITIONS)" },
     "muzikRuhHali": { "type": "string", "description": "war dışında müzik yatağı: epic | dramatic | tense | calm | historical | comedic; yazarın sahne muzik_ruh_hali eğilimi" },
-    "kapakStili": { "type": "string", "description": "Kapak stili adı; henüz kapak tasarımcısına bağlı değil (ThumbnailDesigner)" },
+    "kapakStili": { "type": "string", "description": "Kapak stili adı; ThumbnailDesigner.thumbnailPlans bu stile göre varyantları eğer (war: harita-baslikli değişmez)" },
     "kaliteOlcutleri": {
       "type": "object",
       "properties": {

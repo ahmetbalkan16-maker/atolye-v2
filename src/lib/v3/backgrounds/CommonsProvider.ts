@@ -39,7 +39,7 @@ export const EXTMETADATA = "LicenseShortName|UsageTerms|Artist|Credit|Attributio
 export interface CommonsCandidate {
   readonly title: string;
   /** Where it was found: a Wikipedia article about the subject, a Commons search, or a museum collection. */
-  readonly source?: "wikipedia" | "commons" | "met" | "openverse" | "aic" | "cleveland" | "europeana";
+  readonly source?: "wikipedia" | "commons" | "met" | "openverse" | "aic" | "cleveland" | "europeana" | "nasa" | "chronicling";
   /** The institution an Openverse result really comes from ("Smithsonian Institution"), for its on-screen caption. */
   readonly provider?: string;
   /** Found as the subject's own (its Commons category, a Wikidata work depicting it, its article in another language). */
@@ -76,14 +76,18 @@ const HIDDEN_ELEMENT = /<(\w+)\b[^>]*\bstyle\s*=\s*["'][^"']*display\s*:\s*none[
 export const stripHtml = (s: string | undefined) =>
   (s ?? "").replace(HIDDEN_ELEMENT, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
-export async function cachedJson(cacheDir: string, url: string): Promise<unknown> {
+/**
+ * A JSON answer cached for a day. `timeoutMs` (absent: no limit, as for every older source) bounds the request, so a
+ * source that hangs (a Cloudflare challenge page, a dead host) fails soft instead of holding the visual step.
+ */
+export async function cachedJson(cacheDir: string, url: string, timeoutMs?: number): Promise<unknown> {
   const key = createHash("sha256").update(url).digest("hex").slice(0, 24);
   const file = path.join(cacheDir, `${key}.json`);
   if (existsSync(file)) {
     const stat = await fs.stat(file);
     if (Date.now() - stat.mtimeMs < 24 * 3600_000) return JSON.parse(await fs.readFile(file, "utf8"));
   }
-  const res = await politeFetch(url);
+  const res = await politeFetch(url, 5, timeoutMs);
   if (!res.ok) throw new Error(`COMMONS_HTTP_${res.status}`);
   const json = await res.json();
   await fs.mkdir(cacheDir, { recursive: true });
@@ -97,7 +101,7 @@ export async function cachedJson(cacheDir: string, url: string): Promise<unknown
  */
 let lastWikimedia = 0;
 
-export async function politeFetch(url: string, tries = 5): Promise<Response> {
+export async function politeFetch(url: string, tries = 5, timeoutMs?: number): Promise<Response> {
   for (let i = 0; ; i++) {
     // At most one request a second to Wikimedia (its thumbnail servers rate-limit bursts). Each call books its own
     // second before it waits: the portrait search fetches eight previews at once, and when every call read the same
@@ -109,7 +113,7 @@ export async function politeFetch(url: string, tries = 5): Promise<Response> {
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     }
     // The Art Institute of Chicago answers its image server only with its own header (403 without it, 21 Oct 2026).
-    const res = await fetch(url, { headers: { "User-Agent": userAgentFor(url), ...(/(^|\.)artic\.edu$/.test(new URL(url).hostname) ? { "AIC-User-Agent": USER_AGENT } : {}) } });
+    const res = await fetch(url, { headers: { "User-Agent": userAgentFor(url), ...(/(^|\.)artic\.edu$/.test(new URL(url).hostname) ? { "AIC-User-Agent": USER_AGENT } : {}) }, ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
     if ((res.status !== 429 && res.status !== 503) || i >= tries - 1) return res;
     const after = Number(res.headers.get("retry-after"));
     const pause = Number.isFinite(after) && after > 0 ? Math.min(after, 60) * 1000 : 2000 * 2 ** i;
