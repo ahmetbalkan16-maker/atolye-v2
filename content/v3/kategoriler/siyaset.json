@@ -76,6 +76,29 @@
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"moment-photo","maxSeconds":8,"cardKinds":[],"pictureCounts":true,"cues":["announc","declar","fell","collaps","crowd","wall","coup","resign","assassin","signed","vote","seiz","stormed","ilan","yikil","darbe","istifa","imzal","suikast"] }
   },
+  "documentary": {
+    "structure": [
+      "Soğuk açılış: kararın ya da olayın gerçek anı — fotoğraf, manşet ya da belge — ve kaynaklı tek olgu.",
+      "Bağlam: kim, nerede, ne zaman; o gün hangi taraf neyi istiyordu.",
+      "Dönüm noktaları zaman sırasıyla, her biri tarihli: toplantı, karar, tepki; her adımda belge ya da tanık, adıyla.",
+      "Sonuç: ne değişti, kimin hayatını nasıl; tarafsız ve kaynaklı.",
+      "Kapanış sorusu: taraf tutmadan düşündüren tek soru."
+    ],
+    "evidenceLines": "Arşiv fotoğrafı, manşet, resmî belge ve tutanak kanıt satırlarını taşır; her iddia kaynağıyla (belge, gazete, tarihçi adı) söylenir, alıntı yalnız kayıtlı sözdür ve sahibi anılır.",
+    "reenactment": "Çizili kadro kapalı kapılar ardındaki insani anları oynar: karar odası, koridor, sokak; kayıtlı olmayan konuşma sahnelenmiştir, gerçek alıntı gibi sunulmaz ve hiçbir tarafın ağzına uydurma suçlama konmaz.",
+    "en": {
+      "structure": [
+        "Cold open on the real moment of the decision or event — a photograph, headline or document — with one sourced fact.",
+        "Context: who, where, when; what each side wanted that day.",
+        "Turning points in time order, each dated: the meeting, the decision, the reaction; every step with its document or witness, named.",
+        "Consequence: what changed, for whose life and how; even-handed and sourced.",
+        "Closing question: one question that makes the viewer think without taking a side."
+      ],
+      "evidenceLines": "Archive photographs, headlines, official documents and minutes carry the evidence lines; every claim is said with its source (a document, a paper, a historian by name), and a quote is only a recorded one, credited to its speaker.",
+      "reenactment": "The drawn cast acts out the human moments behind closed doors: the council room, the corridor, the street; unrecorded speech is staged and never presented as a real quote, and no side is handed an invented accusation."
+    }
+  },
+  "cardBackdrop": "paper",
   "youtube": {
     "tagHints": ["political history","revolutions explained","cold war history","coups and treaties","history of politics","animated political history","political history explained","world politics history"],
     "hashtags": ["#PoliticalHistory","#History"],

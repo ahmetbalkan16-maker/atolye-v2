@@ -75,6 +75,29 @@
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"launch-arrival","maxSeconds":8,"cardKinds":["sayac","guc"],"pictureCounts":true,"cues":["launch","lift","countdown","orbit","land","dock","arriv","reach","explod","fail","ignit","firlat","kalk","geri sayim","yorunge","inis","indi","patla","vardi"] }
   },
+  "documentary": {
+    "structure": [
+      "Soğuk açılış: gerçek uzay görüntüsü ya da fırlatma anı ve kaynaklı tek rakam (mesafe, hız, geri sayım).",
+      "Bağlam: kim, nerede, ne zaman; o gün hangi misyon, hangi roket, hangi hedef.",
+      "Dönüm noktaları zaman sırasıyla, her biri tarihli ve saatli: fırlatma, arıza ya da sürpriz, karar anı; her adımda telemetri ya da kayıt, kaynağıyla.",
+      "Sonuç: misyon neyi gösterdi ve ne pahasına; bugüne kalan.",
+      "Kapanış sorusu: ufukta hâlâ duran tek soru."
+    ],
+    "evidenceLines": "Gerçek NASA ve ESA görüntüleri, kontrol odası fotoğrafları ve misyon kayıtları kanıt satırlarını taşır; her sayı birimiyle ve kaynağıyla (misyon raporu, ajans, yıl) söylenir, ölçek ve yörünge kartları yalnız gerçek değerleri çizer.",
+    "reenactment": "Çizili kadro kontrol odasındaki ve kabindeki insani anları oynar: gerilim, sessizlik, hafife alma; kayıtlı telsiz konuşması dışındaki konuşma sahnelenmiştir, gerçek alıntı gibi sunulmaz.",
+    "en": {
+      "structure": [
+        "Cold open on the real space image or the moment of launch, with one sourced number (a distance, a speed, a countdown).",
+        "Context: who, where, when; which mission, which rocket, which target that day.",
+        "Turning points in time order, each dated and timed: the launch, the fault or the surprise, the decision; every step with its telemetry or record, sourced.",
+        "Consequence: what the mission showed and at what cost; what is left today.",
+        "Closing question: the one question still standing on the horizon."
+      ],
+      "evidenceLines": "Real NASA and ESA images, control-room photographs and mission records carry the evidence lines; every number is said with its unit and source (a mission report, an agency, a year), and scale and orbit cards draw only real values.",
+      "reenactment": "The drawn cast acts out the human moments in the control room and the cabin: tension, silence, understatement; speech other than recorded radio traffic is staged and never presented as a real quote."
+    }
+  },
+  "cardBackdrop": "stars",
   "youtube": {
     "tagHints": ["space history","space race","nasa history","animated space documentary","space exploration history","history of spaceflight","rocket history","space missions explained"],
     "hashtags": ["#SpaceHistory","#Space"],

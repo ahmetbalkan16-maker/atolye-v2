@@ -69,7 +69,7 @@ import { loadAccessories, packCatalog } from "../src/lib/v3/costumes/CostumePack
 import { applyParts, costumeRootsFor, designParts, partOrders, type PartRecord } from "../src/lib/v3/costumes/PartDesigner";
 import { periodDressBlock, readAtlas } from "../src/lib/v3/costumes/PeriodAtlas";
 import { ensureEra, withArchive } from "../src/lib/v3/costumes/PeriodArchivist";
-import { beats, blankOpening, buildRenderPlan, CLOSING_TEMPO_S, closingTempoGaps, HOOK_S, OPENING_CHANGE_S, longestEmptyStretch, OPENING_HOLD_S, openingHook, opensOnNarrator, PICTURE_SHARE_TARGET, pictureShares, realPictureCount, realPictureWindows, type SceneInsert, SHORTS_PICTURE_SHARE_TARGET, shortShots, shotEventFrames, stageEmptyScenes } from "../src/lib/v3/director/Director";
+import { beats, blankOpening, buildRenderPlan, cardBackdropCheck, CLOSING_TEMPO_S, closingTempoGaps, HOOK_S, OPENING_CHANGE_S, longestEmptyStretch, OPENING_HOLD_S, openingHook, opensOnNarrator, PICTURE_SHARE_TARGET, pictureShares, realPictureCount, realPictureWindows, type SceneInsert, SHORTS_PICTURE_SHARE_TARGET, shortShots, shotEventFrames, stageEmptyScenes } from "../src/lib/v3/director/Director";
 import { CLOSE_MAP_MAX_KM, EPISODE_TONES, MAX_EPISODE_S, type Episode, type EpisodeTone, type SfxId } from "../src/lib/v3/episode/EpisodeTypes";
 import { assertEpisode } from "../src/lib/v3/episode/EpisodeValidator";
 import { armsOf } from "../src/lib/v3/episode/Period";
@@ -103,7 +103,7 @@ import type { DepoInput } from "../src/lib/v3/depo/DepoStore";
 import { fetchArticle, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
 import { CategoryUnsure, secKategori } from "../src/lib/v3/research/CategorySelector";
 import { loadRecipeIfAny, mapModeOf } from "../src/lib/v3/research/CategoryRecipe";
-import { musicLeanOf, prioritySourcesOf, recognisabilityAsked, sourceOrderOf, thumbnailStyleOf, transitionsOf } from "../src/lib/v3/research/CategoryMedia";
+import { cardBackdropOf, musicLeanOf, prioritySourcesOf, recognisabilityAsked, sourceOrderOf, thumbnailStyleOf, transitionsOf } from "../src/lib/v3/research/CategoryMedia";
 import type { KategoriTarifi } from "../src/lib/v3/research/CategorySelector";
 import { adGate, adRisk } from "../src/lib/v3/orders/AdRisk";
 import { EXIT_CATEGORY_PENDING } from "../src/lib/v3/orders/ProductionOrders";
@@ -1233,9 +1233,13 @@ async function main() {
     if (ground.reliefDetails?.length) reliefDetails.set(sc.id, [...ground.reliefDetails]);
     if (ground.coast) coasts.set(sc.id, ground.coast);
   }
-  const transitions = transitionsOf(await productionRecipe(paths, work, log));
+  const planRecipe = await productionRecipe(paths, work, log);
+  const transitions = transitionsOf(planRecipe);
+  // The ground a category gives its cards over a drawn set (owner, 3 Dec 2026); war and no recipe: none, cards keep the scene.
+  const cardBackdrop = cardBackdropOf(planRecipe);
   const plan = buildRenderPlan({
     ...(transitions ? { transitions } : {}),
+    ...(cardBackdrop ? { cardBackdrop } : {}),
     ...(reliefs.size ? { reliefs } : {}),
     ...(reliefDetails.size ? { reliefDetails } : {}),
     ...(coasts.size ? { coasts } : {}),
@@ -1561,6 +1565,8 @@ async function main() {
         : row((timeline.lines[0]?.start ?? 99) < 10, `İlk konuşma ${timeline.lines[0]?.start.toFixed(1)} sn'de (kanca ilk 10 sn içinde)`),
       ...goalRows,
       ...longOpeningRows,
+      // A card over a drawn set sits on its category's own ground, never on an unrelated scene picture (owner, 3 Dec 2026); war and no recipe: no row.
+      ...(cardBackdropOf(openingRecipe) ? [((c) => row(c.ok, c.text))(cardBackdropCheck(plan))] : []),
       // A Short's picture moves every 1–3 s (owner, 23 Nov 2026, after Knowledgia's Shorts; its maps pulse every 3 s).
       row(avgGap >= (shorts ? 0.8 : 1.5) && avgGap <= 4, `Ortalama görsel olay aralığı ${avgGap.toFixed(1)} sn (hedef ${shorts ? "1–3" : "2–4"})`),
       // A category may set its own ceiling (kaliteOlcutleri.tempo.maxEventGapS); war and the others keep 6 s.

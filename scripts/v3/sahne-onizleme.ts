@@ -4,9 +4,10 @@
  * (owner, 22 Oct 2026: "izleyen o anı yaşamalı"); Claude/Codex gerekmez. Haritalı sahneler için harita-onizleme.ts.
  *
  *   npx tsx scripts/v3/sahne-onizleme.ts --bolum <episode.json> [--sahne <sahne id>] [--kare <saniye>,…] [--video]
- *        [--dil en|tr] [--onizleme] [--dikey] [--cikti <klasör>]
+ *        [--dil en|tr] [--onizleme] [--dikey] [--kategori <tarif id>] [--cikti <klasör>]
  *
- * Satır süreleri kelime sayısından tahmin edilir. Varsayılan: her satırın sonuna yakın birer kare. --dikey: Short olarak
+ * Satır süreleri kelime sayısından tahmin edilir. Varsayılan: her satırın sonuna yakın birer kare.
+ * --kategori: o kategorinin tarifiyle (kart zemini: kâğıt, yıldız, defter, gazete) çizer, üretimdeki gibi. --dikey: Short olarak
  * (1080×1920; varsayılan dikey düzende 16:9 sahne ekranın ortasında bütün, sorusu üstünde — ATOLYE_V3_SHORTS_BICIM=dikey eski pencere).
  */
 import { promises as fs } from "node:fs";
@@ -18,6 +19,8 @@ import { applyParts, costumeRootsFor } from "../../src/lib/v3/costumes/PartDesig
 import { buildRenderPlan } from "../../src/lib/v3/director/Director";
 import type { Episode } from "../../src/lib/v3/episode/EpisodeTypes";
 import { assertEpisode } from "../../src/lib/v3/episode/EpisodeValidator";
+import { cardBackdropOf } from "../../src/lib/v3/research/CategoryMedia";
+import { loadRecipe } from "../../src/lib/v3/research/CategoryRecipe";
 import { mapStageFor, SHORTS_SIZE, shortsLayout } from "../../src/lib/v3/render/Format";
 import { PREVIEW_SCALE, renderWithRemotion } from "../../src/lib/v3/render/RemotionRunner";
 import { buildTimeline, DEFAULT_TIMELINE, type LineAudio } from "../../src/lib/v3/timeline/Timeline";
@@ -55,7 +58,9 @@ async function main() {
   const audio = scene.satirlar.map((l): LineAudio => ({ file: "sessiz.wav", duration: estimatedSeconds(l.metin), visemes: [{ t: 0, v: "X" }], words: [], lipSync: "rms" }));
   const timeline = buildTimeline(episode, [audio], { ...DEFAULT_TIMELINE, introS: 0 });
   const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla"), ...crowdCast(episode, "kukla")];
+  const cardBackdrop = arg("--kategori") ? cardBackdropOf(loadRecipe(paths.contentRoot, arg("--kategori")!)) : undefined;
   const plan = buildRenderPlan({
+    ...(cardBackdrop ? { cardBackdrop } : {}),
     episode,
     timeline,
     cast,

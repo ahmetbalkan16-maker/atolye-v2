@@ -8,6 +8,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { KategoriTarifi } from "./CategorySelector";
 import { INFO_CARD_KINDS, TRANSITIONS } from "../episode/EpisodeTypes";
+import { CARD_BACKDROPS, type V3CardBackdrop } from "../render/RenderPlanTypes";
 
 /**
  * How a category treats maps (owner, 30 Nov 2026, after the Eiffel Short: war machinery ran on a hotel-room swindle).
@@ -56,9 +57,31 @@ export interface RecipeYoutube {
   readonly playlist: string;
 }
 
+/** One language of a recipe's documentary rules: the order of the video, how evidence is told, what the cast re-enacts. */
+export interface RecipeDocumentaryText {
+  /** 4 to 7 beats in order: cold open on the real moment, context, turning points with dates, consequence, closing question. */
+  readonly structure: readonly string[];
+  /** How the real period pictures, footage, headlines and sources carry the "evidence" lines, and how a number or quote is sourced. */
+  readonly evidenceLines: string;
+  /** What the drawn cast acts out between the evidence, and the rule that invented dialogue is never passed off as a quote. */
+  readonly reenactment: string;
+}
+
+/**
+ * How a category video is told like a documentary in the studio's own way (owner, 3 Dec 2026: "her kategori videosu belgesel
+ * gibi olsun ama bizim sisteme uygun"). The text of the recipe's own language sits at the top, the English twin in `en`
+ * (what an English writer prompt reads), as everywhere in a recipe.
+ */
+export interface RecipeDocumentary extends RecipeDocumentaryText {
+  readonly en: RecipeDocumentaryText;
+}
+
 /** The recipe fields the base interface does not know (all optional there; required below for a non-war recipe). */
 export interface RecipeExtras {
   readonly youtube?: RecipeYoutube;
+  readonly documentary?: RecipeDocumentary;
+  /** The ground an info card gets when its scene is a drawn set (see Director.cardBackdropFor); never "scene". */
+  readonly cardBackdrop?: Exclude<V3CardBackdrop, "scene">;
   readonly humorDose?: HumorDose;
   readonly en?: RecipeEn;
   readonly structures?: readonly SceneStructure[];
@@ -129,6 +152,15 @@ export function recipeYoutube(recipe: KategoriTarifi | undefined): RecipeYoutube
   return recipeExtras(recipe).youtube;
 }
 
+/**
+ * The documentary rules of a recipe, undefined for war and for no recipe (their writer prompt stays as the studio always
+ * wrote it, byte for byte). Only a non-war recipe carries them; validateRecipe checks their shape.
+ */
+export function recipeDocumentary(recipe: KategoriTarifi | undefined): RecipeDocumentary | undefined {
+  if (!recipe || mapModeOf(recipe) === "war") return undefined;
+  return recipeExtras(recipe).documentary;
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
@@ -164,11 +196,43 @@ function youtubeProblems(fileId: string, y: unknown, required: boolean): string[
   return out;
 }
 
+/** One language of a recipe's `documentary` block (the order of beats and the two rules, each a bounded sentence or two). */
+function documentaryTextProblems(where: string, d: unknown): string[] {
+  if (!isRecord(d)) return [`${where} must be an object (structure, evidenceLines, reenactment)`];
+  const out: string[] = [];
+  const beats = d.structure;
+  if (!Array.isArray(beats) || beats.length < 4 || beats.length > 7 || !beats.every((b) => nonEmpty(b) && b.length <= 320 && !/[\r\n]/.test(b))) out.push(`${where}.structure must be 4 to 7 beats, each one line of at most 320 characters`);
+  for (const key of ["evidenceLines", "reenactment"] as const) {
+    const v = d[key];
+    if (!nonEmpty(v) || v.length > 700 || /[\r\n]/.test(v)) out.push(`${where}.${key} must be one line of at most 700 characters`);
+  }
+  return out;
+}
+
+/** The problems of a recipe's documentary rules and card backdrop (both required for a category that is not war, forbidden for war). */
+function documentaryProblems(fileId: string, r: Record<string, unknown>, war: boolean): string[] {
+  if (war) {
+    const extra = ["documentary", "cardBackdrop"].filter((k) => r[k] !== undefined);
+    return extra.map((k) => `${fileId}: a war recipe must not carry "${k}" (its prompt and its cards stay as the studio always made them)`);
+  }
+  const out: string[] = [];
+  const d = r.documentary;
+  if (d === undefined) out.push(`${fileId}: "documentary" (structure, evidenceLines, reenactment and its en twin) is required for a category that is not war`);
+  else if (!isRecord(d)) out.push(`${fileId}: "documentary" must be an object`);
+  else {
+    out.push(...documentaryTextProblems(`${fileId}: documentary`, d), ...documentaryTextProblems(`${fileId}: documentary.en`, d.en));
+    if (Array.isArray(d.structure) && isRecord(d.en) && Array.isArray(d.en.structure) && d.structure.length !== d.en.structure.length) out.push(`${fileId}: documentary.en.structure must have as many beats as documentary.structure`);
+  }
+  const pick = r.cardBackdrop;
+  if (!(CARD_BACKDROPS as readonly unknown[]).includes(pick) || pick === "scene") out.push(`${fileId}: "cardBackdrop" is required for a category that is not war: one of ${CARD_BACKDROPS.filter((b) => b !== "scene").join("|")}`);
+  return out;
+}
+
 /**
  * The problems of a recipe as raw JSON, empty when it is sound. Checked: the id equals the file's name; the base fields
  * the selector needs; the enums (opening kind, map use, humour dose); card, picture-source and transition tokens;
  * and, for every recipe that is not war, the pieces the writer prompt reads (the English twin, a humour dose, at least
- * two scene structures, the YouTube package fields). `fileId` is the name of the file without ".json".
+ * two scene structures, the YouTube package fields, the documentary rules and the card backdrop). `fileId` is the name of the file without ".json".
  */
 export function validateRecipe(raw: unknown, fileId: string): string[] {
   const out: string[] = [];
@@ -210,6 +274,7 @@ export function validateRecipe(raw: unknown, fileId: string): string[] {
   if (r.humorDose !== undefined && !(DOSES as readonly unknown[]).includes(r.humorDose)) out.push(`${fileId}: humorDose ${JSON.stringify(r.humorDose)} is not one of ${DOSES.join("|")}`);
   const mode = mapModeOf(r as unknown as KategoriTarifi);
   out.push(...youtubeProblems(fileId, r.youtube, mode !== "war"));
+  out.push(...documentaryProblems(fileId, r, mode === "war"));
   if (mode === "war") {
     if (r.humorDose !== "today") out.push(`${fileId}: a war recipe must say "humorDose": "today" (its tone is the studio's own)`);
   } else {

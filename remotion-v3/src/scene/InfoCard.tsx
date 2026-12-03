@@ -4,6 +4,7 @@ import type { V3CastMember, V3InfoCard } from "../../../src/lib/v3/render/Render
 import { type AccessoryIndex, Character } from "../character/Character";
 import { extraState } from "../character/extras";
 import { HEAD_CY } from "../character/rig";
+import { CardBackdropView, CardPaletteProvider, cardPalette, useCardPalette } from "./CardBackdrop";
 import { ChartCard, OrbitCard, ScaleCard } from "./CategoryCards";
 import { chartLayout } from "./chartLayout";
 import { yer } from "./LayoutProbe";
@@ -52,6 +53,7 @@ function Portrait({ member, accessories, x, y, r, frame, fps, seed }: { member: 
 }
 
 function Chart({ card, frame, fps, W, H, cast, accessories }: { card: V3InfoCard; frame: number; fps: number; W: number; H: number; cast?: ReadonlyMap<string, V3CastMember>; accessories?: AccessoryIndex }) {
+  const pal = useCardPalette();
   const nodes = card.nodes ?? [];
   const u = Math.min(W, H) / 1080;
   const withPortraits = nodes.some((n) => n.castIds?.length);
@@ -73,8 +75,8 @@ function Chart({ card, frame, fps, W, H, cast, accessories }: { card: V3InfoCard
         const d = `M${p.x} ${y0} L${p.x} ${mid} L${c.x} ${mid} L${c.x} ${y1}`;
         return (
           <g key={`a${i}`}>
-            <path d={d} fill="none" stroke={PARCHMENT} strokeWidth={5 * u} strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={draw} />
-            {draw < 0.05 ? <path d={`M${c.x - 12 * u} ${y1 - 14 * u} L${c.x} ${y1 + 2 * u} L${c.x + 12 * u} ${y1 - 14 * u} Z`} fill={PARCHMENT} /> : null}
+            <path d={d} fill="none" stroke={pal.line} strokeWidth={5 * u} strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={draw} />
+            {draw < 0.05 ? <path d={`M${c.x - 12 * u} ${y1 - 14 * u} L${c.x} ${y1 + 2 * u} L${c.x + 12 * u} ${y1 - 14 * u} Z`} fill={pal.line} /> : null}
           </g>
         );
       })}
@@ -101,6 +103,7 @@ function Chart({ card, frame, fps, W, H, cast, accessories }: { card: V3InfoCard
 }
 
 function List({ card, frame, fps, W, H }: { card: V3InfoCard; frame: number; fps: number; W: number; H: number }) {
+  const pal = useCardPalette();
   const u = Math.min(W, H) / 1080;
   const items = card.items ?? [];
   const gap = Math.min(116, 560 / Math.max(1, items.length)) * u;
@@ -118,7 +121,7 @@ function List({ card, frame, fps, W, H }: { card: V3InfoCard; frame: number; fps
             <text x={x0} y={y + 13 * u} textAnchor="middle" style={{ font: `800 ${38 * u}px ${TEXT_FONT}` }} fill="#ffffff">
               {i + 1}
             </text>
-            <text x={x0 + 66 * u} y={y + 17 * u} style={{ font: `600 ${50 * u}px ${TEXT_FONT}` }} fill="#ffffff" stroke="rgba(10,8,14,0.8)" strokeWidth={5 * u} paintOrder="stroke fill">
+            <text x={x0 + 66 * u} y={y + 17 * u} style={{ font: `600 ${50 * u}px ${TEXT_FONT}` }} fill={pal.ink} stroke={pal.haloSoft} strokeWidth={5 * u} paintOrder="stroke fill">
               {it.text}
             </text>
           </g>
@@ -129,6 +132,7 @@ function List({ card, frame, fps, W, H }: { card: V3InfoCard; frame: number; fps
 }
 
 function Counter({ card, frame, fps, W, H, language }: { card: V3InfoCard; frame: number; fps: number; W: number; H: number; language: "tr" | "en" }) {
+  const pal = useCardPalette();
   const u = Math.min(W, H) / 1080;
   const span = Math.min(2.6, Math.max(1, ((card.end - card.start) / fps) * 0.6));
   const t = interpolate(frame, [card.start + Math.round(fps * 0.3), card.start + Math.round(fps * (0.3 + span))], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
@@ -138,11 +142,11 @@ function Counter({ card, frame, fps, W, H, language }: { card: V3InfoCard; frame
   const done = t >= 1 ? spring({ frame: frame - card.start - Math.round(fps * (0.3 + span)), fps, config: { damping: 8, stiffness: 220 } }) : 0;
   return (
     <g>
-      <text x={W / 2} y={H * 0.52} textAnchor="middle" transform={`translate(${W / 2} ${H * 0.48}) scale(${1 + 0.06 * Math.sin(done * Math.PI)}) translate(${-W / 2} ${-H * 0.48})`} style={{ font: `800 ${190 * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill="#ffffff" stroke="rgba(10,8,14,0.85)" strokeWidth={12 * u} paintOrder="stroke fill">
+      <text x={W / 2} y={H * 0.52} textAnchor="middle" transform={`translate(${W / 2} ${H * 0.48}) scale(${1 + 0.06 * Math.sin(done * Math.PI)}) translate(${-W / 2} ${-H * 0.48})`} style={{ font: `800 ${190 * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={pal.ink} stroke={pal.halo} strokeWidth={12 * u} paintOrder="stroke fill">
         {text}
       </text>
       {card.label ? (
-        <text x={W / 2} y={H * 0.52 + 96 * u} textAnchor="middle" style={{ font: `600 ${54 * u}px ${TEXT_FONT}` }} fill={PARCHMENT} stroke="rgba(10,8,14,0.8)" strokeWidth={5 * u} paintOrder="stroke fill">
+        <text x={W / 2} y={H * 0.52 + 96 * u} textAnchor="middle" style={{ font: `600 ${54 * u}px ${TEXT_FONT}` }} fill={pal.soft} stroke={pal.haloSoft} strokeWidth={5 * u} paintOrder="stroke fill">
           {card.label}
         </text>
       ) : null}
@@ -156,6 +160,7 @@ function Counter({ card, frame, fps, W, H, language }: { card: V3InfoCard; frame
  * numbers count up, the second side a beat after the first.
  */
 function Strength({ card, frame, fps, W, H }: { card: V3InfoCard; frame: number; fps: number; W: number; H: number }) {
+  const pal = useCardPalette();
   const sides = card.sides;
   if (!sides) return null;
   const u = Math.min(W, H) / 1080;
@@ -174,7 +179,7 @@ function Strength({ card, frame, fps, W, H }: { card: V3InfoCard; frame: number;
         const one = singleNumber(s.count);
         const count = one ? countedText(s.count, one.value * t) : s.count;
         const text = (value: string, x: number, anchor: "start" | "end", size: number, fill: string) => (
-          <text {...yer("kart", value)} x={x} y={y - 18 * u} textAnchor={anchor} style={{ font: `800 ${size * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={fill} stroke="rgba(10,8,14,0.85)" strokeWidth={6 * u} paintOrder="stroke fill">
+          <text {...yer("kart", value)} x={x} y={y - 18 * u} textAnchor={anchor} style={{ font: `800 ${size * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={pal.light ? pal.ink : fill} stroke={pal.halo} strokeWidth={6 * u} paintOrder="stroke fill">
             {value}
           </text>
         );
@@ -203,14 +208,17 @@ export function InfoCardView({ card, cast, accessories, language = "en" }: { car
     interpolate(frame, [card.end - Math.round(fps * FADE_S), card.end], [1, 0], { extrapolateLeft: "clamp" }),
   );
   const rise = spring({ frame: frame - card.start, fps, config: { damping: 14, stiffness: 140 } });
+  const pal = cardPalette(card.backdrop);
+  const onScene = !card.backdrop || card.backdrop === "scene";
   return (
-    <>
-    {/* The picture under the card blurs a little and darkens, so its names never compete with the card's. */}
-    <div style={{ position: "absolute", inset: 0, opacity: fade, backdropFilter: `blur(${5 * u}px)`, background: "radial-gradient(ellipse at 50% 50%, rgba(11,9,18,0.72) 0%, rgba(5,4,10,0.9) 100%)" }} />
+    <CardPaletteProvider value={pal}>
+    {/* The picture under the card blurs a little and darkens, so its names never compete with the card's; a card with a
+        category ground of its own (paper, stars, notebook, newsprint) hides the set under it completely instead. */}
+    {onScene ? <div style={{ position: "absolute", inset: 0, opacity: fade, backdropFilter: `blur(${5 * u}px)`, background: "radial-gradient(ellipse at 50% 50%, rgba(11,9,18,0.72) 0%, rgba(5,4,10,0.9) 100%)" }} /> : <CardBackdropView backdrop={card.backdrop} W={W} H={H} opacity={fade} />}
     <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, opacity: fade }}>
       {card.title ? (
         <g transform={`translate(0 ${(1 - rise) * -30 * u})`}>
-          <text {...yer("kart")} x={W / 2} y={(card.kind === "sayac" ? 300 : 190) * u} textAnchor="middle" style={{ font: `700 ${62 * u}px ${TITLE_FONT}` }} fill={PARCHMENT} stroke="rgba(10,8,14,0.85)" strokeWidth={6 * u} paintOrder="stroke fill">
+          <text {...yer("kart")} x={W / 2} y={(card.kind === "sayac" ? 300 : 190) * u} textAnchor="middle" style={{ font: `700 ${62 * u}px ${TITLE_FONT}` }} fill={pal.light ? pal.ink : PARCHMENT} stroke={pal.halo} strokeWidth={6 * u} paintOrder="stroke fill">
             {card.title}
           </text>
           <path d={`M${W / 2 - 220 * u} ${(card.kind === "sayac" ? 326 : 216) * u} L${W / 2 + 220 * u} ${(card.kind === "sayac" ? 326 : 216) * u}`} stroke={RED} strokeWidth={4 * u} strokeLinecap="round" />
@@ -224,6 +232,6 @@ export function InfoCardView({ card, cast, accessories, language = "en" }: { car
       {card.kind === "scale" ? <ScaleCard card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
       {card.kind === "orbit" ? <OrbitCard card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
     </svg>
-    </>
+    </CardPaletteProvider>
   );
 }

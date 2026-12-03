@@ -5,9 +5,9 @@
  * without a recipe is produced exactly as the studio always did.
  */
 import type { KategoriTarifi } from "./CategorySelector";
-import { mapModeOf } from "./CategoryRecipe";
+import { mapModeOf, recipeExtras } from "./CategoryRecipe";
 import { TRANSITIONS } from "../episode/EpisodeTypes";
-import type { V3Transition } from "../render/RenderPlanTypes";
+import { CARD_BACKDROPS, type V3CardBackdrop, type V3Transition } from "../render/RenderPlanTypes";
 
 /** The recipe when it asks for category behaviour at all: not war, not absent. */
 function nonWar(recipe: KategoriTarifi | undefined): KategoriTarifi | undefined {
@@ -52,6 +52,15 @@ export function recognisabilityAsked(recipe: KategoriTarifi | undefined): boolea
 export function thumbnailStyleOf(recipe: KategoriTarifi | undefined): string | undefined {
   const style = nonWar(recipe)?.kapakStili;
   return typeof style === "string" && style.trim() ? style.trim() : undefined;
+}
+
+/**
+ * The ground a non-war recipe gives its info cards when their scene is a drawn set (`cardBackdrop`; owner, 3 Dec 2026: what
+ * is behind a card must fit the topic). Undefined for war, for no recipe and for an unknown name, so those cards keep the scene.
+ */
+export function cardBackdropOf(recipe: KategoriTarifi | undefined): V3CardBackdrop | undefined {
+  const pick = recipeExtras(nonWar(recipe)).cardBackdrop;
+  return pick && (CARD_BACKDROPS as readonly string[]).includes(pick) && pick !== ("scene" as string) ? pick : undefined;
 }
 
 /** What each music bed (recipe `muzikRuhHali`) adds to the composer's caption on top of the bed's own words. */

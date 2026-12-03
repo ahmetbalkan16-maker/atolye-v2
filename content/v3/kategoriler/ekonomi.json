@@ -77,6 +77,29 @@
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"money-shock","maxSeconds":10,"cardKinds":["sayac"],"pictureCounts":false,"cues":["crash","collaps","plung","soar","surg","spik","worthless","bankrupt","ruin","wiped","million","billion","trillion","percent","panic","coktu","cokus","firlad","iflas","milyon","milyar","yuzde"] }
   },
+  "documentary": {
+    "structure": [
+      "Soğuk açılış: gerçek anın kendisi — banknot, fiyat etiketi, borsa panosu ya da manşet — ve kaynaklı rakam.",
+      "Bağlam: kim, nerede, ne zaman; o gün para ya da piyasa neydi.",
+      "Dönüm noktaları zaman sırasıyla, her biri tarihli: yükseliş, çılgınlık, çöküş; her adımda rakam ve kaynağı.",
+      "Sonuç: kim kaybetti, kim kazandı; bugüne kalan, kaynaklı rakamla.",
+      "Kapanış sorusu: izleyiciyi düşündüren tek soru; finans tavsiyesi yok."
+    ],
+    "evidenceLines": "Gerçek banknot, fiyat etiketi, dönem fotoğrafı ve gazete manşeti kanıt satırlarını taşır; her rakam kurumu ve yılıyla söylenir, chart kartı yalnız gerçek seriyi çizer, manşet gazetenin adı ve tarihiyle anılır.",
+    "reenactment": "Çizili kadro rakamların arasındaki insani anları oynar: fırıncı, kasiyer, kuyruktaki bir aile; kaynakta olmayan konuşma sahnelenmiştir, gerçek alıntı gibi sunulmaz.",
+    "en": {
+      "structure": [
+        "Cold open on the real moment itself — a banknote, a price tag, a trading board or a headline — with the sourced figure.",
+        "Context: who, where, when; what the money or the market was that day.",
+        "Turning points in time order, each dated: the rise, the mania, the crash; every step with its figure and source.",
+        "Consequence: who lost, who gained, and what is left today, in a sourced number.",
+        "Closing question: one question that leaves the viewer thinking; no financial advice."
+      ],
+      "evidenceLines": "Real banknotes, price tags, period photographs and newspaper headlines carry the evidence lines; every figure is said with its institution and year, a chart card draws only the real series, and a headline is quoted with the paper's name and date.",
+      "reenactment": "The drawn cast acts out the human moments between the figures: a baker, a cashier, a family in the queue; speech no source records is staged and never presented as a real quote."
+    }
+  },
+  "cardBackdrop": "newsprint",
   "youtube": {
     "tagHints": ["economic history","financial history","financial crisis explained","animated economics","economics explained","market crash history","history of money","bubbles and crashes"],
     "hashtags": ["#EconomicHistory","#Economics"],
