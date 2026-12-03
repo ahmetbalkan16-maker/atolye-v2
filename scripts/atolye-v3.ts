@@ -56,6 +56,9 @@ import { designedWindows, frameKindAt, layoutReview, narratedSpans, pixelReview,
 import { AREA_TR, BALANCE_MIN_LU, BED_CLOSE_LU, BED_CLOSE_MAX_SHARE, VOICE_OVER_BED_MIN_LU, type VoiceOverBed, closingHoldS, CUE_MAX_CHARS, CUE_MAX_CPS, FREEZE_MIN_S, FREEZE_NOISE, GATE_TARGET, type GateCheck, gateLine, gateMarkdown, gateSummary, longestGapIn, parseFreezes, parseMomentary, parseSrt, qcChecks, scoreGate, speechMusicBalance, subtitleFaults, tc } from "../src/lib/v3/council/QualityGate";
 import { decideRepair, describeRepair, type RepairAction } from "../src/lib/v3/council/RepairBrain";
 import { similarCaseLines } from "../src/lib/v3/council/DevBrain";
+import { CATEGORY_ID, readProductionCategory } from "../src/lib/v3/council/ProductionCategory";
+import { adChecks, loadAdRules } from "../src/lib/v3/council/AdSuitability";
+import { recentStructures, sceneShapes, structureCheck } from "../src/lib/v3/council/StructureSimilarity";
 import { brainCases, criticBriefing, factCheckBriefing } from "../src/lib/v3/council/BrainBriefing";
 import { learnedRemedy, ollamaEmbedder, type OwnerRule, recall, remedyTopic, remember, seedRules, enableMeaningSearch } from "../src/lib/v3/council/ExperienceMemory";
 import { bestRound, cutFaults, deliverAfterFailedRound, faultsDecided, finalDelivery, keepRound, keptRounds, LIKENESS_OK, likenessLessons, MAX_RETOUCH_ROUNDS, planRetouch, restoreRound, roundImproved, roundLine, roundScore, type RetouchPlan, retouchDebate, type RoundScore, roundVideo, withDirector } from "../src/lib/v3/council/RetouchBrain";
@@ -701,6 +704,9 @@ async function main() {
   const work = path.resolve(arg("--cikti") ?? path.join(paths.workRoot, "bolumler", `${slug(konu)}-${dil}`));
   await fs.mkdir(work, { recursive: true });
   const f = (name: string) => path.join(work, name);
+  // The production's topic category (kategori-cozumu.json): the label its lessons carry and the filter its recalls use, so
+  // the brains learn by category (owner plan, 30 Nov 2026). A broken file is told and means "no label".
+  const categoryLabel = () => readProductionCategory(work).catch((e: Error) => (log(`  kategori etiketi okunamadı: ${e.message.slice(0, 120)}`), undefined));
   // The file to upload: the same bytes as the cut (a hard link), or for a Short in the "dondur" layout the whole 16:9 cut
   // turned a quarter clockwise into 1080×1920 (Format.rotatedShortArgs; owner, 12 Nov 2026).
   const rotateUpload = shorts && layout === "dondur";
@@ -830,6 +836,7 @@ async function main() {
         if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
           log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
         }
+        const category = CATEGORY_ID.test(kategoriId) ? kategoriId : undefined;
         await writeJson(f("kategori-cozumu.json"), { kategori: kategoriId, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori });
         // The owner's own period wins; the resolved one stands in only for a period without a year.
         const period = periodEndYear(donem) === undefined && topic?.donem ? topic.donem : donem;
@@ -861,11 +868,11 @@ async function main() {
         // to 3 past cases of the script and humour brains near the topic (BrainBriefing; the owner's words and Wikipedia's).
         const dersler: string[] = [...new Set([
           ...(targets && targetsLine(targets) ? [targetsLine(targets)] : []),
-          ...(await recall(paths.workRoot, "kurgu", { limit: 4, filter: (l) => !isReferenceLesson(l) }).catch(() => [])).map((l) => l.metin),
+          ...(await recall(paths.workRoot, "kurgu", { limit: 4, filter: (l) => !isReferenceLesson(l), ...(category ? { category } : {}) }).catch(() => [])).map((l) => l.metin),
           ...(await recall(paths.workRoot, "kurgu", { tur: "ders", limit: 3, filter: isReferenceLesson }).catch(() => [])).map((l) => l.metin),
           ...(await recall(paths.workRoot, "mizah", { tur: "ders", limit: 2, filter: isReferenceLesson }).catch(() => [])).map((l) => l.metin),
-          ...(await recall(paths.workRoot, "mizah", { konu: `${konu} ${period}`, tur: ["kural", "ders", "onlem"], limit: 1, filter: (l) => !isReferenceLesson(l) }).catch(() => [])).map((l) => l.metin),
-          ...(await recall(paths.workRoot, "mizah", { tur: ["ders", "onlem"], limit: 2, filter: (l) => !isReferenceLesson(l) }).catch(() => [])).map((l) => l.metin),
+          ...(await recall(paths.workRoot, "mizah", { konu: `${konu} ${period}`, tur: ["kural", "ders", "onlem"], limit: 1, filter: (l) => !isReferenceLesson(l), ...(category ? { category } : {}) }).catch(() => [])).map((l) => l.metin),
+          ...(await recall(paths.workRoot, "mizah", { tur: ["ders", "onlem"], limit: 2, filter: (l) => !isReferenceLesson(l), ...(category ? { category } : {}) }).catch(() => [])).map((l) => l.metin),
           ...(await brainCases(paths.workRoot, ["kurgu", "mizah"], [`${konu} ${period}`, topic?.konu ? `${topic.konu} ${period}` : undefined])),
         ])];
         // The history editor's lessons and research cases (BrainBriefing; the research brain's lessons were never read).
@@ -1625,7 +1632,7 @@ async function main() {
           times: timeline,
           // Each critic: its rules, 2 lessons about the episode, its 2 newest, and 2 past cases of its own brain near the
           // topic or near its findings in this production (BrainBriefing, 13 Nov 2026).
-          lessons: (b) => criticBriefing(paths.workRoot, b, `${episode.konu} ${episode.donem}`, council.findings.filter((x) => x.beyin === b && x.onem !== "bilgi").slice(0, 8).map((x) => `${x.baslik} ${x.ayrinti.slice(0, 160)}`).join(" ")).catch(() => []),
+          lessons: (b) => categoryLabel().then((cat) => criticBriefing(paths.workRoot, b, `${episode.konu} ${episode.donem}`, council.findings.filter((x) => x.beyin === b && x.onem !== "bilgi").slice(0, 8).map((x) => `${x.baslik} ${x.ayrinti.slice(0, 160)}`).join(" "), cat)).catch(() => []),
           earlier,
           check: (e) => void assertEpisode(e),
           // Rewritten lines pass the script's own fact check against the source bank (a flagged one keeps its old text).
@@ -1638,6 +1645,8 @@ async function main() {
         await writeJson(f("maliyet.json"), { tavanUsd: capUsd, toplamUsd: before.toplamUsd + models.budget.spentUsd, adimlar: [...before.adimlar, ...models.budget.ledger] });
       }
     }
+    const category = await categoryLabel();
+    const labelled = category ? { category } : {};
     if (session) {
       await writeJson(f("yonetmen-kurulu.json"), session);
       council.debate("sef", "yönetmen kurulu", sessionDebate(session));
@@ -1646,11 +1655,11 @@ async function main() {
       log(`yönetmen kurulu: ${session.raporlar.map((r) => `${BRAIN_NAMES[r.beyin]} ${r.puan}/10`).join(", ")} → ${session.puan}/10; ${session.karar ? `AYAS ${session.karar.duzeltmeler.length} düzeltme istedi` : session.kararYok}${session.karar?.reddedilen?.length ? `, rötuş koruması ${session.karar.reddedilen.length} düzeltmeyi reddetti` : ""} ($${session.maliyetUsd.toFixed(4)})`);
       // What the retouch guard refused becomes AYAS's own experience (read back as `earlier` by the next council), once
       // per kind of refusal and episode — so the director stops asking for it.
-      for (const ders of new Set((session.karar?.reddedilen ?? []).map((r) => r.ders))) await remember(paths.workRoot, { bolum: episode.konu, beyin: "sef", tur: "ders", konu: "yönetmen turu", metin: `Retouch guard refused: ${ders}`, sonuc: "ise_yaramadi" }).catch(() => undefined);
+      for (const ders of new Set((session.karar?.reddedilen ?? []).map((r) => r.ders))) await remember(paths.workRoot, { bolum: episode.konu, beyin: "sef", tur: "ders", konu: "yönetmen turu", metin: `Retouch guard refused: ${ders}`, sonuc: "ise_yaramadi", ...labelled }).catch(() => undefined);
       // AYAS's own experience: how the previous round's fixes moved the council's mean.
       const applied = retouch?.yonetmen?.duzeltmeler ?? [];
       const prev = applied.length ? (await keptRounds(work, final, rotusTuru)).find((r) => r.tur === rotusTuru - 1)?.kurul : undefined;
-      if (prev !== undefined && session.puan > 0) await remember(paths.workRoot, { bolum: episode.konu, beyin: "sef", tur: "ders", konu: "yönetmen turu", metin: `${applied.length} fixes (${[...new Set(applied.map((e) => e.tur))].join(", ")}) — ${retouch!.yonetmen!.ozet}: council ${prev} → ${session.puan}`, sonuc: session.puan > prev ? "ise_yaradi" : "ise_yaramadi" }).catch(() => undefined);
+      if (prev !== undefined && session.puan > 0) await remember(paths.workRoot, { bolum: episode.konu, beyin: "sef", tur: "ders", konu: "yönetmen turu", metin: `${applied.length} fixes (${[...new Set(applied.map((e) => e.tur))].join(", ")}) — ${retouch!.yonetmen!.ozet}: council ${prev} → ${session.puan}`, sonuc: session.puan > prev ? "ise_yaradi" : "ise_yaramadi", ...labelled }).catch(() => undefined);
     }
     let chiefPlan: Awaited<ReturnType<typeof chiefReview>>;
     // The chief's few cents count against the video's own cap and stand in its maliyet.json like every other paid call
@@ -1673,17 +1682,17 @@ async function main() {
     if (shorts && opensOnNarrator(episode)) lessons.push({ beyin: "kurgu", metin: "A Short opened on the narrator: give its very first line to a visible character, in the middle of the action." });
     if (dialogScenes < 0.4) lessons.push({ beyin: "kurgu", metin: `Only ${Math.round(dialogScenes * 100)}% of the scenes had dialogue: let the characters speak more, a quip after the narrator.` });
     if (!episode.sahneler.some((sc) => sc.satirlar.some((l) => l.sfx))) lessons.push({ beyin: "kurgu", metin: "The script gave no sfx at all: put one on a gag, a hit or an entrance in every scene." });
-    for (const l of lessons) await remember(paths.workRoot, { bolum: episode.konu, beyin: l.beyin, tur: "ders", konu: "senaryo", metin: l.metin }).catch(() => undefined);
+    for (const l of lessons) await remember(paths.workRoot, { bolum: episode.konu, beyin: l.beyin, tur: "ders", konu: "senaryo", metin: l.metin, ...labelled }).catch(() => undefined);
     // A measure the chief tied to no brain, or to one whose memory no prompt reads (ses, onarim, sef), stays in the report
     // only (no brain would recall it).
-    for (const o of chiefPlan?.onlemler ?? []) if (isMeasureBrain(o.beyin)) await remember(paths.workRoot, { bolum: episode.konu, beyin: o.beyin, tur: "onlem", konu: o.baslik, metin: `${o.baslik}: ${o.neden}` }).catch(() => undefined);
+    for (const o of chiefPlan?.onlemler ?? []) if (isMeasureBrain(o.beyin)) await remember(paths.workRoot, { bolum: episode.konu, beyin: o.beyin, tur: "onlem", konu: o.baslik, metin: `${o.baslik}: ${o.neden}`, ...labelled }).catch(() => undefined);
     // The retouch brain: what the brains measured decides one more round, run below by the production itself.
     const scored = { likenesses, sets: backgrounds.map((b, si) => ({ sahne: episode.sahneler[si]!.id, ...(b.esikAlti ? { esikAlti: true } : {}), ...(b.secim ? { secim: b.secim } : {}) })) };
     // The measured faults of this cut, the second key between rounds: its open QC checks with the layout and pixel faults.
     thisRound = roundScore(rotusTuru, scored, session?.puan, cutFaults(openCutChecks, layoutCount, pixelCount));
     const earlierRounds = rotusTuru > 0 ? await keptRounds(work, final, rotusTuru) : [];
     // What this round's redesigns did to each likeness goes to the costume brain's memory, better or worse.
-    if (retouch?.kisiler.length) for (const l of likenessLessons(retouch, thisRound, episode.donem, (id) => likenesses.find((x) => x.castId === id)?.tarif)) await remember(paths.workRoot, { bolum: episode.konu, beyin: "kostum", tur: "ders", ...l }).catch(() => undefined);
+    if (retouch?.kisiler.length) for (const l of likenessLessons(retouch, thisRound, episode.donem, (id) => likenesses.find((x) => x.castId === id)?.tarif)) await remember(paths.workRoot, { bolum: episode.konu, beyin: "kostum", tur: "ders", ...l, ...labelled }).catch(() => undefined);
     // A person whose designs stopped getting closer to the portrait opens no more rounds; their best design is reused.
     const plateau = new Set<string>();
     for (const l of likenesses.filter((x) => x.kaynak === "tasarim" && x.benzerlik !== undefined && x.benzerlik < LIKENESS_OK)) if (likenessPlateau(await likenessHistory(paths, l.kisi, episode.donem))) plateau.add(l.castId);
@@ -1754,6 +1763,20 @@ async function main() {
         // 20 Nov 2026 measured 0.1 LU from its cannon shots, Trasimene 10.4 LU); the stems above are the score.
         { stage: "ses", area: "ses", ok: true, unmeasured: true, text: `Müzik/anlatıcı dengesi (konuşmasız anlara göre, puana katılmıyor): ${balance ? `konuşma ${balance.speech} LUFS, yalnız müzik/efekt ${balance.music} LUFS (${balance.musicS} sn), fark ${balance.diff} LU (en az ${BALANCE_MIN_LU} beklenir)` : "konuşmasız an yetersiz"}` },
       ];
+      // Advertiser-friendliness and repetition (owner, 30 Nov 2026: nothing that blocks monetisation is published, even if the
+      // owner asks): every finding is a "reklam" blocker PublishApproval refuses even with "yine de yükle"; the rules file
+      // unreadable is a blocker too (never "no rules, nothing found"). The structure row is a warning, never a blocker.
+      try {
+        extra.push(...adChecks(loadAdRules(paths.contentRoot), episode, youtube?.paket));
+      } catch (e) {
+        extra.push({ stage: "export", area: "final", ok: false, weight: 3, block: "monetization", text: `Reklam uygunluğu: denetim yapılamadı — ${(e as Error).message.slice(0, 200)}` });
+      }
+      try {
+        const earlier = await recentStructures(paths.workRoot, shorts ? "short" : "uzun", { exceptDir: work });
+        extra.push(structureCheck(sceneShapes(episode), earlier.sequences, earlier.unreadable));
+      } catch (e) {
+        extra.push({ stage: "sahneler", area: "hikaye", ok: true, unmeasured: true, text: `Yapı tekrarı: ölçülmedi (${(e as Error).message.slice(0, 160)})` });
+      }
       const result = scoreGate([...base.checks, ...extra]);
       await fs.writeFile(f("KALITE_KAPISI.md"), gateMarkdown(episode.baslik, result));
       await writeJson(f("kalite-kapisi.json"), { ...gateSummary(result), tur: rotusTuru, alanlar: result.areas, asamalar: result.stages });

@@ -1,6 +1,7 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { say } from "../council/DevBrain";
+import { readProductionCategory } from "../council/ProductionCategory";
 import { type ApiVideo, analyticsRecord, dueMoments, isRecent, organicViews, parseVideos, RECENT_DAYS, type ReportRow, reportRows, TIMELINE_TOLERANCE_S } from "./ChannelAnalyticsMap";
 import { AD_SHARE_SPLIT, type ChannelGoals, type VideoPerformanceRecord } from "./ChannelGoals";
 import { judgeAndTeach, linkCandidates, loadTimeline, ordersWithPackages, teachRetention } from "./ChannelLearning";
@@ -173,11 +174,16 @@ export async function pullChannelAnalytics(d: {
         }
       }
     }
+    // The production's topic category rides on every reading (the brains learn by category); a broken file is told, not hidden.
+    const category = await readProductionCategory(order?.cikti).catch((e: Error) => {
+      d.log?.(`  kategori okunamadı (${video.videoId}): ${e.message.slice(0, 120)}`);
+      return undefined;
+    });
     const fresh: VideoPerformanceRecord[] = [];
     try {
       for (const m of due) {
         const read = await readMoment(d.fetcher, accessToken, video, m);
-        const record = analyticsRecord({ video, moment: m, ...(read.basic ? { basic: read.basic } : {}), retention: read.retention, traffic: read.traffic, ...(read.organicRetention ? { organicRetention: read.organicRetention } : {}), ...(order ? { siparisId: order.id } : {}) });
+        const record = analyticsRecord({ video, moment: m, ...(read.basic ? { basic: read.basic } : {}), retention: read.retention, traffic: read.traffic, ...(read.organicRetention ? { organicRetention: read.organicRetention } : {}), ...(order ? { siparisId: order.id } : {}), ...(category ? { category } : {}) });
         await savePerformance(d.workRoot, record);
         fresh.push(record);
         d.log?.(`  ${video.videoId} ${m.olcumAni} (${m.startDate} … ${m.endDate}) okundu`);

@@ -1,5 +1,6 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
+import { CATEGORY_ID } from "../council/ProductionCategory";
 import { PERFORMANCE_METRICS, type PerformanceMetric, SHARE_METRICS, type VideoPerformanceRecord } from "./ChannelGoals";
 
 /**
@@ -71,6 +72,7 @@ export function parsePerformanceInput(raw: unknown, now: Date = new Date()): Vid
     ...(typeof r.baslik === "string" && r.baslik.trim() ? { baslik: r.baslik.trim() } : {}),
     ...(typeof r.yayinZamani === "string" ? { yayinZamani: r.yayinZamani } : {}),
     ...(typeof r.siparisId === "string" ? { siparisId: r.siparisId } : {}),
+    ...(typeof r.category === "string" && CATEGORY_ID.test(r.category) ? { category: r.category } : {}),
     ...(Number.isInteger(r.pilotNo) ? { pilotNo: r.pilotNo as number } : {}),
     ...(typeof r.dizi === "string" ? { dizi: r.dizi } : {}),
     ...(ulkeler ? { ulkeler } : {}),

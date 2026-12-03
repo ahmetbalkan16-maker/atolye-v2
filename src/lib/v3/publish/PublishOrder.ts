@@ -3,8 +3,9 @@ import path from "node:path";
 import { listOrders, type ProductionOrder, saveOrder } from "../orders/ProductionOrders";
 import type { YoutubePackage } from "../thumbnail/YoutubePackage";
 import { type Fetcher, loadClient, loadToken, myChannel, tokenSource, type YoutubeSettings } from "./YoutubeAuth";
-import { takenSlots } from "./PublishApproval";
+import { monetizationBlockers, takenSlots } from "./PublishApproval";
 import { nextSlot, videoKind } from "./PublishCalendar";
+import { checkUploadedVideo } from "./YoutubeVideoStatus";
 import { isTransientUploadError, recentUploads, sameTitle, sendFile, setThumbnail, startUpload, uploadMeta, uploadStatus } from "./YoutubeUpload";
 
 /**
@@ -87,6 +88,10 @@ async function publishOne(workRoot: string, file: string, order: ProductionOrder
     return false;
   };
   if (!/^[\w-]+$/.test(order.id)) return stop("sipariş kimliği okunamadı");
+  // Whatever the approval says (an order edited by hand, a gate that ran after the approval): a video the gate found
+  // unfit to earn is never uploaded (owner, 30 Nov 2026: "ben söylersem bile").
+  const monetization = monetizationBlockers(order);
+  if (monetization.length) return stop(`para kazanmayı engelleyen bulgu var, yüklenmez: ${monetization.slice(0, 3).join(" · ")}`);
   const dir = path.join(workRoot, "bolumler", order.id);
   if (!existsSync(path.join(dir, "youtube.json")) || !existsSync(path.join(dir, "aciklama.txt"))) return stop("youtube.json ya da aciklama.txt yok (kapak adımı çalışmamış)");
   const yt = JSON.parse(await fs.readFile(path.join(dir, "youtube.json"), "utf8")) as { paket: YoutubePackage; kapak?: { file?: string }; dosya?: string };
@@ -170,6 +175,13 @@ async function publishOne(workRoot: string, file: string, order: ProductionOrder
       y.uyari = `${(e as Error).message.slice(0, 160)}; kapağı YouTube Studio'dan elle koy`;
       await saveOrder(file, order);
     }
+  }
+  // What YouTube says about the video right now (owner, 30 Nov 2026: "YouTube her zaman kontrol edilecek"): a first reading
+  // here, later ones by recheckPublishedStatuses while it is processed. A failed read is logged and retried there.
+  try {
+    await checkUploadedVideo({ workRoot, orderFile: file, order, fetcher: deps.fetcher, token: await access(), now: now() });
+  } catch (e) {
+    deps.log?.(`YouTube video durumu okunamadı: ${order.id}: ${(e as Error).message.slice(0, 160)}`);
   }
   return true;
 }

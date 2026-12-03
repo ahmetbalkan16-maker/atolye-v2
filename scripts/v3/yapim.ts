@@ -27,6 +27,7 @@ import type { GateSummary } from "../../src/lib/v3/council/QualityGate";
 import { approvePublish } from "../../src/lib/v3/publish/PublishApproval";
 import { publishApproved } from "../../src/lib/v3/publish/PublishOrder";
 import { youtubeSettings } from "../../src/lib/v3/publish/YoutubeAuth";
+import { recheckPublishedStatuses } from "../../src/lib/v3/publish/YoutubeVideoStatus";
 import { loadEnvFile, resolveV3Paths, type V3Paths } from "../../src/lib/v3/V3Paths";
 
 const arg = (name: string) => {
@@ -246,6 +247,8 @@ async function main() {
     void (async () => {
       for (;;) {
         await publishApproved(paths.workRoot, { fetcher: fetch, settings, log: console.log }).catch((e: Error) => console.error(`YouTube hatası: ${e.message}`));
+        // Uploaded videos are read again while YouTube processes them (restrictions show up late): a few quota units a day.
+        for (const line of await recheckPublishedStatuses(paths.workRoot, { fetcher: fetch, settings }).catch((e: Error) => [`video durumu okunamadı: ${e.message.slice(0, 160)}`])) console.log(`YouTube durumu: ${line}`);
         await new Promise((r) => setTimeout(r, 30_000));
       }
     })();

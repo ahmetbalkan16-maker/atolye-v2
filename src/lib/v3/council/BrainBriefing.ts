@@ -42,8 +42,8 @@ export async function brainCases(workRoot: string, beyinler: readonly string[], 
  * lessons and measures whatever their topic (13 Nov 2026: lessons are written under generic topics, so recalling by the
  * episode's topic alone found almost none), each text once. `filter` narrows the non-rule lessons (by source).
  */
-export async function lessonMix(workRoot: string, beyin: BrainId, opts: { readonly konu: string; readonly byTopic?: number; readonly newest?: number; readonly filter?: (l: Lesson) => boolean }): Promise<string[]> {
-  const filter = opts.filter ? { filter: opts.filter } : {};
+export async function lessonMix(workRoot: string, beyin: BrainId, opts: { readonly konu: string; readonly byTopic?: number; readonly newest?: number; readonly filter?: (l: Lesson) => boolean; readonly category?: string }): Promise<string[]> {
+  const filter = { ...(opts.filter ? { filter: opts.filter } : {}), ...(opts.category ? { category: opts.category } : {}) };
   const topical = await recall(workRoot, beyin, { konu: opts.konu, tur: ["kural", "ders", "onlem"], limit: opts.byTopic ?? 2, ...filter }).catch(() => [] as Lesson[]);
   const newest = (opts.newest ?? 2) > 0 ? await recall(workRoot, beyin, { tur: ["ders", "onlem"], limit: opts.newest ?? 2, ...filter }).catch(() => [] as Lesson[]) : [];
   return [...new Set([...topical, ...newest].map((l) => l.metin))];
@@ -53,8 +53,8 @@ export async function lessonMix(workRoot: string, beyin: BrainId, opts: { readon
  * A council critic's lessons (DirectorCouncil.holdCouncil's `lessons`): its rules, two lessons about the episode, its
  * two newest, then up to two past cases of its own brain near the episode's topic or near what was found in this cut.
  */
-export async function criticBriefing(workRoot: string, beyin: BrainId, konu: string, problems?: string): Promise<string[]> {
-  return [...(await lessonMix(workRoot, beyin, { konu })), ...(await brainCases(workRoot, [beyin], [konu, problems], 2))];
+export async function criticBriefing(workRoot: string, beyin: BrainId, konu: string, problems?: string, category?: string): Promise<string[]> {
+  return [...(await lessonMix(workRoot, beyin, { konu, ...(category ? { category } : {}) })), ...(await brainCases(workRoot, [beyin], [konu, problems], 2))];
 }
 
 /**

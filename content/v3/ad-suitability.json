@@ -1,0 +1,193 @@
+{
+  "description": "Word lists of the advertiser-friendliness check of the Video Quality Gate (src/lib/v3/council/AdSuitability.ts). Owner, 30 Nov 2026: \"para kazanmayı engelleyecek paylaşımlar yapılmayacak, ben söylersem bile\". The gate searches every production's text for these; a hit is a blocker that stops the YouTube publish and that the owner's \"yine de yükle\" cannot pass. Patterns are regular expressions applied to FOLDED text: lower case, no accents, dotless i to i, so write Turkish without special letters (s for ş, g for ğ, u for ü, o for ö, c for ç). English (the default narration language) and Turkish live together. Surfaces: screen = picture prompts, cards, speech bubbles and headline strips that are SHOWN (telling is free, showing is not); cover = package titles, cover headlines and the prompts of the sets the cover is drawn on; narrator = only the lines the narrator speaks. Keep every list narrow: it must not catch a historical name or term (Hanging Gardens, bloodline). A false alarm or a missed phrase is fixed here, not in code. `label` is what the owner reads (Turkish).",
+  "version": 1,
+  "rules": [
+    {
+      "id": "execution-on-screen",
+      "label": "İnfaz ya da işkence ekranda gösteriliyor (anlatılabilir, gösterilemez)",
+      "surfaces": [
+        "screen"
+      ],
+      "patterns": [
+        "\\bbehead\\w*",
+        "\\bdecapitat\\w*",
+        "\\bguillotin\\w*",
+        "\\bgallows\\b",
+        "\\bgibbet\\w*",
+        "\\bnoose\\b",
+        "\\bhangm[ae]n\\b",
+        "\\bhanged\\b",
+        "\\bpublic hangings?\\b",
+        "\\bhanging(?: of)? (?:the )?(?:man|men|prisoners?|traitors?|rebels?|bod(?:y|ies)|corpses?)\\b",
+        "\\bfiring squad\\b",
+        "\\bimpal(?:e|ed|ing|ement)\\b",
+        "\\bburn(?:ed|t|ing) (?:alive|at the stake)\\b",
+        "\\bat the stake\\b",
+        "\\belectric chair\\b",
+        "\\blynch\\w*",
+        "\\bcrucif(?:ied|ixion|y)\\b",
+        "\\bexecut(?:ion|ions|ed|ing|ioner|ioners)\\b",
+        "\\btortur(?:e|ed|es|ing|er|ers)\\b",
+        "\\btorture (?:rack|chamber|device)s?\\b",
+        "\\bon the rack\\b",
+        "\\bthumbscrews?\\b",
+        "\\biron maiden\\b",
+        "\\bflayed\\b|\\bflaying\\b",
+        "\\bdisembowel\\w*",
+        "\\bdrawn and quartered\\b",
+        "\\bwaterboard\\w*",
+        "\\bwhipping post\\b",
+        "\\bflogg(?:ed|ing)\\b",
+        "\\bidam\\w*",
+        "\\bdaragac\\w*",
+        "\\bgiyotin\\w*",
+        "\\biskence\\w*",
+        "\\bkafa(?:si)? kes\\w*",
+        "\\bkafasi kesil\\w*",
+        "\\bkazik(?:a|la|ta)\\b",
+        "\\basil(?:di|an|ma)\\b"
+      ]
+    },
+    {
+      "id": "gore-on-screen",
+      "label": "Kan, vahşet ya da yaralı beden görüntüsü ekranda",
+      "surfaces": [
+        "screen"
+      ],
+      "patterns": [
+        "\\bblood\\b(?! (?:feud|line|lines|ties|relation\\w*|brother\\w*|royal|oath))",
+        "\\bbloody\\b(?! (?:sunday|mary|assizes|code|friday|monday|thursday))",
+        "\\bbloodied\\b",
+        "\\bbloodstain\\w*",
+        "\\bbloodshed\\b",
+        "\\bbloodbath\\b",
+        "\\bgore\\b|\\bgory\\b",
+        "\\bgruesome\\b",
+        "\\bmutilat\\w*",
+        "\\bdismember\\w*",
+        "\\bsevered\\b",
+        "\\bentrails\\b",
+        "\\bcorpses?\\b",
+        "\\bdead bod(?:y|ies)\\b",
+        "\\bpiles? of (?:the )?dead\\b",
+        "\\bmass graves?\\b",
+        "\\bbleeding\\b",
+        "\\bwounded (?:soldiers?|men|man|bod(?:y|ies)|horses?|knights?|warriors?)\\b",
+        "\\binjured (?:soldiers?|bod(?:y|ies))\\b",
+        "\\bkan\\b|\\bkanli\\b|\\bkanlar\\b",
+        "\\bceset\\w*",
+        "\\bcesed\\w*",
+        "\\byarali (?:asker\\w*|beden\\w*|adam\\w*)",
+        "\\bkesik (?:bas|uzuv|kol)\\w*"
+      ]
+    },
+    {
+      "id": "gory-cover",
+      "label": "Kapak ya da başlık kanlı/vahşi",
+      "surfaces": [
+        "cover"
+      ],
+      "patterns": [
+        "\\bblood\\b(?! (?:feud|line|lines|ties|relation\\w*|brother\\w*|royal|oath))",
+        "\\bbloody\\b(?! (?:sunday|mary|assizes|code|friday|monday|thursday))",
+        "\\bbloodied\\b",
+        "\\bbloodbath\\b",
+        "\\bgore\\b|\\bgory\\b",
+        "\\bgruesome\\b",
+        "\\bmutilat\\w*",
+        "\\bdismember\\w*",
+        "\\bsevered\\b",
+        "\\bbehead\\w*",
+        "\\bdecapitat\\w*",
+        "\\btortur(?:e|ed|es|ing|er|ers)\\b",
+        "\\bcorpses?\\b",
+        "\\bdead bod(?:y|ies)\\b",
+        "\\bslaughter(?:ed|house)?\\b",
+        "\\bwounded (?:soldiers?|men|man|bod(?:y|ies))\\b",
+        "\\bkanli\\b",
+        "\\bceset\\w*",
+        "\\biskence\\w*",
+        "\\bkafa(?:si)? kes\\w*"
+      ]
+    },
+    {
+      "id": "advice",
+      "label": "Anlatıcı finans, sağlık ya da hukuk tavsiyesi veriyor",
+      "surfaces": [
+        "narrator"
+      ],
+      "patterns": [
+        "\\byou (?:should|must|need to|ought to|have to) (?:invest|buy|sell|short|trade|put your money|move your money)\\b",
+        "(?:^|[.!?]\\s+)(?:invest|buy|sell) (?:in |your |now|bitcoin|crypto\\w*|stocks?|shares|gold|silver|bonds?)",
+        "\\b(?:buy|sell) (?:bitcoin|crypto\\w*|stocks?|shares|gold|silver|bonds?) (?:now|today|before)\\b",
+        "\\bguaranteed (?:returns?|profits?|income)\\b",
+        "\\bget rich quick\\b",
+        "\\b(?:financial|investment|tax) advice\\b",
+        "\\bevade (?:your )?taxes\\b|\\bavoid paying (?:your )?taxes\\b",
+        "\\byou (?:should|must|need to|ought to|have to) (?:take|stop taking|quit|avoid|try|use) (?:\\w+ ){0,3}(?:medicine|medication|pills?|vitamins?|supplements?|drugs?|antibiotics?|treatment|herbs?|remed(?:y|ies))\\b",
+        "\\b(?:will|can|could) (?:cure|heal) (?:your |the )?(?:cancer|diabetes|covid|aids|depression|anxiety|disease)\\b",
+        "\\b(?:do not|don't|never) (?:see|visit|consult|trust) (?:a |your )?(?:doctors?|physicians?)\\b",
+        "\\bmedical advice\\b",
+        "\\byou (?:should|must|need to|ought to|have to) (?:sue|file (?:a )?(?:lawsuit|claim|complaint)|plead|not sign|refuse to sign)\\b",
+        "\\blegal advice\\b",
+        "\\byatirim yap(?:malisin|malisiniz|in|\\s+hemen)\\b",
+        "\\b(?:hisse|bitcoin|kripto(?: para)?|altin|dolar) (?:al|alin|almalisin|almalisiniz|sat|satin)\\b",
+        "\\byatirim tavsiye\\w*",
+        "\\bilac(?:i|lari)? (?:birak\\w*|kullanmalisin\\w*|icmelisin\\w*)",
+        "\\bdoktora gitme\\w*",
+        "\\bdava (?:acmalisin\\w*|acin)\\b",
+        "\\bhukuki tavsiye\\w*"
+      ]
+    }
+  ],
+  "victimJoke": {
+    "id": "victim-joke",
+    "label": "Gerçek kurbanlara şaka (mizah satırı kurban sözcüğünün yanında)",
+    "description": "A humour line (a comic sound effect from comicSfx, a joke word from humourPatterns, or a joke's speech bubble in a comic scene) that has a victim word (victimPatterns) in its own text or in a neighbouring line of the same scene. The owner's red line: no jokes with real victims; humour aims at the perpetrator's arrogance or the situation's absurdity.",
+    "neighbours": 1,
+    "comicSfx": [
+      "boing",
+      "pop",
+      "hata",
+      "basari"
+    ],
+    "humourPatterns": [
+      "\\bha(?:ha)+\\b",
+      "\\blol\\b|\\blmao\\b",
+      "\\bhilarious\\b",
+      "\\bfunny\\b",
+      "\\bjokes?\\b|\\bjoking\\b|\\bjest(?:ed|ing|er)?\\b",
+      "\\bpunchline\\b",
+      "\\bjust kidding\\b",
+      "\\boops\\b|\\bwhoops\\b",
+      "\\bsilly\\b",
+      "\\bsaka\\b|\\bsakalas\\w*",
+      "\\bkomik\\b",
+      "\\bkahkaha\\b"
+    ],
+    "victimPatterns": [
+      "\\bmassacre[sd]?\\b",
+      "\\bgenocide\\w*",
+      "\\bholocaust\\b",
+      "\\bslaughter(?:ed|ing)?\\b",
+      "\\bvictims?\\b",
+      "\\bthe dead\\b",
+      "\\bcorpses?\\b",
+      "\\bdeath toll\\b",
+      "\\bmass graves?\\b",
+      "\\bconcentration camps?\\b",
+      "\\bfamines?\\b",
+      "\\bstarv(?:ed|ing|ation)\\b",
+      "\\bdrowned\\b",
+      "\\bburn(?:ed|t) alive\\b",
+      "\\bexterminat\\w+",
+      "\\bethnic cleansing\\b",
+      "\\bcasualt(?:y|ies)\\b",
+      "\\bsoykirim\\w*",
+      "\\bkatliam\\w*",
+      "\\bkurban(?:lar|i|lari)?\\b",
+      "\\bolenler\\b",
+      "\\bkitlik\\b"
+    ]
+  }
+}
