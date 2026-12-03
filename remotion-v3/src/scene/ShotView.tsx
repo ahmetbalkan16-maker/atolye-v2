@@ -17,6 +17,7 @@ import { AtlasCorner, badgeAnchor, badgeAt, cameraAt as mapCameraAt, MapView } f
 import { tiltAt } from "./tilt";
 import { yer } from "./LayoutProbe";
 import { type HeadAnchor, InsertView, NameTag, SpeechBubble, TitleStrip } from "./Overlays";
+import { speechBox, speechText } from "./textWrap";
 import { PropArt } from "./Props";
 import { TitleCard } from "./TitleCard";
 import { type AimX, beatAim, beatAt, BODY_PER_HEAD, MAP_BEAT_ID, mapBeats, pairAim, windowAims, windowArrival, windowCentre, windowDeparture, withMapBeats } from "./verticalWindow";
@@ -232,6 +233,23 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
   };
   // While a period image is cut in, the set and everything on it is hidden.
   const insertOn = (shot.inserts ?? []).some((i) => frame >= i.start && frame < i.end);
+  // In a Short the words wait for the window to reach their speaker (they floated over the set before).
+  const bubbleFrom = (b: NonNullable<typeof shot.bubbles>[number]) => (vertical ? Math.min(b.end - 1, windowArrival(aims, b.castId, b.start, fps, aimX)) : b.start);
+  // The words over a map, as SpeechBubble draws them (speechBox), back on the map's own picture (frame → stage → unview):
+  // its names under them give way (Eiffel Tower Short, 30 Nov 2026: at 14 s Lustig's words were printed over a name on
+  // the map). Shown as the words pop in and fade out.
+  const mapWords = geo && !insertOn
+    ? (shot.bubbles ?? []).flatMap((b) => {
+        const from = bubbleFrom(b);
+        const anchor = frame >= from && frame < b.end ? anchorOf(b.castId) : undefined;
+        if (!anchor) return [];
+        const onMap = badgeHeads.has(b.castId);
+        const box = speechBox(speechText(b.text, language), anchor, OW, OH, onMap ? mapBubbleSize(vertical) : 1, onMap);
+        const toPicture = (x: number, y: number) => unview({ x: (x - offX) / fit + winX, y: (y - offY) / fit });
+        const [a, c] = [toPicture(box.x0, box.y0), toPicture(box.x1, box.y1)];
+        return [{ x0: Math.min(a.x, c.x), y0: Math.min(a.y, c.y), x1: Math.max(a.x, c.x), y1: Math.max(a.y, c.y), alpha: Math.max(0, Math.min(1, (frame - from + 1) / 3, (b.end - frame) / 5)) }];
+      })
+    : undefined;
 
   // The transition in, over the last shot still drawn underneath (Episode); or this shot's own exit under the next one.
   // The whole frame moves (a Short's window with it), its words and cards too.
@@ -269,7 +287,7 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
           <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, overflow: "hidden" }}>
             {shot.geoMap ? (
               <div style={{ position: "absolute", left: 0, top: 0, width: W, height: H, transform: `scale(${kbZoom}) translateX(${kbX * W}px)` }}>
-                <MapView map={shot.geoMap} width={W} height={H} cast={cast} accessories={accessories} duration={shot.duration} seen={mapVisible} screen={{ width: OW, height: OH }} cards={shot.titleCards} />
+                <MapView map={shot.geoMap} width={W} height={H} cast={cast} accessories={accessories} duration={shot.duration} seen={mapVisible} screen={{ width: OW, height: OH }} cards={shot.titleCards} words={mapWords} />
               </div>
             ) : drawn ? (
               <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden" }}>
@@ -411,8 +429,7 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
         ? null
         : (shot.bubbles ?? []).map((b, i) => {
             const anchor = anchorOf(b.castId);
-            // In a Short the words wait for the window to reach their speaker (they floated over the set before).
-            const from = vertical ? Math.min(b.end - 1, windowArrival(aims, b.castId, b.start, fps, aimX)) : b.start;
+            const from = bubbleFrom(b);
             const bubble = from > b.start ? { ...b, start: from } : b;
             // A badge's words on the map (MapBuilder leaves room for them over the badge): smaller than a character's on a
             // wide frame, full size in a Short, on a dark plate so they read over the land and sea.

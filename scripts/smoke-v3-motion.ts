@@ -17,7 +17,8 @@ import { armyDots, blockDotCount, blockDots, crowdFigures, crowdGrid, DEFAULT_ME
 import { cloudShadowsAt, fieldLayout, smoothRiver, woodLayout } from "../remotion-v3/src/scene/mapNature";
 import { FOG_IN_S, FOG_LIFT_S, FOG_LIFT_SPREAD_S, fogBanksAt, MapFog } from "../remotion-v3/src/scene/MapFog";
 import { passShare, type TokenWay, waysSwap } from "../remotion-v3/src/scene/unitLayout";
-import { nameInFrame } from "../remotion-v3/src/scene/hudLayout";
+import { nameInFrame, wordsCover } from "../remotion-v3/src/scene/hudLayout";
+import { speechBox, speechLayout, speechText } from "../remotion-v3/src/scene/textWrap";
 import { applyMatrix, atlasCornerSeen, MAX_TILT_DEG, TILT_SHOT_PUSH, TILT_WORLD_PAST, tiltAt, tiltFit, tiltFor, tiltItems, tiltMatrix, tiltProject, tiltRoom, tiltSeen, tiltUnproject, uprightScale } from "../remotion-v3/src/scene/tilt";
 import { type V3CameraKey, type V3DrawnSet, type V3GeoMap, type V3Performer, type V3Shot, type V3Viseme, wallIsRing } from "../src/lib/v3/render/RenderPlanTypes";
 
@@ -1449,6 +1450,38 @@ async function main() {
     // Drawn: the markup carries a ship per member, in a column that really is behind its leader.
     const html = draw([{ ...turn, count: 3 }], 100);
     assert.equal((html.match(/#b3263a|#2e4a7d/g) ?? []).length > 0, true);
+  });
+
+  await scenario("Z5 a speaker's words over the map: names under them give way, labels move off them (Eiffel Tower Short, 30 Nov 2026, kalite-115: at 14 s Lustig's words were printed over a name on the map)", async () => {
+    const fs = await import("node:fs");
+    // A Short's badge words (full size, on a plate) over a badge in the frame's middle: the box SpeechBubble draws.
+    const anchor = { x: 540, top: 900, r: 44 };
+    const text = "Gentlemen, the city wants to sell the Eiffel Tower for scrap.";
+    const box = speechBox(speechText(text, "en"), anchor, 1080, 1920, mapBubbleSize(true), true);
+    const l = speechLayout(text, anchor, 1080, 1920, 1, true);
+    assert.ok(!l.under && box.y1 === anchor.top - l.tick && box.y0 < box.y1 && box.x0 < anchor.x && box.x1 > anchor.x, "over the badge, ending a tick above its top");
+    assert.equal(Math.round(box.y1 - box.y0), Math.round(l.lines * l.fs * 1.08 + 2 * l.pad.y), "as tall as its lines and plate");
+    // The room MapView kept over a speaking badge (280 px each side, 120 px up) did not hold a Short's words.
+    assert.ok(box.y1 - box.y0 > 120 || box.x1 - box.x0 > 560, `the words outgrow the old room: ${Math.round(box.x1 - box.x0)}×${Math.round(box.y1 - box.y0)}`);
+    // The layout is SpeechBubble's own, unchanged: a shout's capitals and size, the words under a badge near the top.
+    const shout = speechLayout(speechText("Sell it now!", "tr"), anchor, 1920, 1080, MAP_BUBBLE, true);
+    assert.ok(shout.shout && Math.abs(shout.fs - 64 * MAP_BUBBLE) < 1e-9 && speechText("şimdi sat!", "tr") === "ŞİMDİ SAT!", "a shout in capitals (Turkish dots kept), 64 px × size");
+    const top = speechLayout(text, { x: 540, top: 60, r: 44 }, 1080, 1920, 1, true);
+    assert.ok(top.under && top.bottom > 60 + 2.9 * 44, "near the top the words go under the badge");
+    // A name under the words gives way as they show; one beside them, or only grazed, stays.
+    const name = { x0: box.x0 + 20, x1: box.x0 + 220, y0: box.y0 + 10, y1: box.y0 + 50 };
+    assert.equal(wordsCover(name, [{ ...box, alpha: 1 }]), 1);
+    assert.equal(wordsCover(name, [{ ...box, alpha: 0.4 }]), 0.4, "fades with the words");
+    assert.equal(wordsCover({ x0: box.x1 + 10, x1: box.x1 + 200, y0: box.y0, y1: box.y0 + 40 }, [{ ...box, alpha: 1 }]), 0, "beside them: stays");
+    assert.equal(wordsCover({ x0: box.x1 - 5, x1: box.x1 + 195, y0: box.y0, y1: box.y0 + 40 }, [{ ...box, alpha: 1 }]), 0, "grazed by 2.5 %: stays");
+    assert.equal(wordsCover(name, []), 0);
+    // Wired: SpeechBubble draws through speechLayout; ShotView hands the words to the map; its names and labels ask them.
+    const overlays = fs.readFileSync("remotion-v3/src/scene/Overlays.tsx", "utf8");
+    const shot = fs.readFileSync("remotion-v3/src/scene/ShotView.tsx", "utf8");
+    const view = fs.readFileSync("remotion-v3/src/scene/MapView.tsx", "utf8");
+    assert.ok(overlays.includes("speechLayout(text, anchor, W, H, size, plate)") && !overlays.includes("SPEECH_MAX_W"), "SpeechBubble draws by speechLayout");
+    assert.ok(shot.includes("words={mapWords}") && shot.includes("speechBox(speechText(b.text, language)"), "ShotView passes the words' boxes to the map");
+    assert.ok(view.includes("...wordBoxes.filter(") && view.includes("underWords(text, size, cx, cy)") && view.includes("underWords(t.label, size, at.x, at.y)"), "labels avoid the words; names (nameShown, states) give way");
   });
 
   console.log(`V3 motion smoke: PASS (${scenarios} scenarios)`);

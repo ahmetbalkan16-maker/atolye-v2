@@ -6,7 +6,9 @@ import { DepthFilter, depthFilterId, depthShift, useDepthMap } from "./DepthFilt
 import { BUBBLE_FONT } from "./fonts";
 import { yer } from "./LayoutProbe";
 import { insertOpacity } from "./transitions";
-import { wrappedLines } from "./textWrap";
+import { speechLayout, speechText } from "./textWrap";
+
+export { isShout } from "./textWrap";
 
 /** Where a speaking character's head is on screen (after camera and shake), in output pixels. */
 export interface HeadAnchor {
@@ -19,15 +21,6 @@ export interface HeadAnchor {
   readonly neighbourX?: number;
 }
 
-const SPEECH_PX = 50;
-const SHOUT_PX = 64;
-const SPEECH_MAX_W = 760;
-
-/** A short exclamation is lettered as a shout: capitals, bigger. */
-export function isShout(text: string): boolean {
-  return /!\s*$/.test(text) && text.trim().split(/\s+/).length <= 8;
-}
-
 /**
  * The speaker's words floating over their head — white lettering with a heavy ink outline and a small tick
  * toward the speaker, no balloon (the reference channel's look). Pops in, leans away from the nearest other
@@ -37,36 +30,11 @@ export function SpeechBubble({ bubble, anchor, language, size = 1, plate = false
   const frame = useCurrentFrame();
   const { fps, width: W, height: H } = useVideoConfig();
   if (frame < bubble.start || frame >= bubble.end) return null;
-  // `size`: a badge's words on the map are lettered smaller, so they do not cover the battle.
-  const k = (Math.min(W, H) / 1080) * size;
   const pop = spring({ frame: frame - bubble.start, fps, config: { damping: 12, stiffness: 220, mass: 0.5 } });
   const out = interpolate(frame, [bubble.end - 5, bubble.end], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const shout = isShout(bubble.text);
-  // Turkish capitals keep their dots (ŞİMDİ, not ŞIMDI).
-  const text = shout ? bubble.text.toLocaleUpperCase(language === "tr" ? "tr-TR" : "en-US") : bubble.text;
-  const fs = (shout ? SHOUT_PX : SPEECH_PX) * k;
-  const stroke = (shout ? 13 : 11) * k;
-  const charW = fs * (shout ? 0.6 : 0.52);
-  const guess = Math.max(1, Math.ceil((text.length * charW) / (SPEECH_MAX_W * k)));
-  const w = Math.min(SPEECH_MAX_W * k, (text.length * charW) / guess + 24 * k);
-  // The lines the words really break into at that width (a long word does not split): the guess from the letter count
-  // was one short for "WHY IS THAT DESTROYER DANGEROUSLY CLOSE?!" and the top line stood above the frame (12 Nov 2026).
-  const lines = Math.max(guess, wrappedLines(text, w, charW));
-  const tick = 30 * k;
-  const lean = anchor.neighbourX === undefined ? 0 : anchor.neighbourX < anchor.x ? 0.18 : -0.18;
-  const margin = 30 * k;
-  const left = Math.min(W - margin - w, Math.max(margin, anchor.x - w / 2 + lean * w));
-  // `plate`: words over the map stand on a dark see-through plate (owner, 11 Nov 2026: thin white words on the land and
-  // sea could not be read), padded outwards so the lines break as before.
-  const pad = { x: 16 * k, y: 6 * k };
-  const textH = lines * fs * 1.08 + (plate ? 2 * pad.y : 0);
-  // A badge near the top of the map has no room for its words above it: they go under the badge and its name ribbon
-  // (pushed down to the frame's edge they covered the badge itself — Guadalcanal's "Well, there goes my ride home.",
-  // 48 % of Abe's badge, 12 Nov 2026).
-  const under = plate && anchor.top - tick - textH < margin;
-  const badgeFoot = anchor.top + 2.9 * anchor.r;
-  const bottom = under ? Math.min(H - margin, badgeFoot + tick + textH) : Math.max(margin + lines * fs * 1.1, anchor.top - tick);
-  const tickX = Math.min(left + w - 30 * k, Math.max(left + 30 * k, anchor.x + lean * w * 0.3));
+  const text = speechText(bubble.text, language);
+  // The layout as numbers (speechLayout), so the map's names under the words measure the same box.
+  const { k, shout, fs, stroke, w, tick, left, pad, textH, under, badgeFoot, bottom, tickX } = speechLayout(text, anchor, W, H, size, plate);
   const tickPath = under
     ? `M${tickX - 8 * k} ${bottom - textH - 4 * k} L${anchor.x + (tickX - anchor.x) * 0.25} ${badgeFoot + 4 * k}`
     : `M${tickX - 8 * k} ${bottom + 4 * k} L${anchor.x + (tickX - anchor.x) * 0.25} ${bottom + tick - 4 * k}`;

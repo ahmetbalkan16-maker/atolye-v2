@@ -10,7 +10,7 @@ import { CAMERA_MOVE_S, cameraAt } from "./mapCamera";
 import { BattleBursts, UnitTokens } from "./MapUnits";
 import { CloseGround } from "./MapCloseGround";
 import { BadgeCross, crossedFilter, MapMarks } from "./MapMarks";
-import { badgeEdgeFits, badgeExtent, type HudCards, hudBoxes, labelSpot, nameInFrame } from "./hudLayout";
+import { badgeEdgeFits, badgeExtent, type HudCards, hudBoxes, labelSpot, nameInFrame, wordsCover } from "./hudLayout";
 import { MapVehicles } from "./MapVehicles";
 import { SiegeSmoke, SiegeWorks } from "./MapSiege";
 import { MapNight } from "./MapNight";
@@ -232,9 +232,10 @@ export { cameraAt };
  */
 /**
  * `seen`: the part of this picture (screen px) that ends up in the frame (ShotView's push and set camera; a Short's
- * window); `screen`: that frame's size, when it is not this picture's (a Short).
+ * window); `screen`: that frame's size, when it is not this picture's (a Short). `words`: the speech bubbles over the
+ * map now, on this picture (its px, like `seen`; `alpha` how far each is shown): names under them give way.
  */
-type MapViewProps = { map: V3GeoMap; width: number; height: number; cast?: ReadonlyMap<string, V3CastMember>; accessories?: AccessoryIndex; duration?: number; seen?: { x0: number; y0: number; x1: number; y1: number }; screen?: { width: number; height: number }; cards?: HudCards };
+type MapViewProps = { map: V3GeoMap; width: number; height: number; cast?: ReadonlyMap<string, V3CastMember>; accessories?: AccessoryIndex; duration?: number; seen?: { x0: number; y0: number; x1: number; y1: number }; screen?: { width: number; height: number }; cards?: HudCards; words?: readonly { x0: number; y0: number; x1: number; y1: number; alpha: number }[] };
 
 /**
  * One of a tilted map's two layers (owner's trial, 12 Nov 2026): the ground — the terrain, the states, the woods, the
@@ -269,7 +270,7 @@ export function MapView(props: MapViewProps) {
   );
 }
 
-function MapPicture({ map, width: W, height: H, cast, accessories, duration, seen, screen, cards, tilt }: MapViewProps & { tilt?: TiltPass }) {
+function MapPicture({ map, width: W, height: H, cast, accessories, duration, seen, screen, cards, words, tilt }: MapViewProps & { tilt?: TiltPass }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -524,8 +525,25 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
   // printed over them (labelSpot). A speaking badge's words float just over its ring (ShotView's SpeechBubble at
   // MAP_BUBBLE size): room for two lines there too (Waterloo: "74,326 men" pushed off the date stamp met "Stay off the grass.").
   const screenMarks = overlays.map((o) => ({ x0: cam.x + (o.x0 - W / 2) / cam.zoom, x1: cam.x + (o.x1 - W / 2) / cam.zoom, y0: cam.y + (o.y0 - H / 2) / cam.zoom, y1: cam.y + (o.y1 - H / 2) / cam.zoom }));
+  // The speakers' words over the map now (ShotView's bubbles), in world px like the screen marks: a name under them gives
+  // way (wordsCover) and a unit's or battle's label moves off them (Eiffel Tower Short, 30 Nov 2026: at 14 s the words
+  // were printed over a name on the map; the room kept over a speaking badge did not reach a Short's full-size words).
+  const wordBoxes = (words ?? []).filter((w) => w.alpha > 0).map((w) => {
+    const c = tilt ? tiltSeen(tilt.t, w).cover : w;
+    return { x0: cam.x + (c.x0 - W / 2) / cam.zoom, x1: cam.x + (c.x1 - W / 2) / cam.zoom, y0: cam.y + (c.y0 - H / 2) / cam.zoom, y1: cam.y + (c.y1 - H / 2) / cam.zoom, alpha: w.alpha };
+  });
+  // A name's box from its centre and letters (as the names are written), for the words over it.
+  const nameBox = (text: string, size: number, cx: number, cy: number) => {
+    const lines = labelLines(text.toLocaleUpperCase("en-US"));
+    const f = room(cx, cy);
+    const hw = ((Math.max(...lines.map((l) => l.length)) * (relief ? 0.58 : 0.78) * size * k) / 2) * f.fx;
+    const hh = ((lines.length * size * (relief ? 0.98 : 1.1) * k) / 2) * f.fy;
+    return { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+  };
+  const underWords = (text: string, size: number, cx: number, cy: number) => (wordBoxes.length ? 1 - wordsCover(nameBox(text, size, cx, cy), wordBoxes) : 1);
   const labelAvoid = [
     ...screenMarks,
+    ...wordBoxes.filter((w) => w.alpha > 0.05),
     ...badgePlaces
       .filter((p) => p.alpha > 0.05)
       .flatMap((p) => {
@@ -564,7 +582,8 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
     const inX = Math.max(0, Math.min(cx + hw, row.x1) - Math.max(cx - hw, row.x0));
     const inY = Math.max(0, Math.min(cy + hh, shownWorld.y1) - Math.max(cy - hh, shownWorld.y0));
     const cut = area > 0 ? 1 - (inX * inY) / area : 0;
-    const edge = Math.max(0, 1 - cut * 4);
+    // Under a speaker's words too, as they show (wordsCover).
+    const edge = Math.max(0, 1 - cut * 4) * underWords(text, size, cx, cy);
     if (edge <= 0 || !badgePlaces.length) return edge;
     let give = 0;
     for (const p of badgePlaces) {
@@ -834,7 +853,10 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
           const size = relief ? (t.labelSize ?? 46) : 46;
           const at = keepNameInside(t.label, t.labelX, t.labelY, size);
           if (!at) return null;
-          return U(at.x, at.y, <g key={`tl${i}`}>{relief ? stateLabel(t.label, at.x, at.y, size, a) : label(t.label, at.x, at.y, 46, a)}</g>);
+          // Giving way to a speaker's words over it (underWords).
+          const shown = a * underWords(t.label, size, at.x, at.y);
+          if (shown <= 0) return null;
+          return U(at.x, at.y, <g key={`tl${i}`}>{relief ? stateLabel(t.label, at.x, at.y, size, shown) : label(t.label, at.x, at.y, 46, shown)}</g>);
         })}
         {/* Lines the story is about (the Rubicon, a wall): a soft glow and a bright core drawing along, then the name. */}
         {(map.lines ?? []).map((ln, i) => {
@@ -871,7 +893,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
                   const p = along(part, (j + 0.5) / Math.max(2, Math.round(links / 6)));
                   return <rect key={`f${j}`} x={p.x - 5 * k} y={p.y - 3.5 * k + Math.sin(frame * 0.12 + j) * 1.2 * k} width={10 * k} height={7 * k} rx={2 * k} fill="#8a5a2b" stroke="#2b1d10" strokeWidth={1.5 * k} />;
                 })}
-                {grow > 0.6 ? ((n) => (n.alpha > 0 ? U(n.x, n.y, <g transform={`translate(${n.x} ${n.y})`}>{markLabel(ln.label, 30, Math.min(1, (grow - 0.6) / 0.3) * n.alpha)}</g>) : null))(keepName(ln.label, 30, mid.x, mid.y, ln.labelSpot?.x ?? c.x, ln.labelSpot?.y ?? c.y)) : null}
+                {grow > 0.6 ? ((n) => (n.alpha > 0 ? U(n.x, n.y, <g transform={`translate(${n.x} ${n.y})`}>{markLabel(ln.label, 30, Math.min(1, (grow - 0.6) / 0.3) * n.alpha * underWords(ln.label, 30, n.x, n.y))}</g>) : null))(keepName(ln.label, 30, mid.x, mid.y, ln.labelSpot?.x ?? c.x, ln.labelSpot?.y ?? c.y)) : null}
               </g>
             );
           }
@@ -880,7 +902,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
               {G(<path d={d} fill="none" stroke={ln.color} strokeOpacity={0.35 * pulse} strokeWidth={26 * k} strokeLinecap="round" strokeLinejoin="round" style={{ filter: `blur(${6 * k}px)` }} />)}
               {G(<path d={d} fill="none" stroke={ln.color} strokeWidth={7 * k} strokeLinecap="round" strokeLinejoin="round" />)}
               {G(<path d={d} fill="none" stroke="#fffbe6" strokeWidth={2.5 * k} strokeLinecap="round" strokeLinejoin="round" />)}
-              {grow > 0.6 ? ((n) => (n.alpha > 0 ? U(n.x, n.y, <g transform={`translate(${n.x} ${n.y})`}>{markLabel(ln.label, 34, Math.min(1, (grow - 0.6) / 0.3) * n.alpha)}</g>) : null))(keepName(ln.label, 34, mid.x, mid.y, ln.labelSpot?.x ?? c.x, ln.labelSpot?.y ?? c.y)) : null}
+              {grow > 0.6 ? ((n) => (n.alpha > 0 ? U(n.x, n.y, <g transform={`translate(${n.x} ${n.y})`}>{markLabel(ln.label, 34, Math.min(1, (grow - 0.6) / 0.3) * n.alpha * underWords(ln.label, 34, n.x, n.y))}</g>) : null))(keepName(ln.label, 34, mid.x, mid.y, ln.labelSpot?.x ?? c.x, ln.labelSpot?.y ?? c.y)) : null}
             </g>
           );
         })}
@@ -961,7 +983,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
             return (
               <g key={`r${i}`} opacity={gone}>
                 {shape && !upright ? <path d={shape} fill={ar.color} fillOpacity={0.3} stroke={ar.color} strokeWidth={4.5 * k} strokeDasharray={`${16 * k} ${10 * k}`} strokeDashoffset={-frame * 1.2 * k} strokeLinejoin="round" style={{ filter: `drop-shadow(0 ${2 * k}px ${3 * k}px rgba(0,0,0,0.55))` }} /> : null}
-                {ar.label && draw < 0.5 ? U(ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k, <g transform={`translate(${ar.labelX ?? mid.x} ${ar.labelY ?? mid.y - 40 * k})`}>{markLabel(ar.label, 28)}</g>) : null}
+                {ar.label && draw < 0.5 ? U(ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k, <g transform={`translate(${ar.labelX ?? mid.x} ${ar.labelY ?? mid.y - 40 * k})`}>{markLabel(ar.label, 28, underWords(ar.label, 28, ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k))}</g>) : null}
               </g>
             );
           }
@@ -982,7 +1004,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
             return (
               <g key={`r${i}`} opacity={gone}>
                 {shape && !upright ? <path d={shape} fill={ar.color} fillOpacity={0.82} stroke="rgba(40,8,12,0.85)" strokeWidth={3 * k} strokeLinejoin="round" style={{ filter: `drop-shadow(0 ${3 * k}px ${4 * k}px rgba(0,0,0,0.5))` }} /> : null}
-                {ar.label && draw < 0.5 ? U(ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k, <g transform={`translate(${ar.labelX ?? mid.x} ${ar.labelY ?? mid.y - 40 * k})`}>{markLabel(ar.label, 32)}</g>) : null}
+                {ar.label && draw < 0.5 ? U(ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k, <g transform={`translate(${ar.labelX ?? mid.x} ${ar.labelY ?? mid.y - 40 * k})`}>{markLabel(ar.label, 32, underWords(ar.label, 32, ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k))}</g>) : null}
               </g>
             );
           }
@@ -991,7 +1013,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
               <path d={d} fill="none" stroke={INK} strokeWidth={24 * k} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={draw} />
               <path d={d} fill="none" stroke={ar.color} strokeWidth={14 * k} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={draw} />
               {draw < 0.02 ? <path transform={`translate(${last.x} ${last.y}) rotate(${ang})`} d={`M${22 * k} 0 L${-24 * k} ${-28 * k} L${-12 * k} 0 L${-24 * k} ${28 * k} Z`} fill={ar.color} stroke={INK} strokeWidth={5 * k} strokeLinejoin="round" /> : null}
-              {ar.label && draw < 0.5 ? U(ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k, <g transform={`translate(${ar.labelX ?? mid.x} ${ar.labelY ?? mid.y - 40 * k})`}>{markLabel(ar.label, 32)}</g>) : null}
+              {ar.label && draw < 0.5 ? U(ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k, <g transform={`translate(${ar.labelX ?? mid.x} ${ar.labelY ?? mid.y - 40 * k})`}>{markLabel(ar.label, 32, underWords(ar.label, 32, ar.labelX ?? mid.x, ar.labelY ?? mid.y - 40 * k))}</g>) : null}
             </g>
           );
         })}

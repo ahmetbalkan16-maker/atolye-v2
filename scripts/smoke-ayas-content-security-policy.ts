@@ -176,7 +176,9 @@ async function main(): Promise<void> {
     const svgRoute = fs.readFileSync(path.join(REPO_ROOT, "app", "api", "assets", "images", "[slug]", "[fileName]", "route.ts"), "utf8");
     assert.match(svgRoute, /"default-src 'none'; style-src 'unsafe-inline'; sandbox"/);
     const send = fs.readFileSync(path.join(REPO_ROOT, "node_modules", "next", "dist", "server", "send-response.js"), "utf8");
-    assert.ok(send.includes("const isHeaderPresent = typeof res.getHeader(name) !== 'undefined';"), "Next still keeps a header the middleware set");
+    // Next only appends a route's header when the middleware did not already set it; the guard's spelling moved from
+    // `typeof res.getHeader(name) !== 'undefined'` (≤16.4) to `res.hasHeader(name)` (16.5), so match the guard, not a line.
+    assert.ok(/const isHeaderPresent = /.test(send) && /\|\| !isHeaderPresent\)/.test(send), "Next still keeps a header the middleware set");
   });
 
   await scenario("middleware: a policy header sent by the client never reaches Next (it would choose the nonce)", async () => {

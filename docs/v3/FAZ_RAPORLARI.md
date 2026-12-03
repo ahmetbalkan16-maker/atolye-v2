@@ -710,3 +710,15 @@ kullansın ve hem öğrenmesi hızlansın hem de Claude olmadan yazabilecek duru
 - Uzunluk açığının kendisi zaten 78a07007 ile çözülmüştü (bandın çok altındaki senaryoda uzunluk kazanır).
 - Doğrulama: `smoke-v3-script` P1 senaryosu (saf istekler + writeScript'in uzunluk turu istemi ve günlük); `tsc` ve
   lint 0/0. Smoke çalıştırması bu oturumda onay istedi, stüdyonun kontrollerine kaldı.
+
+### Kalite: haritadaki adlar konuşma balonunun altında kalmaz (30 Kasım 2026, Kalite beyninin önerisi, kalite-115)
+
+- Eyfel Kulesi Short'unda (s1-map-hook, 14. sn) Lustig'in sözleri haritadaki bir adın üstüne basıldı. Harita adları
+  yalnız rozetin kendi kutusundan kaçıyordu; konuşan rozetin üstünde ayrılan yer (280 px × 120 px) Short'un tam boy,
+  plakalı sözlerini tutmuyordu, sahnedeki karakterin harita üstündeki sözleri hiç sayılmıyordu.
+- Balonun yerleşimi artık saf bir hesap (`textWrap.speechLayout`/`speechBox`; `SpeechBubble` aynısını çizer).
+  `ShotView` harita çekiminde görünen her balonun kutusunu haritanın kendi resmine çevirip `MapView`'a verir (`words`);
+  devlet, şehir, yakın harita, ok ve çizgi adları balonun altında kalınca balonla birlikte söner (`hudLayout.wordsCover`,
+  adın %10'undan fazlası), birim ve savaş etiketleri balondan kayar (`labelAvoid`). Balonsuz kare eskisi gibi çizilir.
+- Doğrulama: `smoke-v3-motion` Z5; kök ve remotion `tsc`, lint 0/0. Smoke çalıştırması bu oturumda onay istedi,
+  stüdyonun kontrollerine kaldı.

@@ -2826,6 +2826,23 @@ async function main() {
     assert.deepEqual(toldActs("The last emperor fights on.", [{ id: "constantine-xi", ad: "Constantine XI" }]), []);
   });
 
+  await scenario("O34e Eiffel Tower con Short (story 0–2/10): a sale, a con, an escape, a return and an arrest are acted by the named; earlier verbs keep their act; \"a fool\", \"in return\", \"forged an alliance\" and \"satır\" are not", () => {
+    const cast = [{ id: "lustig", ad: "Victor Lustig" }, { id: "poisson", ad: "André Poisson" }];
+    const acts = (text: string) => toldActs(text, cast).map((a) => [a.karakter, a.jest, a.duygu]);
+    // The measured lines.
+    assert.deepEqual(acts("Lustig returns to Paris to sell the Tower again. This time, someone calls the police."), [["lustig", "isaret_et", "sinsi"]]);
+    assert.deepEqual(acts("Poisson pays about 70,000 francs, bribe included. Lustig vanishes to Austria."), [["poisson", "kutla", "mutlu"], ["lustig", "el_salla", "sinsi"]], "the payment keeps its earlier act");
+    // Other forms, English and Turkish.
+    for (const [text, jest] of [["Lustig sold the Eiffel Tower twice.", "isaret_et"], ["Lustig swindled the dealers.", "isaret_et"], ["Lustig tricked the dealers.", "isaret_et"], ["Lustig escaped to Austria.", "el_salla"], ["Lustig slipped away.", "el_salla"],
+      ["Lustig was arrested in New York.", "sasir"], ["Lustig came back to Paris.", "isaret_et"], ["Lustig kuleyi sattı.", "isaret_et"], ["Lustig hurdacıları dolandırdı.", "isaret_et"], ["Lustig Avusturya'ya kaçtı.", "el_salla"], ["Lustig tutuklandı.", "sasir"], ["Lustig Paris'e geri döndü.", "isaret_et"]] as const) {
+      assert.deepEqual(toldActs(text, cast).map((a) => a.jest), [jest], text);
+    }
+    // A noun, a bargain, a pact and a line of text act nothing.
+    for (const text of ["Lustig was no fool.", "Poisson wanted prestige in return to his town.", "Lustig forged an alliance with Dapper Dan.", "Lustig bir satır yazdı.", "Poisson visited the Acropolis.", "Lustig knew the tricks of the trade."]) {
+      assert.deepEqual(acts(text), [], text);
+    }
+  });
+
   await scenario("O32 a Short's vertical window: holds the lead while no one speaks, glides to a speaker, back to the lead after a pause; the name tag waits for it", () => {
     const fps = 30;
     const turns = [{ castId: "a", start: 60, end: 120 }, { castId: "b", start: 130, end: 190 }, { castId: "b", start: 200, end: 230 }, { castId: "a", start: 400, end: 450 }];
