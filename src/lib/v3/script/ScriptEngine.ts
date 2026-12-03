@@ -17,6 +17,7 @@ import { fixFieldLimits, normalizeDraft } from "./DraftNormalizer";
 import { directBattleMaps, keepOpeningOnMap, livenStillMaps, mapProblems, markMapPictures, shareProblems, SHORT_SHARES_FROM_S } from "./MapRules";
 import { isLongForm, writeLongScript } from "./LongForm";
 import { factCheckPrompt, isShortBrief, lengthPrompt, orderFidelityPrompt, repairPrompt, type ScriptBrief, type ScriptLanguage, type SourceBank, supportCheckPrompt, wordBudget, writingPrompt } from "./ScriptPrompts";
+import { briefMapMode } from "./CategoryPrompts";
 import { type V3Budget, V3BudgetError, type V3ModelChoice } from "./V3Budget";
 
 /**
@@ -671,7 +672,9 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
   const writerUsed = first.used;
   // A Short of half a minute or more is asked its own shares (map ~70%); a shorter one is not asked any.
   const shortShares = isShorts(brief.hedefSureSn) && brief.hedefSureSn >= SHORT_SHARES_FROM_S;
-  const rules = input.onLand ? { onLand: input.onLand } : {};
+  // The category's map mode (recipe `harita.kullan`): only war asks for the map share, the first-lines map and every route drawn.
+  const mapMode = briefMapMode(brief);
+  const rules = { ...(input.onLand ? { onLand: input.onLand } : {}), mode: mapMode };
   // `problems` make a script unusable; `quality` (the map rules) is asked for in the same repair rounds, but a script
   // that is valid is never lost over it.
   const check = (text: string): { value?: unknown; validation?: EpisodeValidation; problems: string[]; quality: string[] } => {
@@ -692,7 +695,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // A Short's opening (the hook, the line after it, the first action) is asked first, beside errors too (openingProblems).
     const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
     const opening = shortShares ? draftOpeningProblems(value) : longRecipe ? draftLongOpeningProblems(value, longRecipe) : [];
-    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
+    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares, mapMode), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
   };
   let raw = first.result.content;
   let state = check(raw);
@@ -781,7 +784,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // A longer script that loses what the map rules won is no better: they are not asked again after these rounds.
     const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
     const opening = shortShares ? openingProblems(written).length : longRecipe ? longOpeningProblems(written, longRecipe).length : 0;
-    const before = mapProblems(written, rules).length + shareProblems(written, shortShares).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + slopProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
+    const before = mapProblems(written, rules).length + shareProblems(written, shortShares, mapMode).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + slopProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
     // A longer script that brings an opening fault back is not taken while the script is near its band (23 Nov 2026).
     const openingAfter = revised.quality.filter((q) => OPENING_ASK.test(q));
     if (openingAfter.length > opening && spokenWords(written) >= targetWords * band[0] * FAR_SHORT_SHARE) {
@@ -818,7 +821,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
   for (const fix of crowded.fixes) input.log?.(`  senaryo: ${fix}`);
   if (crowded.episode !== written) written = crowded.episode;
   // A Short's map scene still without its picture line gets its first narrator line (owner, 11 Nov 2026).
-  const onMap = keepOpeningOnMap(written, brief.hedefSureSn);
+  const onMap = keepOpeningOnMap(written, brief.hedefSureSn, mapMode);
   for (const fix of onMap.fixes) input.log?.(`  senaryo: ${fix}`);
   if (onMap.episode !== written) written = onMap.episode;
   const pictured = markMapPictures(written, brief.hedefSureSn);

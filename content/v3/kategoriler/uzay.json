@@ -11,12 +11,53 @@
     "video": "Görevin en riskli ya da şaşırtıcı doğrulanmış görüntüsüyle aç. Başlığı ilk cümlede tekrarlama; ilk cümle mürettebatın, aracın ya da görevin karşı karşıya olduğu somut riski kurar. Görev çizelgesini, hedefi ve teknik bağlamı sonra açıkla; genel galaksi fonu kullanma.",
     "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan gerçek görevdeki yakın tehlikeyi, arızayı ya da sonucun belirsizliğini somutlaştırır. İlk karede gerçek görev fotoğrafı, arşiv görüntüsü ya da doğrulanmış araç görünür; ilk 3 saniyede anlamlı bir kamera hareketi, kesme veya görev ayrıntısının açığa çıkışı olsun. Fırlatma, kenetlenme, dönüş veya arızanın gerçek hamlesi en geç 8. saniyede gösterilir; harita ve genel galaksi görüntüsü kullanma."
   },
-  "sahneTarifi": "Gerçek uzay görüntüsüyle açılır. Görüntü + ölçek + sahne.",
+  "sahneTarifi": "Gerçek uzay görüntüsüyle açılır; görüntü + ölçek + sahne. Sürenin ~%45'i karakterli sahneler (kontrol odası, kabin), ~%40'ı gerçek NASA/ESA görüntüsü, ~%15'i bilgi kartı (ölçek karşılaştırma, geri sayım, yörünge adımları). Harita ve genel galaksi görüntüsü yok.",
+  "humorDose": "medium",
+  "structures": [
+    {
+      "name": "real-image-then-scale",
+      "tr": "1) Kanca: gerçek görev görüntüsü ve somut risk satırı. 2) 'guc' kartı: ölçek karşılaştırması (mesafe ya da boyut, tanıdık bir şeye karşı). 3) Kontrol odası sahnesi: sorun ortaya çıkar, karakterler kuru bir espriyle gerilimi taşır. 4) Mürettebat ya da araç sahnesi: çözüm adım adım; bir 'sayac' geri sayım ya da hava/süre. 5) Gerçek görüntüyle sonucun açığa çıkışı ('gorseller', NASA/ESA). 6) 'liste' kartı: görevin geride bıraktığı. 7) Kapanış.",
+      "en": "1) Hook: the real mission image and a line of concrete risk. 2) A 'guc' card: a scale comparison (a distance or a size against something familiar). 3) The control-room scene: the problem appears and the characters carry the tension with dry humour. 4) The crew or vehicle scene: the fix step by step; a 'sayac' counts down time, air or distance. 5) The result revealed in a real image ('gorseller', NASA/ESA). 6) A 'liste' card: what the mission left behind. 7) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the real mission image…","gorseller":[{"satir":0,"en":"…NASA image…"}]},
+        {"id":"s2-olcek","sure_hedef":12,"mekan":"…how big, how far…","bilgi_kartlari":[{"tur":"guc","satir":1}]},
+        {"id":"s3-kontrol","sure_hedef":20,"mekan":"…mission control…"},
+        {"id":"s4-cozum","sure_hedef":24,"mekan":"…the crew or the vehicle…","bilgi_kartlari":[{"tur":"sayac","satir":2}]},
+        {"id":"s5-sonuc","sure_hedef":14,"mekan":"…the result…","gorseller":[{"satir":1,"en":"…NASA image…"}]},
+        {"id":"s6-miras","sure_hedef":10,"mekan":"…what it left…","bilgi_kartlari":[{"tur":"liste","satir":1}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "countdown-timeline",
+      "tr": "Hikâye görev saatine göre ilerler. 1) Kanca: gerçek görüntü ve 'T+55 saat' gibi bir 'yer_tarih' kartı. 2) Her sahne bir görev saatidir ve kendi 'yer_tarih' kartını taşır; mürettebat ve yer ekibi dönüşümlü. 3) Ortada bir 'sema' kartı: yolun adımları (Dünya, Ay, dönüş) sırayla. 4) Kriz sahnesi: 'sayac' ile kalan süre ya da hava. 5) Dönüş: gerçek fotoğraf ('gorseller'). 6) 'guc' kartı: görevin ölçeği. 7) Kapanış.",
+      "en": "The story runs by mission clock. 1) Hook: the real image and a 'yer_tarih' card such as 'T+55 hours'. 2) Each scene is one mission hour and carries its own 'yer_tarih' card; crew and ground team alternate. 3) In the middle a 'sema' card: the steps of the route (Earth, Moon, return) in order. 4) The crisis scene: a 'sayac' counts the time or air left. 5) The return: a real photograph ('gorseller'). 6) A 'guc' card: the scale of the mission. 7) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":8,"mekan":"…the real image…","yazi_karti":[{"metin":"T+55 hours","stil":"yer_tarih"}],"gorseller":[{"satir":0,"en":"…NASA image…"}]},
+        {"id":"s2-saat1","sure_hedef":16,"mekan":"…mission hour one, the crew…","yazi_karti":[{"metin":"T+56 hours","stil":"yer_tarih"}]},
+        {"id":"s3-yol","sure_hedef":14,"mekan":"…the route…","bilgi_kartlari":[{"tur":"sema","satir":1}]},
+        {"id":"s4-saat2","sure_hedef":16,"mekan":"…mission hour two, the ground team…","yazi_karti":[{"metin":"T+58 hours","stil":"yer_tarih"}]},
+        {"id":"s5-kriz","sure_hedef":20,"mekan":"…the crisis…","bilgi_kartlari":[{"tur":"sayac","satir":2}]},
+        {"id":"s6-donus","sure_hedef":14,"mekan":"…the return…","gorseller":[{"satir":1,"en":"…NASA image…"}],"bilgi_kartlari":[{"tur":"guc","satir":0}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    }
+  ],
+  "en": {
+    "opening": {
+      "summary": "In the first frame, a real mission image with the vehicle or result it concerns; NASA/ESA sources preferred. No generic galaxy picture and no map.",
+      "video": "Open on the mission's riskiest or most surprising verified image. Do not repeat the title in the first sentence; the first sentence sets up the concrete risk facing the crew, the vehicle or the mission. Explain the mission schedule, the goal and the technical background afterwards; use no generic galaxy backdrop.",
+      "shorts": "The question stays on screen as the title from the first frame; the first spoken line, without repeating the question, makes the close danger, the failure or the uncertainty of the outcome in the real mission concrete. A real mission photograph, archive image or verified vehicle is in the first frame; within 3 seconds a meaningful camera move, cut or reveal of a mission detail happens. The real action of the launch, docking, return or failure shows by 8 seconds at the latest; use no map and no generic galaxy image."
+    },
+    "sceneRecipe": "Opens on a real space image; image plus scale plus scene. About 45% character scenes (a control room, a cabin), about 40% real NASA/ESA imagery, about 15% info cards (a scale comparison, a countdown, the steps of an orbit). No map scene and no generic galaxy backdrop.",
+    "imageSourceNote": "NASA (public domain) and ESA (CC BY-SA IGO, credit given) mission images; never a generic galaxy backdrop.",
+    "toneNote": "Awe first — the 'wow' moment lands before the joke; then crew banter and understatement under pressure. Facts, numbers and times exact."
+  },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
-  "gorsel": { "kaynakOnceligi": ["NASA", "ESA"], "taninirlik": true, "gorselKaynakNotu": "Uzay: NASA (kamu malı), ESA (CC BY-SA IGO, atıf)" },
-  "kartlar": ["ölçek karşılaştırma", "yörünge çizimi"],
-  "gecisler": ["kesme"],
-  "muzikRuhHali": "hayranlık",
+  "gorsel": { "kaynakOnceligi": ["nasa", "esa"], "taninirlik": true, "gorselKaynakNotu": "Uzay: NASA (kamu malı), ESA (CC BY-SA IGO, atıf)" },
+  "kartlar": ["guc", "sayac", "liste"],
+  "gecisler": ["cozul", "kes"],
+  "muzikRuhHali": "calm",
   "kapakStili": "uzay-goruntulu",
   "kaliteOlcutleri": {
     "ilkDonus": "yörünge/varış",

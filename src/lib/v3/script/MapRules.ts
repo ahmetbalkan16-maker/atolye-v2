@@ -9,13 +9,17 @@ import { mapActionLines } from "../maps/MapBuilder";
 import { isSiegeMap, shipLacks, siegeMapLacks, siegePlaceKey } from "../maps/SiegeMap";
 import { ambushMapLacks, fogLacks } from "../maps/AmbushMap";
 import { type LandTest, unitsOnWater } from "../maps/LandUnits";
+import type { MapMode } from "../research/CategoryRecipe";
 
 /**
  * What the map rules may look at besides the episode: `onLand` — the map's land test on [lon, lat] (Natural Earth's land
- * and lakes at script time; ScriptEngineInput.onLand). Without it no unit is asked off the water.
+ * and lakes at script time; ScriptEngineInput.onLand). Without it no unit is asked off the water. `mode` — the category's
+ * map mode (research/CategoryRecipe.mapModeOf); absent is war, the studio's old behaviour: only war asks that every voyage,
+ * march or crossing be drawn on a map.
  */
 export interface MapRuleContext {
   readonly onLand?: LandTest;
+  readonly mode?: MapMode;
 }
 
 /**
@@ -244,9 +248,10 @@ export const OPENING_PICTURE_FLOOR = 2;
  * Moves a Short's opening picture off the question and the stakes line (OPENING_PICTURE_FLOOR): to the scene's first
  * narrator line from there on, else the mark is dropped (another scene can carry the picture). Logged as a fix.
  */
-export function keepOpeningOnMap(episode: Episode, targetS: number): { episode: Episode; fixes: string[] } {
+export function keepOpeningOnMap(episode: Episode, targetS: number, mode: MapMode = "war"): { episode: Episode; fixes: string[] } {
   const s = episode.sahneler[0];
-  if (!isShorts(targetS) || !s?.harita?.merkez || s.ara_goruntu_satir === undefined || s.ara_goruntu_satir >= OPENING_PICTURE_FLOOR) return { episode, fixes: [] };
+  // Only a war opens on its map (owner, 30 Nov 2026, the Eiffel Short): a category with its own opening picture keeps it on the first lines.
+  if (mode !== "war" || !isShorts(targetS) || !s?.harita?.merkez || s.ara_goruntu_satir === undefined || s.ara_goruntu_satir >= OPENING_PICTURE_FLOOR) return { episode, fixes: [] };
   const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
   const satir = s.satirlar.findIndex((l, i) => i >= OPENING_PICTURE_FLOOR && !visible.has(l.karakter));
   const moved = { ...s };
@@ -267,9 +272,11 @@ export function pictureMoments(episode: Episode): number {
 /**
  * The owner's shares for a long video (23 Oct 2026, after DFT Tarih): ~75–80% map, ~15% stick figures, 6–10% period
  * pictures. Asked of each chapter of a long episode (two minutes or so): too much of it on the stage, or a mostly-map
- * chapter with no picture moment marked. A Short (`shorts`) is asked its own share (SHORT_MAP_SHARE).
+ * chapter with no picture moment marked. A Short (`shorts`) is asked its own share (SHORT_MAP_SHARE). Both map shares are
+ * war's: a `mode` other than war (a category whose recipe makes maps optional or forbids them) is never asked to put the
+ * story on a map, only for its real pictures.
  */
-export function shareProblems(episode: Episode, shorts = false): string[] {
+export function shareProblems(episode: Episode, shorts = false, mode: MapMode = "war"): string[] {
   const scenes = Array.isArray(episode?.sahneler) ? episode.sahneler : [];
   const total = scenes.reduce((a, s) => a + (s.sure_hedef ?? 0), 0);
   const map = scenes.filter((s) => s.harita?.merkez);
@@ -279,19 +286,24 @@ export function shareProblems(episode: Episode, shorts = false): string[] {
     const share = 1 - onStage / total;
     const pct = Math.round(share * 100);
     const aim = Math.round(SHORT_MAP_SHARE.aim * 100);
-    if (share < SHORT_MAP_SHARE.min) return [`map scenes take ${pct}% of this Short (aim ~${aim}%): open on the question over the map and tell it on the map — a few seconds of the wider map for where it happens, then the close map where it happens (ships sail, tokens close in and fall, arrows strike, line by line; a character's quip from their badge) — with at most one short character scene (about 8 s) for the payoff — SHARES OF A SHORT`];
+    if (mode === "war" && share < SHORT_MAP_SHARE.min) return [`map scenes take ${pct}% of this Short (aim ~${aim}%): open on the question over the map and tell it on the map — a few seconds of the wider map for where it happens, then the close map where it happens (ships sail, tokens close in and fall, arrows strike, line by line; a character's quip from their badge) — with at most one short character scene (about 8 s) for the payoff — SHARES OF A SHORT`];
     // Real period pictures (owner, 11 Nov 2026, after the Gallipoli video): an unmarked map scene is never searched.
     const unmarked = total >= SHORT_PICTURES_FROM_S ? map.filter((s) => s.ara_goruntu_satir === undefined) : [];
     if (unmarked.length) return [`map scene${unmarked.length > 1 ? "s" : ""} ${unmarked.map((s) => `"${s.id}"`).join(", ")} mark${unmarked.length > 1 ? "" : "s"} no "ara_goruntu_satir": every map scene of a Short marks one narrator line whose moment gets its real period picture (and its "arka_plan_sorgusu" searches for it) — REAL PERIOD PICTURES`];
     const opening = scenes[0];
-    const openingAsk = opening?.harita?.merkez && opening.ara_goruntu_satir !== undefined && opening.ara_goruntu_satir < OPENING_PICTURE_FLOOR ? [`scene "${opening.id}" puts its real picture on line ${opening.ara_goruntu_satir} ("ara_goruntu_satir"): the first ${OPENING_PICTURE_FLOOR} lines of a Short (the question and the stakes line) show the map moving — the two sides facing, the first move — never a still picture; mark a later narrator line — OPENING ON THE MAP`] : [];
+    const openingAsk = mode === "war" && opening?.harita?.merkez && opening.ara_goruntu_satir !== undefined && opening.ara_goruntu_satir < OPENING_PICTURE_FLOOR ? [`scene "${opening.id}" puts its real picture on line ${opening.ara_goruntu_satir} ("ara_goruntu_satir"): the first ${OPENING_PICTURE_FLOOR} lines of a Short (the question and the stakes line) show the map moving — the two sides facing, the first move — never a still picture; mark a later narrator line — OPENING ON THE MAP`] : [];
     const asked = pictureMoments(episode);
-    if (total >= SHORT_SHARES_FROM_S && asked < SHORT_MIN_PICTURES) return [...openingAsk, `this Short asks ${asked} real picture moment${asked === 1 ? "" : "s"} (at least ${SHORT_MIN_PICTURES}): mark a narrator line "ara_goruntu_satir" on the map scenes and give the key narrator lines "gorseller" — the moment's real photograph, painting or archive film, a few seconds each over the map narration — REAL PERIOD PICTURES`];
+    if (total >= SHORT_SHARES_FROM_S && asked < SHORT_MIN_PICTURES) {
+      const ask = mode === "war"
+        ? `mark a narrator line "ara_goruntu_satir" on the map scenes and give the key narrator lines "gorseller" — the moment's real photograph, painting or archive film, a few seconds each over the map narration`
+        : `give the key narrator lines "gorseller" (and mark a map scene's "ara_goruntu_satir" if it has one) — the moment's real photograph, painting, banknote, headline, document or archive film, a few seconds each over the narration`;
+      return [...openingAsk, `this Short asks ${asked} real picture moment${asked === 1 ? "" : "s"} (at least ${SHORT_MIN_PICTURES}): ${ask} — REAL PERIOD PICTURES`];
+    }
     return openingAsk;
   }
   if (total < 90) return [];
   const out: string[] = [];
-  if (onStage / total > 0.35) out.push(`character scenes take ${Math.round((onStage / total) * 100)}% of this part (aim ~15%): tell more of it on the map — the march, the camp, the battle line by line on the close map — and keep one short character scene for the council, the quarrel or the reaction — SHARES OF A LONG VIDEO`);
+  if (mode === "war" && onStage / total > 0.35) out.push(`character scenes take ${Math.round((onStage / total) * 100)}% of this part (aim ~15%): tell more of it on the map — the march, the camp, the battle line by line on the close map — and keep one short character scene for the council, the quarrel or the reaction — SHARES OF A LONG VIDEO`);
   if (map.length && !map.some((s) => s.ara_goruntu_satir !== undefined)) out.push(`no map scene marks "ara_goruntu_satir": give one map scene the line whose moment gets its period picture (and its "arka_plan_sorgusu" for that picture) — PERIOD IMAGES`);
   return out;
 }
@@ -933,7 +945,7 @@ export function mapProblems(episode: unknown, ctx: MapRuleContext = {}): string[
   }
   const routes = scenes.some((s) => (s.harita?.oklar?.length ?? 0) > 0 || (s.harita?.rozetler ?? []).some((r) => (r.yol?.length ?? 0) > 0) || (s.harita?.ordular ?? []).some((o) => (o.yol?.length ?? 0) > 0));
   const moving = scenes.flatMap((s) => s.satirlar).filter((l) => MOVES.test(l.metin)).length;
-  if (!routes && moving >= 2) out.push(`the story moves between places (${moving} lines tell a voyage, march, crossing or invasion) but no map shows the route: tell each crossing or campaign on a map scene with its route drawn (oklar, or a rozet with "yol" + "yol_satir") — SCENE KIND BY SCALE`);
+  if (!routes && moving >= 2 && (ctx.mode ?? "war") === "war") out.push(`the story moves between places (${moving} lines tell a voyage, march, crossing or invasion) but no map shows the route: tell each crossing or campaign on a map scene with its route drawn (oklar, or a rozet with "yol" + "yol_satir") — SCENE KIND BY SCALE`);
   out.push(...climaxProblems(scenes));
   out.push(...laterAtlasProblems(episode as Episode));
   if (Array.isArray((episode as Episode).oyuncu_kadrosu)) {

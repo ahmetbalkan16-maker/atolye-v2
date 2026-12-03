@@ -4,7 +4,8 @@
   "type": "object",
   "required": ["id", "tanim", "ornekKonular", "tanimaIpuclari", "acilis", "harita", "gorsel", "kartlar", "kaliteOlcutleri"],
   "properties": {
-    "id": { "type": "string", "description": "Kategori kimliği; dosya adıyla aynı, örn. tarih-savas" },
+    "$schema": { "type": "string", "description": "Bu şemaya göreli bağ (../tarif.schema.json); tarifler taşır" },
+    "id": { "type": "string", "description": "Kategori kimliği; dosya adıyla aynı, örn. tarih-savas (CategoryRecipe.validateRecipe denetler)" },
     "tanim": { "type": "string" },
     "ornekKonular": { "type": "array", "items": { "type": "string" } },
     "tanimaIpuclari": { "type": "array", "items": { "type": "string" }, "description": "Kategori seçiciye (KategoriSecici) ipuçları" },
@@ -19,28 +20,59 @@
         "shorts": { "type": "string", "description": "Shorts açılışı; ilk görüntü, soru ve erken hamle" }
       }
     },
-    "sahneTarifi": { "type": "string", "description": "Yazar için sahne sırası + JSON örneği (veri, kod değil)" },
+    "sahneTarifi": { "type": "string", "description": "Türkçe yazar istemine giren genel sahne karışımı (veri, kod değil). İngilizce karşılığı en.sceneRecipe." },
+    "humorDose": { "type": "string", "enum": ["high", "medium", "today"], "description": "Yazarın mizah dozu: high (tarih-olay, ekonomi, siyaset), medium (bilim, uzay), today (tarih-savas: bugünkü ton, istemde değişmez). Kırmızı çizgi (gerçek kurbanlarla şaka yok) war dışı her tarifte istemdedir." },
+    "structures": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Art arda videoların aynı kalıba düşmemesi için en az iki sahne yapısı; konunun özetinden (hash) biri seçilir (CategoryRecipe.pickStructure). war dışı her tarifte zorunlu.",
+      "items": {
+        "type": "object",
+        "required": ["name", "tr", "en", "example"],
+        "properties": {
+          "name": { "type": "string", "description": "Kategori içinde tekil, kısa İngilizce ad" },
+          "tr": { "type": "string", "description": "Sahne sırası, Türkçe yazar istemi için" },
+          "en": { "type": "string", "description": "Sahne sırası, İngilizce yazar istemi için" },
+          "example": { "type": "array", "minItems": 1, "items": { "type": "object" }, "description": "Gerçek sahne alanlarıyla kompakt sahne iskeleti (id, sure_hedef, mekan, gorseller, bilgi_kartlari, yazi_karti, kip)" }
+        }
+      }
+    },
+    "en": {
+      "type": "object",
+      "description": "Tarifin İngilizce ikizi: İngilizce yazar istemi yalnız bunu okur, Türkçe metni asla. war dışı her tarifte zorunlu.",
+      "required": ["opening", "sceneRecipe", "imageSourceNote", "toneNote"],
+      "properties": {
+        "opening": {
+          "type": "object",
+          "required": ["summary", "video", "shorts"],
+          "properties": { "summary": { "type": "string" }, "video": { "type": "string" }, "shorts": { "type": "string" } }
+        },
+        "sceneRecipe": { "type": "string" },
+        "imageSourceNote": { "type": "string" },
+        "toneNote": { "type": "string" }
+      }
+    },
     "harita": {
       "type": "object",
       "required": ["kullan"],
       "properties": {
-        "kullan": { "type": "string", "enum": ["her-zaman", "cografya-gerekirse", "hayir"] },
+        "kullan": { "type": "string", "enum": ["her-zaman", "cografya-gerekirse", "hayir"], "description": "her-zaman = savaş makinesi (bugünkü sistem); cografya-gerekirse = harita serbest, zorunlu değil; hayir = istemde harita yok" },
         "birliklerZorunlu": { "type": "boolean" },
-        "ilkHamleMaxSn": { "type": "number", "description": "Savaş: 8; diğer kategorilerde geçerli değil" }
+        "ilkHamleMaxSn": { "type": ["number", "null"], "description": "Savaş: 8; diğer kategorilerde geçerli değil" }
       }
     },
     "gorsel": {
       "type": "object",
       "properties": {
-        "kaynakOnceligi": { "type": "array", "items": { "type": "string" }, "description": "donem-foto | nasa | gazete | tasarlanan-an | cizim" },
+        "kaynakOnceligi": { "type": "array", "items": { "type": "string", "enum": ["donem-foto", "arsiv-foto", "nasa", "esa", "gazete", "banknot", "tasarlanan-an", "cizim"] }, "description": "En iyiden aza arama sırası; yazar istemine girer, aramanın kendisine henüz bağlı değil (HistorySources)" },
         "taninirlik": { "type": "boolean", "description": "Açılış resminde konu ilk bakışta tanınır mı" },
         "gorselKaynakNotu": { "type": "string" }
       }
     },
-    "kartlar": { "type": "array", "items": { "type": "string" }, "description": "sayac | liste | sema | guc | grafik | olcek" },
-    "gecisler": { "type": "array", "items": { "type": "string" } },
-    "muzikRuhHali": { "type": "string" },
-    "kapakStili": { "type": "string" },
+    "kartlar": { "type": "array", "items": { "type": "string", "enum": ["sayac", "liste", "sema", "guc", "grafik", "olcek"] }, "description": "Öne çıkan bilgi kartları. Bugün çizilen: sayac, liste, sema, guc (EpisodeTypes.INFO_CARD_KINDS); grafik ve olcek planlı, çizici gelene dek tarifte yer almaz (validateRecipe reddeder)." },
+    "gecisler": { "type": "array", "items": { "type": "string", "enum": ["kes", "kaydir", "murekkep", "beyaz", "cozul"] }, "description": "Sahne geçişi ağırlığı (EpisodeTypes.TRANSITIONS)" },
+    "muzikRuhHali": { "type": "string", "description": "war dışında müzik yatağı: epic | dramatic | tense | calm | historical | comedic; yazarın sahne muzik_ruh_hali eğilimi" },
+    "kapakStili": { "type": "string", "description": "Kapak stili adı; henüz kapak tasarımcısına bağlı değil (ThumbnailDesigner)" },
     "kaliteOlcutleri": {
       "type": "object",
       "properties": {

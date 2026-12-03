@@ -11,12 +11,53 @@
     "video": "Somut bir ekonomik şok ve günlük hayattaki etkisiyle aç. Başlığı ilk cümlede tekrarlama; ilk cümle kaynaklı rakamın yarattığı etkiyi ve neyin değişmek üzere olduğunu kurarken ilk kare bu miktarı fiyat etiketi, banknot ya da piyasa görüntüsüyle gösterir. Rakamı kaynağı ve ölçeğiyle netleştir, nedenlerini sonra anlat.",
     "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan kaynaklı ekonomik şoku ve gündelik etkisini somut bir kancayla kurar. İlk karede kaynaklı miktar banknot, fiyat etiketi ya da borsa panosuyla eşleşir; ilk 3 saniyede fiyat değişimi veya etkisi görsel olarak başlar. Çöküşün ya da sıçramanın gerçek ilk hamlesini en geç 8. saniyede göster; doğrulanmamış rakam ve harita kullanma."
   },
-  "sahneTarifi": "Rakam shoku ile acilir. Sahne + grafik + belge. Harita acilmaz.",
+  "sahneTarifi": "Rakam şokuyla açılır; sahne + kart + belge. Sürenin ~%60'ı karakterli sahneler (pazar, banka önü, evde bir aile), ~%25'i dönem fotoğrafı, banknot ve gazete manşeti, ~%15'i bilgi kartı (sayaç, önce/sonra). Harita açılmaz. Anlatıcı finans ya da yatırım tavsiyesi vermez; her rakam kaynaklıdır.",
+  "humorDose": "high",
+  "structures": [
+    {
+      "name": "number-shock-then-causes",
+      "tr": "1) Kanca (ilk 8 sn): kaynaklı rakam banknot ya da fiyat etiketinin üstünde 'sayac' kartıyla. 2) Gündelik sahne: o rakam bir insan için ne demek (fırıncı, terzi, bir aile). 3) Nasıl buraya gelindi: üç neden, her biri kısa bir sahne; bir 'guc' kartı önce/sonra miktarını yan yana koyar. 4) Absürt zirve sahnesi: kalabalık, gazete manşeti resmi. 5) Çöküş ya da çözüm sahnesi. 6) Bugüne ne kaldı: 'sayac' ve tavsiyesiz bir kapanış cümlesi. 7) Abone daveti.",
+      "en": "1) Hook (first 8 s): the sourced figure over a banknote or price tag with a 'sayac' card. 2) An everyday scene: what that number meant to one person (a baker, a tailor, a family). 3) How it got there: three causes, each a short scene; a 'guc' card sets the before and after amounts side by side. 4) The absurd peak: a crowd scene with a newspaper headline picture. 5) The collapse or the fix. 6) What is left today: a 'sayac' and a closing line without advice. 7) The subscribe line.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the price tag or banknote…","gorseller":[{"satir":0,"en":"…"}],"bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s2-gundelik","sure_hedef":15,"mekan":"…one person's day…"},
+        {"id":"s3-nedenler","sure_hedef":28,"mekan":"…the causes, one short scene each…","bilgi_kartlari":[{"tur":"guc","satir":2}]},
+        {"id":"s4-zirve","sure_hedef":20,"mekan":"…the absurd peak…","gorseller":[{"satir":1,"en":"…headline…"}]},
+        {"id":"s5-cokus","sure_hedef":18,"mekan":"…the collapse or the fix…"},
+        {"id":"s6-bugun","sure_hedef":12,"mekan":"…what is left…","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "rise-peak-crash",
+      "tr": "Üç perde. 1) Kanca: zirve fiyatı ya da çöküş rakamı, tek büyük 'sayac'. 2) Birinci perde, yükseliş: iki tarihteki fiyat bir 'guc' kartıyla yan yana; pazar sahnesi, herkes bir şey alıyor. 3) İkinci perde, çılgınlık: kalabalık sahnesi ('kalabalik') ve gazete manşeti resmi; bir tanık kibirle konuşur. 4) Üçüncü perde, çöküş: kayıp 'sayac' ile; batanın ve kazananın birer kısa sahnesi. 5) Epilog: ne ayakta kaldı, bir 'liste' kartı. 6) Kapanış.",
+      "en": "Three acts. 1) Hook: the peak price or the crash figure, one big 'sayac'. 2) Act one, the rise: the prices at two dates side by side on a 'guc' card; a market scene where everyone is buying. 3) Act two, the mania: a crowd scene ('kalabalik') and a newspaper headline picture; a witness speaks with swagger. 4) Act three, the crash: the loss on a 'sayac'; one short scene for who went under and one for who came out ahead. 5) Epilogue: what survived, as a 'liste' card. 6) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":8,"mekan":"…the peak or the crash figure…","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s2-yukselis","sure_hedef":22,"mekan":"…the market, everyone buying…","bilgi_kartlari":[{"tur":"guc","satir":2}]},
+        {"id":"s3-cilginlik","sure_hedef":25,"mekan":"…the crowd at the height of it…","gorseller":[{"satir":1,"en":"…headline…"}]},
+        {"id":"s4-cokus","sure_hedef":22,"mekan":"…the crash…","bilgi_kartlari":[{"tur":"sayac","satir":2}]},
+        {"id":"s5-sonra","sure_hedef":14,"mekan":"…who lost, who gained…"},
+        {"id":"s6-epilog","sure_hedef":12,"mekan":"…what survived…","bilgi_kartlari":[{"tur":"liste","satir":1}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    }
+  ],
+  "en": {
+    "opening": {
+      "summary": "In the first frame, show the striking, sourced amount on the banknote, price tag or market board that stands for it. No map.",
+      "video": "Open on a concrete economic shock and its effect on daily life. Do not repeat the title in the first sentence; the first sentence sets up what the sourced figure did and what is about to change, while the first frame shows that amount on a price tag, banknote or market view. Pin the figure to its source and scale, and explain the causes afterwards.",
+      "shorts": "The question stays on screen as the title from the first frame; the first spoken line, without repeating the question, sets up the sourced economic shock and its everyday effect with a concrete hook. In the first frame the sourced amount is paired with a banknote, price tag or market board; within 3 seconds the price change or its effect starts to show. Show the real first move of the collapse or surge by 8 seconds at the latest; use no unverified figure and no map."
+    },
+    "sceneRecipe": "Opens on the number shock; scenes plus cards plus documents. About 60% character scenes (a market, a bank queue, a family at home), about 25% period photographs, banknotes and newspaper headlines, about 15% info cards (a counter, before and after). No map scene. The narrator gives no financial or investment advice, and every figure is sourced.",
+    "imageSourceNote": "Period photograph, banknote, newspaper headline; a designed moment only where no real picture exists.",
+    "toneNote": "The comedy is the absurdity of the numbers and the crowd's logic. Keep every figure sourced; the narrator never gives financial advice."
+  },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
-  "gorsel": { "kaynakOnceligi": ["donem-foto", "gazete", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Ekonomi: donem fotografi, banknot, gazete manşeti" },
-  "kartlar": ["sayac", "grafik", "once-sonra"],
-  "gecisler": ["kesme"],
-  "muzikRuhHali": "teshir",
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "banknot", "gazete", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Ekonomi: donem fotografi, banknot, gazete manşeti" },
+  "kartlar": ["sayac", "guc", "liste"],
+  "gecisler": ["kes", "kaydir"],
+  "muzikRuhHali": "tense",
   "kapakStili": "rakam-baslikli",
   "kaliteOlcutleri": {
     "ilkDonus": "paranin batisi/firlamasi",

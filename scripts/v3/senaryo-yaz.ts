@@ -16,7 +16,8 @@ import { OpenAIProvider } from "../../src/lib/ai/providers/OpenAIProvider";
 import { costumesRoot, packCatalog } from "../../src/lib/v3/costumes/CostumePackLoader";
 import { EPISODE_TONES, type EpisodeTone } from "../../src/lib/v3/episode/EpisodeTypes";
 import { type ScriptOutcome, writeScript } from "../../src/lib/v3/script/ScriptEngine";
-import { secKategori, kategoriListesi, kategoriYukle, KATEGORI_GUVEN_ESIGI } from "../../src/lib/v3/research/CategorySelector";
+import { secKategori, KATEGORI_GUVEN_ESIGI } from "../../src/lib/v3/research/CategorySelector";
+import { loadRecipeIfAny } from "../../src/lib/v3/research/CategoryRecipe";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../../src/lib/v3/script/ScriptPrompts";
 import { V3Budget, type V3ModelChoice } from "../../src/lib/v3/script/V3Budget";
 import { coolGpuProvider, V3_OLLAMA_THERMAL } from "../../src/lib/v3/util/Gpu";
@@ -124,9 +125,7 @@ async function main() {
   await fs.writeFile(path.join(outDir, "kategori-cozumu.json"), `${JSON.stringify({ kategori: kategoriSecimi.kategori, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori }, null, 2)}\n`);
 
   const kategoriId = kategoriSecimi.kategori;
-  const kategoriTarifi = kategoriId !== "tarif.schema" && kategoriListesi(paths.contentRoot).includes(kategoriId)
-    ? kategoriYukle(paths.contentRoot, kategoriId)
-    : undefined;
+  const kategoriTarifi = loadRecipeIfAny(paths.contentRoot, kategoriId);
   const brief: ScriptBrief = { konu, donem, hedefSureSn: seconds(arg("--sure") ?? "90"), ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), kategori: kategoriId, ...(kategoriTarifi ? { kategoriTarifi } : {}) };
 
   const t0 = Date.now();

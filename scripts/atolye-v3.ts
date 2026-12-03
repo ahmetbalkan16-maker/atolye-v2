@@ -94,7 +94,8 @@ import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
-import { secKategori, kategoriListesi, kategoriYukle, KATEGORI_GUVEN_ESIGI } from "../src/lib/v3/research/CategorySelector";
+import { secKategori, KATEGORI_GUVEN_ESIGI } from "../src/lib/v3/research/CategorySelector";
+import { loadRecipeIfAny, mapModeOf } from "../src/lib/v3/research/CategoryRecipe";
 import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
 import { EXTRA_CAP_MAX_USD, fellBackChecks, V3Budget, type V3ModelChoice, type V3SpendEntry, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { buildTimeline, DEFAULT_TIMELINE, type EpisodeTimeline, fitTimeline, type LineAudio } from "../src/lib/v3/timeline/Timeline";
@@ -824,9 +825,8 @@ async function main() {
         // eşleştirilir; içerik dosyası content/v3/kategoriler/<id>.json, kod değişmez.
         const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot);
         const kategoriId = kategoriSecimi.kategori;
-        const kategoriTarifi = kategoriId !== "tarif.schema" && kategoriListesi(paths.contentRoot).includes(kategoriId)
-          ? kategoriYukle(paths.contentRoot, kategoriId)
-          : undefined;
+        // The loader checks the recipe (id equals the file name, tokens, the English twin of a non-war one) and refuses an unsound one.
+        const kategoriTarifi = loadRecipeIfAny(paths.contentRoot, kategoriId);
         if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
           log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
         }
@@ -1447,12 +1447,13 @@ async function main() {
     // fault (owner, 23 Nov 2026): a missing piece of the delivery and a retouch round that puts them in (OpeningRetouch).
     const openingPlan = shorts ? openingPlanCheck(episode.sahneler, studioMade(plan, episode, timeline)) : undefined;
     const openingFixList = openingPlan && !openingPlan.ok ? openingFixes(episode, timeline, openingPlan.eksik) : [];
-    const openingCategoryId = !shorts && existsSync(f("kategori-cozumu.json"))
+    // The resolved category (kategori-cozumu.json, written by the script step) decides which opening checks apply: a Short's
+    // first-move and opening-picture rows are war's (owner, 30 Nov 2026, the Eiffel Short); a missing file is war, as before.
+    const openingCategoryId = existsSync(f("kategori-cozumu.json"))
       ? (await readJson<{ kategori?: string }>(f("kategori-cozumu.json"))).kategori
       : undefined;
-    const openingRecipe = openingCategoryId && kategoriListesi(paths.contentRoot).includes(openingCategoryId)
-      ? kategoriYukle(paths.contentRoot, openingCategoryId)
-      : undefined;
+    const openingRecipe = loadRecipeIfAny(paths.contentRoot, openingCategoryId);
+    const openingMapMode = mapModeOf(openingRecipe);
     const longOpeningRows = shorts ? [] : openingRecipe
       ? longOpeningChecks(episode, timeline, openingRecipe).map((c) => row(c.ok, c.text))
       : [row(false, "Uzun video açılışı: kategori tarifi okunamadı; kategoriye uygun görsel hamle doğrulanamadı")];
@@ -1470,7 +1471,7 @@ async function main() {
             ...((b) => (b ? { blank: b } : {}))(blankOpening(plan)),
           }),
           // The first action and the stakes line on the screen itself (owner, 27 Nov 2026, the Gaugamela Short's hook).
-          ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR),
+          ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode),
           scenePlanCheck(episode.sahneler),
           ...(openingPlan ? [openingPlan] : []),
         ].map((c) => row(c.ok, c.text))

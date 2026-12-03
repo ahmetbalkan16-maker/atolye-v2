@@ -11,12 +11,55 @@
     "video": "Sonucu önce göster, ardından bu sonucun nasıl ortaya çıktığını merak ettir. Başlığı ilk cümlede tekrarlama; ilk cümle keşfin beklenmedik etkisini kurarken ilk kare doğrulanmış sonucu ya da gerçek deney düzeneğini gösterir. Deneyin işleyişini ve bilim insanını sonra anlat; genel laboratuvar görüntüsüyle başlama.",
     "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan doğrulanmış sonucun etkisini ya da deneyin beklenmedik riskini kurar. İlk karede doğrulanmış sonuç veya gerçek deney düzeneği görünür; ilk 3 saniyede yakınlaşma, kesme ya da deneyde anlamlı hareket olsun. Deneyin gerçek dönüm hamlesi en geç 8. saniyede gösterilir; arka plan sonra gelir, harita ve genel laboratuvar stok görüntüsü yok."
   },
-  "sahneTarifi": "Sonuç görüntüsü ve soru ile açılır. Sahne (laboratuvar) + şema.",
+  "sahneTarifi": "Sonuç görüntüsü ve soruyla açılır; laboratuvar sahnesi + süreç şeması + ölçek. Sürenin ~%60'ı karakterli sahneler (laboratuvar, ofis, saha), ~%25'i dönem fotoğrafı ve çizim, ~%15'i bilgi kartı (süreç şeması, ölçek karşılaştırma, sayaç). Harita açılmaz. 'Vay be' anı şakadan önce gelir.",
+  "humorDose": "medium",
+  "structures": [
+    {
+      "name": "result-then-how",
+      "tr": "1) Kanca: doğrulanmış sonucun ya da gerçek düzeneğin görüntüsü ve soru. 2) Laboratuvar sahnesi: bilim insanı ve çözülmesi gereken sorun, karakterine uygun bir huy. 3) 'sema' kartı: deneyin ya da zincirin adımları sırayla. 4) Yanlış dönüş sahnesi: hata ya da kaza (burada espri). 5) Keşif sahnesi: 'vay be' anı, espri sonra. 6) 'guc' kartı: ölçek karşılaştırması (bir doz, bir boyut). 7) Ne değişti: fotoğraf ve 'sayac'. 8) Kapanış.",
+      "en": "1) Hook: the image of the verified result or the real apparatus, and the question. 2) The lab scene: the scientist and the problem to solve, with a quirk that fits the character. 3) A 'sema' card: the steps of the experiment or the chain, in order. 4) The wrong-turn scene: the mistake or accident (the joke goes here). 5) The discovery scene: the 'wow' moment first, the joke after. 6) A 'guc' card: a scale comparison (a dose, a size). 7) What changed: a photograph and a 'sayac'. 8) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the result or the apparatus…","gorseller":[{"satir":0,"en":"…"}]},
+        {"id":"s2-lab","sure_hedef":18,"mekan":"…the lab and the problem…"},
+        {"id":"s3-adimlar","sure_hedef":16,"mekan":"…the steps…","bilgi_kartlari":[{"tur":"sema","satir":1}]},
+        {"id":"s4-hata","sure_hedef":18,"mekan":"…the wrong turn…"},
+        {"id":"s5-kesif","sure_hedef":18,"mekan":"…the discovery…","gorseller":[{"satir":1,"en":"…"}]},
+        {"id":"s6-olcek","sure_hedef":12,"mekan":"…how big or how small…","bilgi_kartlari":[{"tur":"guc","satir":1}]},
+        {"id":"s7-degisen","sure_hedef":12,"mekan":"…what it changed…","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s8-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "three-failures-and-a-fluke",
+      "tr": "1) Kanca: sonuç görüntüsü ve 'Bu nasıl oldu?' sorusu. 2) Üç kısa başarısızlık sahnesi; her biri bir deneme ve kendi küçük espri; ikinci başarısızlıkta bir 'liste' kartı denenenleri sıralar. 3) Rastlantı sahnesi: kapıyı açan an, 'vay be' önce. 4) 'sema' kartı: neden işe yaradığı adım adım. 5) 'guc' kartı: ölçek karşılaştırması. 6) Sonra ne oldu: dönem fotoğrafı. 7) Kapanış.",
+      "en": "1) Hook: the image of the result and the question 'How did this happen?'. 2) Three short failure scenes, each an attempt with its own small joke; at the second failure a 'liste' card lists what was tried. 3) The fluke scene: the moment that opened the door, the 'wow' first. 4) A 'sema' card: why it worked, step by step. 5) A 'guc' card: a scale comparison. 6) What came next: a period photograph. 7) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":8,"mekan":"…the result…","gorseller":[{"satir":0,"en":"…"}]},
+        {"id":"s2-deneme1","sure_hedef":12,"mekan":"…first attempt fails…"},
+        {"id":"s3-deneme2","sure_hedef":12,"mekan":"…second attempt fails…","bilgi_kartlari":[{"tur":"liste","satir":1}]},
+        {"id":"s4-deneme3","sure_hedef":12,"mekan":"…third attempt fails…"},
+        {"id":"s5-rastlanti","sure_hedef":18,"mekan":"…the fluke…"},
+        {"id":"s6-neden","sure_hedef":16,"mekan":"…why it worked…","bilgi_kartlari":[{"tur":"sema","satir":1}]},
+        {"id":"s7-olcek","sure_hedef":12,"mekan":"…the scale…","bilgi_kartlari":[{"tur":"guc","satir":1}],"gorseller":[{"satir":0,"en":"…"}]},
+        {"id":"s8-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    }
+  ],
+  "en": {
+    "opening": {
+      "summary": "In the first frame, show the result of the experiment or the recognizable apparatus; the question makes the viewer wonder how that result came about. No map.",
+      "video": "Show the result first, then make the viewer wonder how it came about. Do not repeat the title in the first sentence; the first sentence sets up the discovery's unexpected effect while the first frame shows the verified result or the real apparatus. Explain how the experiment worked and who the scientist was afterwards; do not open with generic laboratory footage.",
+      "shorts": "The question stays on screen as the title from the first frame; the first spoken line, without repeating the question, sets up the verified result's effect or the experiment's unexpected risk. The verified result or the real apparatus is in the first frame; within 3 seconds a push-in, a cut or a meaningful movement in the experiment happens. The experiment's real turning point shows by 8 seconds at the latest; background comes later; no map and no generic stock laboratory footage."
+    },
+    "sceneRecipe": "Opens on the image of the result plus the question; a lab scene plus a process chart plus a scale. About 60% character scenes (a laboratory, an office, a field site), about 25% period photographs and drawings, about 15% info cards (a process chart, a scale comparison, a counter). No map scene. The 'wow' moment comes before the joke.",
+    "imageSourceNote": "Period photograph of the lab or the apparatus, a drawn diagram; the real result image first.",
+    "toneNote": "Wonder first — the 'wow' moment lands before the joke; then affectionate humour about the scientists' quirks and accidents. Never joke about those who were harmed."
+  },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema" },
-  "kartlar": ["süreç şeması", "ölçek", "büyütme"],
-  "gecisler": ["kesme"],
-  "muzikRuhHali": "merak",
+  "kartlar": ["sema", "guc", "sayac"],
+  "gecisler": ["kes", "cozul"],
+  "muzikRuhHali": "historical",
   "kapakStili": "sorgu-baslikli",
   "kaliteOlcutleri": {
     "ilkDonus": "keşif anı",
