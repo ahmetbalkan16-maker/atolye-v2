@@ -29,7 +29,7 @@ import { type CandidateVerdict, englishTitle, fitScore, MAX_JUDGED, MIN_FIT_SCOR
 import { commonsPreview, downloadCommons, searchCommonsVideos } from "../src/lib/v3/backgrounds/CommonsProvider";
 import { cutFilmClip, designedCaption, filmCaption, maxDesignedPictures, pictureRequests } from "../src/lib/v3/backgrounds/MomentPictures";
 import { drawnBackground } from "../src/lib/v3/backgrounds/DrawnSetChoice";
-import { findPeriodCandidates, insertCaption, periodEndYear, reserveSubjectSlots } from "../src/lib/v3/backgrounds/HistorySources";
+import { findPeriodCandidates, insertCaption, periodEndYear, reservePrioritySlots, reserveSubjectSlots } from "../src/lib/v3/backgrounds/HistorySources";
 import { attributionLine, type CreditRecord, descriptionImageLines, judgeLicense, shownLicenceProblem } from "../src/lib/v3/backgrounds/LicenseFilter";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { checkLikenesses, designLikenesses, keepLikenesses, likenessHistory, likenessPlateau, type LikenessRecord, noteColours } from "../src/lib/v3/faces/LikenessDesigner";
@@ -99,6 +99,8 @@ import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastC
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
 import { CategoryUnsure, secKategori } from "../src/lib/v3/research/CategorySelector";
 import { loadRecipeIfAny, mapModeOf } from "../src/lib/v3/research/CategoryRecipe";
+import { musicLeanOf, prioritySourcesOf, recognisabilityAsked, sourceOrderOf, thumbnailStyleOf, transitionsOf } from "../src/lib/v3/research/CategoryMedia";
+import type { KategoriTarifi } from "../src/lib/v3/research/CategorySelector";
 import { adGate, adRisk } from "../src/lib/v3/orders/AdRisk";
 import { EXIT_CATEGORY_PENDING } from "../src/lib/v3/orders/ProductionOrders";
 import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
@@ -255,6 +257,20 @@ function sceneForJudge(episode: Episode, si: number): SceneForJudge {
 }
 
 /**
+ * The category recipe the production runs under (kategori-cozumu.json of its folder), for the picture, cover, music and
+ * transition leans (CategoryMedia). A war recipe and no recipe both lean nothing. An unreadable file or recipe is said
+ * and means no lean: the script step has already refused an unsound recipe, so this only guards a hand-edited folder.
+ */
+async function productionRecipe(paths: V3Paths, work: string, log: (s: string) => void): Promise<KategoriTarifi | undefined> {
+  try {
+    return loadRecipeIfAny(paths.contentRoot, await readProductionCategory(work));
+  } catch (e) {
+    log(`⚠ kategori tarifi okunamadı (${(e as Error).message.slice(0, 160)}); görsel, kapak, müzik ve geçişte stüdyonun kendi ayarı kullanılıyor`);
+    return undefined;
+  }
+}
+
+/**
  * Every scene's visuals. Owner rule (20 Oct 2026): a background must belong to the period. For the narrator's
  * cutaways a period image is searched on history pages (Wikipedia article, The Met, Commons) and judged for subject
  * AND period; if none passes, no unrelated image is used and the log says so plainly. The characters' set comes
@@ -267,6 +283,12 @@ async function resolveVisuals(paths: V3Paths, work: string, episode: Episode, di
   const cache = path.join(paths.workRoot, "_onbellek", "commons");
   const judge = visionJudge();
   const clip = new ClipRanker(paths, log);
+  // The category recipe's picture leans (owner plan 13): source order, first-asked sources kept in the judge's window, and
+  // recognisability asked of the opening picture. None for war and for no recipe.
+  const recipe = await productionRecipe(paths, work, log);
+  const sourceOrder = sourceOrderOf(recipe);
+  const prioritySources = prioritySourcesOf(recipe);
+  const askRecognisable = recognisabilityAsked(recipe);
   const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
   const periodEnd = periodEndYear(episode.donem);
   const used = new Set<string>();
@@ -286,7 +308,8 @@ async function resolveVisuals(paths: V3Paths, work: string, episode: Episode, di
    * and the caller may have it painted.
    */
   const findPicture = async (si: number, q: { en: string; wiki?: string; ara?: readonly string[]; commonsCategory?: string; film?: boolean }, narration: string, stem: string): Promise<{ got?: FoundPicture; note: string }> => {
-    const sj = { ...sceneForJudge(episode, si), en: q.en, anlatim: narration };
+    // The opening scene's pictures must make the subject recognisable at first glance when the recipe asks for it.
+    const sj = { ...sceneForJudge(episode, si), en: q.en, anlatim: narration, ...(askRecognisable && si === 0 ? { taninirlik: true } : {}) };
     if (q.film) {
       const films = (await searchCommonsVideos(cache, q.en).catch((e: Error) => (log(`  film araması başarısız (${e.message.slice(0, 60)})`), [])))
         // A film made long after the period is no archive film of it (a 1960s documentary about 1915).
@@ -304,10 +327,10 @@ async function resolveVisuals(paths: V3Paths, work: string, episode: Episode, di
         return { got: { src: `bg/${stem}-film.mp4`, caption: filmCaption(insertCaption(c, dil), dil), credit: { ...credit, assetId: path.basename(clip), note: "arşiv filmi (Wikimedia Commons)" }, secim: v, video: true }, note: `arşiv filmi bulundu (${verdictLine(v)})` };
       }
     }
-    const found = await findPeriodCandidates(cache, { ...(q.wiki ? { wiki: q.wiki } : {}), query: q.en, ...(q.ara?.length ? { alternatives: q.ara } : {}), ...(q.commonsCategory ? { commonsCategory: q.commonsCategory } : {}) }, periodEnd);
+    const found = await findPeriodCandidates(cache, { ...(q.wiki ? { wiki: q.wiki } : {}), query: q.en, ...(q.ara?.length ? { alternatives: q.ara } : {}), ...(q.commonsCategory ? { commonsCategory: q.commonsCategory } : {}) }, periodEnd, sourceOrder ? { sourceOrder } : {});
     // CLIP orders the candidates first, so the judge's looks go to the likeliest pictures (search order without it).
     // The subject's own pictures (its category, Wikidata, other Wikipedias) keep SUBJECT_SLOTS of the judge's looks.
-    const fresh = reserveSubjectSlots(await clip.order(found.candidates.filter((c) => !used.has(c.url)), clipQuery({ en: q.en, mekan: episode.sahneler[si]!.mekan }), (c) => commonsPreview(cache, c)), MAX_JUDGED);
+    const fresh = reservePrioritySlots(reserveSubjectSlots(await clip.order(found.candidates.filter((c) => !used.has(c.url)), clipQuery({ en: q.en, mekan: episode.sahneler[si]!.mekan }), (c) => commonsPreview(cache, c)), MAX_JUDGED), MAX_JUDGED, prioritySources);
     log(`${stem}: dönem görseli aranıyor — ${found.report.join(", ")}`);
     const pick = await pickBackground(fresh, sj, judge, (c) => commonsPreview(cache, c), log, { mode: "arsiv" });
     for (const v of pick.verdicts) log(`  ${passes(v) ? "✓" : "·"} ${verdictLine(v)}`);
@@ -1193,7 +1216,9 @@ async function main() {
     if (ground.reliefDetails?.length) reliefDetails.set(sc.id, [...ground.reliefDetails]);
     if (ground.coast) coasts.set(sc.id, ground.coast);
   }
+  const transitions = transitionsOf(await productionRecipe(paths, work, log));
   const plan = buildRenderPlan({
+    ...(transitions ? { transitions } : {}),
     ...(reliefs.size ? { reliefs } : {}),
     ...(reliefDetails.size ? { reliefDetails } : {}),
     ...(coasts.size ? { coasts } : {}),
@@ -1251,7 +1276,9 @@ async function main() {
       }
       if (paket.denetim) log(`Paket denetimi: "${paket.denetim.baslik}" + "${paket.denetim.kapak}"${paket.denetim.yenidenSiralandi ? " (modelin ilk seçimi yerine)" : ""} — ${paket.denetim.sorunlar.length ? paket.denetim.sorunlar.map((s) => s.metin).join("; ") : "sorun yok"}`);
       if (paket.aciklamaDenetim?.length) log(`Açıklama girişi: ${paket.aciklamaDenetim.map((s) => s.metin).join("; ")}`);
-      const kapak = await designThumbnail({ paths, episode, cast: plan.cast, accessories: plan.accessories, sets: backgrounds.map((b) => ({ src: b.src, kind: b.kind, ...(b.drawn ? { drawn: b.drawn } : {}) })), publicDir: path.join(work, "public"), headlines: paket.kapakBasliklari, judge: visionJudge(), workDir: work, log });
+      const coverStyle = thumbnailStyleOf(await productionRecipe(paths, work, log));
+      if (coverStyle) log(`  kapak: kategori stili "${coverStyle}"`);
+      const kapak = await designThumbnail({ paths, episode, cast: plan.cast, accessories: plan.accessories, sets: backgrounds.map((b) => ({ src: b.src, kind: b.kind, ...(b.drawn ? { drawn: b.drawn } : {}) })), publicDir: path.join(work, "public"), headlines: paket.kapakBasliklari, judge: visionJudge(), workDir: work, log, ...(coverStyle ? { style: coverStyle } : {}) });
       // Optional Canva cover (ATOLYE_V3_CANVA=1, owner 13 Nov 2026): kapak-canva.jpg becomes the uploaded thumbnail; kapak.jpg stays.
       const canva = kapak ? await canvaCoverFor({ paths, episode, workDir: work, publicDir: path.join(work, "public"), cover: kapak, headline: paket.kapakBasliklari[0], title: paket.basliklar[0], shorts, log }) : undefined;
       const result: YoutubeFile = { paket, ...(kapak ? { kapak: canva ? { ...kapak, file: canva } : kapak } : {}) };
@@ -1269,12 +1296,13 @@ async function main() {
       // Music starts under the opening cover; every chapter of a long episode opens on a bed of its own.
       const cards = chapterScenes(episode).map((m) => m.index);
       const scenes = timeline.scenes.map((s) => ({ start: s.sceneIndex === 0 ? 0 : s.start, end: s.end, mood: sceneMusicMood(episode.sahneler[s.sceneIndex]!.duygu, episode.sahneler[s.sceneIndex]!.muzik_ruh_hali), chapter: cards.filter((c) => c <= s.sceneIndex).length }));
+      const musicLean = musicLeanOf(await productionRecipe(paths, work, log));
       let music = planMusic(scenes, (m) => listTracksForMood(m, env), episode.id);
       // The composer: an original piece for every bed (ACE-Step, local); a bed it cannot make keeps its library track.
       const composer = new MusicComposer(paths, log);
       if (process.env.ATOLYE_V3_MUSIC_COMPOSER !== "0" && composer.available()) {
         try {
-          const composed = await composeBeds(music, episode, composer, log);
+          const composed = await composeBeds(music, episode, composer, log, musicLean);
           music = composed.segments;
           for (const line of composed.report) log(`  müzik: ${line}`);
           for (const line of composed.report.filter((l) => l.includes("kütüphane parçası kaldı"))) council.find({ beyin: "ses", onem: "uyari", baslik: "özgün müzik yapılamadı", ayrinti: line, tur: "veri", yer: "miks" });

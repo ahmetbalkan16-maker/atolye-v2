@@ -76,7 +76,7 @@
     "toneNote": "The comedy is the scheme: the swindler's confidence, the mark's greed and the officials' red tape. Play it like a heist told by a deadpan narrator."
   },
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
-  "gorsel": { "kaynakOnceligi": ["donem-foto", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Tarih olay: donem fotografi, tasarlanmis an" },
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "tasarlanan-an", "gazete"], "taninirlik": true, "gorselKaynakNotu": "Tarih olay: donem fotografi, tasarlanmis an, gazete sayfasi (1928 öncesi)" },
   "kartlar": ["sayac", "liste"],
   "gecisler": ["kes", "kaydir"],
   "muzikRuhHali": "dramatic",

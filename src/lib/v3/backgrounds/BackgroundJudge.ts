@@ -29,6 +29,21 @@ export interface SceneForJudge {
   readonly tasarim?: string;
   /** The episode's cast names, so a picture of a person the episode tells about is not refused (namedSubjectCheck). */
   readonly kisiler?: string;
+  /**
+   * The category recipe asks that this picture make the subject recognisable at first glance (recipe `gorsel.taninirlik`,
+   * non-war categories; set for the opening picture only). Absent: the judge's prompt is exactly as before.
+   */
+  readonly taninirlik?: boolean;
+}
+
+/**
+ * The extra referee criterion of a recipe that asks for recognisability (owner plan 13, 30 Nov 2026, after the Eiffel
+ * Short: a terrace photo nobody recognises scored 10/10). Empty when the scene does not ask.
+ */
+export function recognisabilityCriterion(scene: Pick<SceneForJudge, "taninirlik" | "konu">): string {
+  if (!scene.taninirlik) return "";
+  return `- Recognisability (applies to "puan"): the opening picture must make the subject ("${scene.konu}") recognisable at first glance, to a viewer who has never read about it. If the picture does not show the subject itself — a generic street, terrace, crowd, room, landscape or a detail that nobody could name without the caption — "puan" is at most 4 however sharp, beautiful or period-correct it is. A well-known landmark, the famous object, the named person's face or the event's unmistakable moment fills 9–10.
+`;
 }
 
 /** What the judge needs to know about a candidate besides its pixels. */
@@ -81,7 +96,7 @@ const VERDICT_SCHEMA = {
   required: ["puan", "donem", "modern", "tur", "gosterilen", "sorun"],
 };
 
-const SOURCE_NAME: Readonly<Record<string, string>> = { wikipedia: "the Wikipedia article about the subject", met: "The Metropolitan Museum of Art", commons: "Wikimedia Commons", openverse: "Openverse (openly licensed collections)", aic: "the Art Institute of Chicago", cleveland: "the Cleveland Museum of Art" };
+const SOURCE_NAME: Readonly<Record<string, string>> = { wikipedia: "the Wikipedia article about the subject", met: "The Metropolitan Museum of Art", commons: "Wikimedia Commons", openverse: "Openverse (openly licensed collections)", aic: "the Art Institute of Chicago", cleveland: "the Cleveland Museum of Art", nasa: "NASA (public-domain mission imagery)", chronicling: "a Library of Congress newspaper page (Chronicling America)" };
 
 /**
  * A story of our own times (owner's 2026 Iran war Short, 27 Nov 2026): the period IS the modern world, so an archive
@@ -257,7 +272,7 @@ Look at the image and score 0–10:
 - "donem" (period): does it show the subject as it was in ${scene.donem}? 9–10 an artwork, manuscript, map, engraving or photograph made in that period; 7–8 a later painting or engraving of that period with nothing modern in it; 4–6 a later depiction that mixes in later things; 0–3 a photo taken long after the period (the place as it stands today), or anything with modern elements (cars, asphalt, power lines, modern buildings, ferries or boats with engines, people in modern clothes, signs, logos), a reconstruction for tourists, a watermark.
 - "modern": true if anything modern is visible at all.
 - "tur": eser (painting, miniature, engraving, mosaic, manuscript), harita, fotograf, cizim (plan, diagram), diger.
-${presentDay(scene.donem) ? `${PRESENT_DAY_NOTE(scene.donem)}\n` : ""}Judge the image, not the file name.
+${presentDay(scene.donem) ? `${PRESENT_DAY_NOTE(scene.donem)}\n` : ""}${recognisabilityCriterion(scene)}Judge the image, not the file name.
 ${answer}`;
 }
 

@@ -1,6 +1,7 @@
 import { type CommonsCandidate, cachedJson, commonsByTitles, searchCommons, wikiFilesByTitles } from "./CommonsProvider";
 import { type Era, eraOf, periodEndYear } from "../episode/Period";
 import { judgeLicense, shareAlikeAllowed } from "./LicenseFilter";
+import type { SourceGroup } from "../research/CategoryMedia";
 
 /**
  * Where V3 looks for a period image of a scene, in order: the images of the subject's Wikipedia article (the
@@ -380,6 +381,120 @@ export async function europeanaCandidates(cacheDir: string, query: string, limit
   return out;
 }
 
+/** A request of the two keyless sources the category recipes ask for: short, so a hung host cannot hold the visual step. */
+const KEYLESS_TIMEOUT_MS = 20_000;
+const NASA_API = "https://images-api.nasa.gov/search";
+const CHRONICLING_SEARCH = "https://chroniclingamerica.loc.gov/search/pages/results/";
+const CHRONICLING_ORIGIN = "https://chroniclingamerica.loc.gov";
+
+interface NasaItem {
+  readonly data?: readonly {
+    readonly nasa_id?: string;
+    readonly title?: string;
+    readonly description?: string;
+    readonly date_created?: string;
+    readonly center?: string;
+    readonly photographer?: string;
+    readonly secondary_creator?: string;
+    readonly media_type?: string;
+  }[];
+  readonly links?: readonly { readonly href?: string; readonly rel?: string; readonly render?: string }[];
+}
+
+/**
+ * Pictures from the NASA Image and Video Library (no key; owner plan 13, 30 Nov 2026: the space category's first source).
+ * NASA's own images are public domain unless a page says otherwise, so the credit is "NASA" and no credit is owed. The
+ * search answers with a thumbnail only: the larger renditions sit beside it under the same name (`~large.jpg`,
+ * `~medium.jpg`; downloadCommons falls back from the large one to the medium one).
+ */
+export async function nasaCandidates(cacheDir: string, query: string, limit = 8): Promise<CommonsCandidate[]> {
+  const params = new URLSearchParams({ q: query, media_type: "image", page_size: String(limit) });
+  const json = (await cachedJson(cacheDir, `${NASA_API}?${params}`, KEYLESS_TIMEOUT_MS)) as { collection?: { items?: readonly NasaItem[] } };
+  const out: CommonsCandidate[] = [];
+  for (const item of json.collection?.items ?? []) {
+    const d = item.data?.[0];
+    const thumb = item.links?.find((l) => l.render === "image" || l.rel === "preview")?.href;
+    if (!d?.nasa_id || d.media_type !== "image" || !thumb || !/^https:\/\//.test(thumb)) continue;
+    const base = thumb.replace(/~thumb\.(jpe?g|png)$/i, "");
+    // No larger rendition to derive: the thumbnail is too small for a full-screen picture.
+    if (base === thumb) continue;
+    const year = Number(/^(\d{4})/.exec(d.date_created ?? "")?.[1]);
+    const title = (d.title ?? "untitled").replace(/\s+/g, " ").trim();
+    const page = `https://images.nasa.gov/details/${encodeURIComponent(d.nasa_id)}`;
+    const who = d.photographer?.trim() || d.secondary_creator?.trim();
+    out.push({
+      title: `NASA ${d.nasa_id}: ${title}`.slice(0, 200),
+      source: "nasa",
+      provider: "NASA",
+      ...(Number.isFinite(year) ? { year } : {}),
+      url: `${base}~medium.jpg`,
+      downloadUrl: `${base}~large.jpg`,
+      previewUrl: `${base}~medium.jpg`,
+      description: [title, d.date_created?.slice(0, 10), d.center, (d.description ?? "").replace(/\s+/g, " ").slice(0, 250)].filter(Boolean).join(" · ").slice(0, 400),
+      width: 0,
+      height: 0,
+      mime: "image/jpeg",
+      descriptionUrl: page,
+      credit: { title, author: who ? `${who} — NASA` : "NASA", license: "Public domain (NASA)", licenseUrl: "https://www.nasa.gov/nasa-brand-center/images-and-media/", sourceUrl: page, attributionRequired: false },
+    });
+  }
+  return out;
+}
+
+interface ChroniclingItem {
+  readonly id?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly place_of_publication?: string;
+  readonly ocr_eng?: string;
+}
+
+/**
+ * Newspaper pages from the Library of Congress's Chronicling America (no key; public domain, pre-1929 pages only). The
+ * search can sit behind a Cloudflare challenge that answers with a web page and not JSON: that is reported as such and
+ * fails this one source only. Page images are `<page address>.jpg` (a full page; a thumbnail is previewed first).
+ */
+export async function chroniclingCandidates(cacheDir: string, query: string, limit = 6): Promise<CommonsCandidate[]> {
+  const params = new URLSearchParams({ andtext: query, format: "json", rows: String(limit), dateFilterType: "yearRange", date1: "1836", date2: "1928" });
+  let json: { items?: readonly ChroniclingItem[] };
+  try {
+    json = (await cachedJson(cacheDir, `${CHRONICLING_SEARCH}?${params}`, KEYLESS_TIMEOUT_MS)) as { items?: readonly ChroniclingItem[] };
+  } catch (e) {
+    const m = (e as Error).message;
+    // A 403/429 or an HTML challenge page is the known block of this host, not a fault in the search.
+    if (/COMMONS_HTTP_(403|429|503)|Unexpected token|JSON/i.test(m)) throw new Error(`LOC_BLOCKED (${m.slice(0, 50)})`);
+    throw e;
+  }
+  const out: CommonsCandidate[] = [];
+  for (const i of json.items ?? []) {
+    const id = i.id ?? "";
+    if (!/^\/lccn\/[a-z0-9]+\/\d{4}-\d{2}-\d{2}\/ed-\d+\/seq-\d+\/?$/i.test(id)) continue;
+    const page = `${CHRONICLING_ORIGIN}${id.replace(/\/$/, "")}`;
+    const year = Number(/^(\d{4})/.exec(i.date ?? "")?.[1]);
+    // The search result of a page after 1928 can still appear on a loose year filter: not public domain, never taken.
+    if (!Number.isFinite(year) || year > 1928) continue;
+    const paper = (i.title ?? "Newspaper").replace(/\s+/g, " ").trim().replace(/\s*\[.*$/, "");
+    const date = `${i.date!.slice(0, 4)}-${i.date!.slice(4, 6)}-${i.date!.slice(6, 8)}`;
+    const title = `${paper}, ${date}`;
+    out.push({
+      title: `Chronicling America: ${title}`,
+      source: "chronicling",
+      provider: "Library of Congress",
+      year,
+      url: `${page}/medium.jpg`,
+      downloadUrl: `${page}.jpg`,
+      previewUrl: `${page}/thumbnail.jpg`,
+      description: [title, i.place_of_publication, (i.ocr_eng ?? "").replace(/\s+/g, " ").slice(0, 250)].filter(Boolean).join(" · ").slice(0, 400),
+      width: 0,
+      height: 0,
+      mime: "image/jpeg",
+      descriptionUrl: page,
+      credit: { title, author: `${paper} — Library of Congress, Chronicling America`, license: "Public domain", licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/", sourceUrl: page, attributionRequired: false },
+    });
+  }
+  return out;
+}
+
 export interface PeriodSearch {
   /** English Wikipedia article of the scene's place or subject. */
   readonly wiki?: string;
@@ -455,7 +570,13 @@ export async function findPeriodCandidates(
   cacheDir: string,
   s: PeriodSearch,
   periodEnd?: number,
-  opts: { readonly use?: "screen" | "reference"; readonly env?: Readonly<Record<string, string | undefined>>; /** false: only the English article and the searches (tests, offline). */ readonly wide?: boolean } = {},
+  opts: { readonly use?: "screen" | "reference"; readonly env?: Readonly<Record<string, string | undefined>>; /** false: only the English article and the searches (tests, offline). */ readonly wide?: boolean;
+    /**
+     * The order the recipe of the video's category searches the picture sources in (CategoryMedia.sourceOrderOf). Absent:
+     * the studio's own search, unchanged. NASA and newspaper pages are searched only when named here.
+     */
+    readonly sourceOrder?: readonly SourceGroup[];
+  } = {},
 ): Promise<PeriodCandidates> {
   const report: string[] = [];
   const lists: CommonsCandidate[][] = [];
@@ -469,42 +590,50 @@ export async function findPeriodCandidates(
     }
   };
   const commons = (q: string) => searchCommons(cacheDir, q, { minWidth: 900, landscape: false, limit: 12 });
-  if (s.wiki) await take(`Wikipedia "${s.wiki}"`, () => wikipediaCandidates(cacheDir, s.wiki!));
-  // The subject everywhere (owner, 21 Nov 2026): its Commons category, the works Wikidata says depict it, its articles in
-  // other languages, and Europe's national collections under its names there — titles in any language; the caption is
-  // put into English when the picture is chosen (BackgroundJudge.englishTitle).
-  const subject = s.wiki && (opts.wide ?? true) ? await wikiSubject(cacheDir, s.wiki).catch((e: Error) => (report.push(`Wikidata: hata (${e.message.slice(0, 80)})`), undefined)) : undefined;
-  const otherNames: string[] = [];
-  const own = (run: () => Promise<CommonsCandidate[]>) => async () => (await run()).map((c) => ({ ...c, subject: true }));
-  if (subject) {
-    const category = s.commonsCategory ?? subject.commonsCategory;
-    if (category) await take(`Commons kategorisi "${category}"`, own(() => commonsCategoryCandidates(cacheDir, category)));
-    await take(`Wikidata eserleri ${subject.qid}`, own(() => depictionCandidates(cacheDir, subject.qid)));
-    for (const lang of OTHER_WIKI_LANGS.filter((l) => subject.titles[l]).slice(0, OTHER_WIKIS)) {
-      const title = subject.titles[lang]!;
-      otherNames.push(title);
-      await take(`Wikipedia ${lang} "${title}"`, own(() => wikipediaCandidates(cacheDir, title, lang)));
+  const general = async () => {
+    if (s.wiki) await take(`Wikipedia "${s.wiki}"`, () => wikipediaCandidates(cacheDir, s.wiki!));
+    // The subject everywhere (owner, 21 Nov 2026): its Commons category, the works Wikidata says depict it, its articles in
+    // other languages, and Europe's national collections under its names there — titles in any language; the caption is
+    // put into English when the picture is chosen (BackgroundJudge.englishTitle).
+    const subject = s.wiki && (opts.wide ?? true) ? await wikiSubject(cacheDir, s.wiki).catch((e: Error) => (report.push(`Wikidata: hata (${e.message.slice(0, 80)})`), undefined)) : undefined;
+    const otherNames: string[] = [];
+    const own = (run: () => Promise<CommonsCandidate[]>) => async () => (await run()).map((c) => ({ ...c, subject: true }));
+    if (subject) {
+      const category = s.commonsCategory ?? subject.commonsCategory;
+      if (category) await take(`Commons kategorisi "${category}"`, own(() => commonsCategoryCandidates(cacheDir, category)));
+      await take(`Wikidata eserleri ${subject.qid}`, own(() => depictionCandidates(cacheDir, subject.qid)));
+      for (const lang of OTHER_WIKI_LANGS.filter((l) => subject.titles[l]).slice(0, OTHER_WIKIS)) {
+        const title = subject.titles[lang]!;
+        otherNames.push(title);
+        await take(`Wikipedia ${lang} "${title}"`, own(() => wikipediaCandidates(cacheDir, title, lang)));
+      }
     }
-  }
-  for (const q of [s.query, ...otherNames.slice(0, 2)].filter((q, i, all) => all.findIndex((x) => fold(x) === fold(q)) === i)) await take(`Europeana "${q}"`, () => europeanaCandidates(cacheDir, q, 8, opts.env));
-  await take(`The Met "${s.query}"`, () => metCandidates(cacheDir, s.query));
-  await take(`Openverse "${s.query}"`, () => openverseCandidates(cacheDir, s.query));
-  await take(`Chicago "${s.query}"`, () => aicCandidates(cacheDir, s.query));
-  await take(`Cleveland "${s.query}"`, () => clevelandCandidates(cacheDir, s.query));
-  await take(`Commons "${s.query}"`, async () => {
-    let found = await commons(s.commonsCategory ? `${s.query} incategory:"${s.commonsCategory}"` : s.query);
-    if (!found.length && s.commonsCategory) found = await commons(s.query);
-    return found;
-  });
-  const extra = [...(s.alternatives ?? []).slice(0, 3), ...otherNames.slice(0, 2)];
-  if (s.wiki) {
-    try {
-      extra.push(...aliasQueries(s.wiki, await wikipediaAliases(cacheDir, s.wiki)));
-    } catch (e) {
-      report.push(`Wikipedia adları: hata (${(e as Error).message.slice(0, 80)})`);
+    for (const q of [s.query, ...otherNames.slice(0, 2)].filter((q, i, all) => all.findIndex((x) => fold(x) === fold(q)) === i)) await take(`Europeana "${q}"`, () => europeanaCandidates(cacheDir, q, 8, opts.env));
+    await take(`The Met "${s.query}"`, () => metCandidates(cacheDir, s.query));
+    await take(`Openverse "${s.query}"`, () => openverseCandidates(cacheDir, s.query));
+    await take(`Chicago "${s.query}"`, () => aicCandidates(cacheDir, s.query));
+    await take(`Cleveland "${s.query}"`, () => clevelandCandidates(cacheDir, s.query));
+    await take(`Commons "${s.query}"`, async () => {
+      let found = await commons(s.commonsCategory ? `${s.query} incategory:"${s.commonsCategory}"` : s.query);
+      if (!found.length && s.commonsCategory) found = await commons(s.query);
+      return found;
+    });
+    const extra = [...(s.alternatives ?? []).slice(0, 3), ...otherNames.slice(0, 2)];
+    if (s.wiki) {
+      try {
+        extra.push(...aliasQueries(s.wiki, await wikipediaAliases(cacheDir, s.wiki)));
+      } catch (e) {
+        report.push(`Wikipedia adları: hata (${(e as Error).message.slice(0, 80)})`);
+      }
     }
+    for (const q of [...new Set(extra)].filter((q) => fold(q) !== fold(s.query)).slice(0, 6)) await take(`Commons "${q}"`, () => commons(q));
+  };
+  // Each group in the recipe's order; without a recipe the general search alone, as it always was.
+  for (const group of opts.sourceOrder ?? (["general"] as const)) {
+    if (group === "general") await general();
+    else if (group === "nasa") await take(`NASA "${s.query}"`, () => nasaCandidates(cacheDir, s.query));
+    else await take(`Chronicling America "${s.query}"`, () => chroniclingCandidates(cacheDir, s.query));
   }
-  for (const q of [...new Set(extra)].filter((q) => fold(q) !== fold(s.query)).slice(0, 6)) await take(`Commons "${q}"`, () => commons(q));
   const seen = new Set<string>();
   const use = opts.use ?? "screen";
   const shareAlike = lists.flat().filter((c) => !keepShareAlike(c, use, opts.env));
@@ -549,6 +678,24 @@ export function reserveSubjectSlots<T extends Pick<CommonsCandidate, "subject">>
   return [...kept, ...lift, ...ordered.filter((c) => !kept.includes(c) && !lift.includes(c))];
 }
 
+/**
+ * Candidates in judging order with up to `slots` pictures of the recipe's first-asked sources (NASA for space, newspaper
+ * pages for politics and money) inside the first `window`, each in the order it already had: CLIP orders by the scene's
+ * words and would otherwise bury a source the category wants shown (same idea as reserveSubjectSlots). No source asked: as given.
+ */
+export function reservePrioritySlots<T extends Pick<CommonsCandidate, "source">>(ordered: readonly T[], window: number, sources: readonly string[], slots = SUBJECT_SLOTS): T[] {
+  if (!sources.length) return [...ordered];
+  const wanted = (c: T) => c.source !== undefined && sources.includes(c.source);
+  const head = ordered.slice(0, window);
+  const have = head.filter(wanted).length;
+  if (have >= slots) return [...ordered];
+  const lift = ordered.slice(window).filter(wanted).slice(0, slots - have);
+  if (!lift.length) return [...ordered];
+  const drop = new Set(head.filter((c) => !wanted(c)).slice(-lift.length));
+  const kept = head.filter((c) => !drop.has(c));
+  return [...kept, ...lift, ...ordered.filter((c) => !kept.includes(c) && !lift.includes(c))];
+}
+
 // The period readers live with the episode (the validator needs them too); re-exported for the existing importers.
 export { type Era, eraOf, periodEndYear };
 
@@ -558,6 +705,8 @@ export function sourceName(c: CommonsCandidate): string {
   if (c.source === "aic") return "Art Institute of Chicago";
   if (c.source === "cleveland") return "Cleveland Museum of Art";
   if (c.source === "openverse") return c.provider ? `${c.provider} via Openverse` : "Openverse";
+  if (c.source === "nasa") return "NASA";
+  if (c.source === "chronicling") return "Library of Congress";
   if (c.source === "europeana") return c.provider && c.provider !== "Europeana" ? `${c.provider} via Europeana` : "Europeana";
   // A Wikipedia's own upload, not a Commons file the article shows.
   let host = "";

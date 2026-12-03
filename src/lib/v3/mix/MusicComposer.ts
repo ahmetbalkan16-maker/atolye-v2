@@ -72,8 +72,10 @@ export interface CompositionRequest {
 }
 
 /** The text the composer gets: instrumental underscore, period colour, mood; never vocals. */
-export function compositionCaption(episode: Pick<Episode, "donem" | "konu">, mood: MusicMood): string {
-  return `Instrumental underscore for an animated history cartoon set in ${episode.donem}. ${MOOD_WORDS[mood]}; ${periodInstruments(episode)}. No vocals, no singing, no lyrics, clean mix, loopable.`;
+export function compositionCaption(episode: Pick<Episode, "donem" | "konu">, mood: MusicMood, categoryLean?: string): string {
+  // The category's colour (CategoryMedia.musicLeanOf) sits after the bed's own words; none for war and for no recipe.
+  const lean = categoryLean?.trim() ? ` Category colour: ${categoryLean.trim()}.` : "";
+  return `Instrumental underscore for an animated history cartoon set in ${episode.donem}. ${MOOD_WORDS[mood]}; ${periodInstruments(episode)}.${lean} No vocals, no singing, no lyrics, clean mix, loopable.`;
 }
 
 /** Library key of a request (model, shift, caption, length to the second, seed): a shift-1.0 piece is never reused. */
@@ -272,12 +274,13 @@ export async function composeBeds(
   episode: Pick<Episode, "id" | "donem" | "konu">,
   composer: Pick<MusicComposer, "compose">,
   log: (s: string) => void,
+  categoryLean?: string,
 ): Promise<{ segments: MusicSegment[]; report: string[] }> {
   const report: string[] = [];
   const out: MusicSegment[] = [];
   for (const [i, seg] of segments.entries()) {
     const seed = parseInt(createHash("sha256").update(`${episode.id}#${i}#${seg.mood}`).digest("hex").slice(0, 8), 16) % 1_000_000;
-    const req: CompositionRequest = { mood: seg.mood, seconds: Math.max(MIN_PIECE_REQUEST_S, seg.end - seg.start + 2), caption: compositionCaption(episode, seg.mood), seed };
+    const req: CompositionRequest = { mood: seg.mood, seconds: Math.max(MIN_PIECE_REQUEST_S, seg.end - seg.start + 2), caption: compositionCaption(episode, seg.mood, categoryLean), seed };
     const ask = (r: CompositionRequest) => composer.compose(r).catch((e: Error): { problems: string[]; durationS?: number } => ({ problems: [`besteci çalışmadı: ${e.message.slice(0, 160)}`] }));
     let got = await ask(req);
     const problems: string[] = [];

@@ -66,7 +66,7 @@
     "toneNote": "Wonder first — the 'wow' moment lands before the joke; then affectionate humour about the scientists' quirks and accidents. Never joke about those who were harmed."
   },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
-  "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema" },
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim", "nasa"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema; uzayla ilgiliyse NASA (kamu malı)" },
   "kartlar": ["sema", "guc", "sayac"],
   "gecisler": ["kes", "cozul"],
   "muzikRuhHali": "historical",

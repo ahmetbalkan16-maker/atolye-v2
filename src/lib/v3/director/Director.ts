@@ -72,6 +72,8 @@ export interface DirectorInput {
   /** Per scene: a period image for the narrator's lines, or nothing. */
   readonly inserts?: readonly (SceneInsert | undefined)[];
   readonly language?: "tr" | "en";
+  /** The transitions the video's category recipe allows (CategoryMedia.transitionsOf); absent: every one, as before. */
+  readonly transitions?: readonly V3Transition[];
   /** Natural Earth data for scenes with a geographic map (`harita.merkez`). */
   readonly mapData?: MapData;
   /** Per scene id: the terrain relief image cut for its map's world (public dir); absent, the flat drawn map. */
@@ -875,11 +877,30 @@ const placeKey = (mekan: string) => mekan.replace(/ı/g, "i").replace(/İ/g, "I"
  * dissolve while the story stays in one place and mood (the same place, or map to map) — the heavy slide there read as
  * a jump (owner, 12 Nov 2026: "daha akıcı geçişler"); a slide over the last picture when it moves on to another place.
  */
-export function autoTransition(prev: Pick<EpisodeScene, "duygu" | "mekan" | "harita"> | undefined, scene: Pick<EpisodeScene, "duygu" | "mekan" | "harita">): V3Transition {
+export function autoTransition(prev: Pick<EpisodeScene, "duygu" | "mekan" | "harita"> | undefined, scene: Pick<EpisodeScene, "duygu" | "mekan" | "harita">, allowed?: readonly V3Transition[]): V3Transition {
   if (!prev) return "kes";
-  if (prev.duygu !== scene.duygu) return "murekkep";
+  if (prev.duygu !== scene.duygu) return allowedTransition("murekkep", allowed);
   const maps = Boolean(prev.harita?.merkez) && Boolean(scene.harita?.merkez);
-  return maps || placeKey(prev.mekan) === placeKey(scene.mekan) ? "cozul" : "kaydir";
+  return allowedTransition(maps || placeKey(prev.mekan) === placeKey(scene.mekan) ? "cozul" : "kaydir", allowed);
+}
+
+/** What stands in for a transition the category does not allow, nearest in feel first (a soft one for a soft one, a hard one last). */
+const TRANSITION_SUBSTITUTES: Readonly<Record<V3Transition, readonly V3Transition[]>> = {
+  murekkep: ["murekkep", "beyaz", "cozul", "kaydir", "kes"],
+  // The dissolve is for staying in one place: a plain cut says that better than a slide, which reads as a jump.
+  cozul: ["cozul", "kes", "kaydir", "beyaz", "murekkep"],
+  kaydir: ["kaydir", "cozul", "kes", "beyaz", "murekkep"],
+  beyaz: ["beyaz", "murekkep", "cozul", "kaydir", "kes"],
+  kes: ["kes"],
+};
+
+/**
+ * The transition a category's recipe (`gecisler`) allows in place of the wanted one (owner plan 13, 30 Nov 2026: a space
+ * video dissolves, a money video cuts and slides, a politics video flashes white). No list: the wanted one, as before.
+ */
+export function allowedTransition(wanted: V3Transition, allowed: readonly V3Transition[] | undefined): V3Transition {
+  if (!allowed?.length || allowed.includes(wanted)) return wanted;
+  return TRANSITION_SUBSTITUTES[wanted].find((t) => allowed.includes(t)) ?? allowed[0]!;
 }
 
 export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
@@ -1368,7 +1389,7 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
 
     // A Short's first picture is there from its first frame (owner, 23 Nov 2026: Knowledgia's weakest Shorts opened on
     // black): its first scene always comes in on a cut.
-    const transitionIn: V3Transition = input.short && si === 0 ? "kes" : (scene.gecis ?? autoTransition(si > 0 ? episode.sahneler[si - 1] : undefined, scene));
+    const transitionIn: V3Transition = input.short && si === 0 ? "kes" : (scene.gecis ?? autoTransition(si > 0 ? episode.sahneler[si - 1] : undefined, scene, input.transitions));
     const period = input.inserts?.[si];
     // On a living set the moment itself is on screen (owner, 22 Oct 2026; the quality brain's story score on the
     // benchmark): no cutaway while anyone moves on stage — the legion wading the Rubicon was hidden behind an

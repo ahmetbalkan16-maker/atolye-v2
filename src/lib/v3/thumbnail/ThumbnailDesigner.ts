@@ -55,7 +55,7 @@ export function mainCharacters(episode: Episode, castIds: ReadonlySet<string>): 
 }
 
 /** The variants worth drawing: a portrait of the lead, the two leads face to face, a portrait of the second lead. */
-export function thumbnailPlans(episode: Episode, leads: readonly string[], sets: readonly V3Background[], headlines: readonly string[]): VariantPlan[] {
+export function thumbnailPlans(episode: Episode, leads: readonly string[], sets: readonly V3Background[], headlines: readonly string[], style?: string): VariantPlan[] {
   const [a, b] = leads;
   if (!a) return [];
   const sceneOf = (ids: readonly string[]) => Math.max(0, episode.sahneler.findIndex((s) => ids.every((id) => s.satirlar.some((l) => l.karakter === id))));
@@ -66,7 +66,40 @@ export function thumbnailPlans(episode: Episode, leads: readonly string[], sets:
     out.push({ ad: "catisma", baslik: h(1), background: bg(sceneOf([a, b])), poses: [{ castId: a, x: 0.33, facing: "right", emotion: "kizgin", gesture: "isaret_et", toward: "right" }, { castId: b, x: 0.67, facing: "left", emotion: "saskin", gesture: "sasir" }], zoom: 1.3, cx: 0.5 });
     out.push({ ad: "portre-2", baslik: h(2), background: bg(sceneOf([b])), poses: [{ castId: b, x: 0.4, facing: "right", emotion: "kararli", gesture: "yumruk_kaldir" }], zoom: 1.6, cx: 0.4 });
   }
-  return out;
+  return style ? leanPlans(out, style, sets) : out;
+}
+
+/**
+ * How each category's cover style (recipe `kapakStili`, owner plan 13, 30 Nov 2026) leans the variants. A style not named
+ * here ("harita-baslikli" of war, an unknown name) leaves the plans exactly as they were. The judge still picks the best
+ * variant at feed size; ties go to the first, so the order is the category's preference.
+ * - rakam-baslikli (money): one huge face, so the figure in the headline is the rest of the picture.
+ * - manşet-baslikli (politics): the two sides face to face first, like a front page.
+ * - ikon-baslikli (events): the famous thing is the picture; the character stands small at its side.
+ * - sorgu-baslikli (science): a curious face turned toward the open half where the question sits.
+ * - uzay-goruntulu (space): the real mission image fills the cover; the character is small in a corner.
+ */
+function leanPlans(plans: VariantPlan[], style: string, sets: readonly V3Background[]): VariantPlan[] {
+  const picture = sets.find((b) => b.kind === "archival");
+  const first = (name: string, change: (p: VariantPlan) => VariantPlan) => {
+    const hit = plans.find((p) => p.ad === name);
+    return hit ? [change(hit), ...plans.filter((p) => p !== hit)] : plans;
+  };
+  const asPortrait = (p: VariantPlan, x: number, facing: "left" | "right", zoom: number, cx: number, extra: Partial<VariantPlan> = {}): VariantPlan => ({ ...p, ...extra, poses: p.poses.map((q) => ({ ...q, x, facing })), zoom, cx });
+  switch (style) {
+    case "rakam-baslikli":
+      return first("portre", (p) => asPortrait(p, 0.5, "left", 1.9, 0.5));
+    case "manşet-baslikli":
+      return first("catisma", (p) => p);
+    case "ikon-baslikli":
+      return first("portre", (p) => asPortrait(p, 0.22, "right", 1.2, 0.5, picture ? { background: picture } : {}));
+    case "sorgu-baslikli":
+      return first("portre", (p) => asPortrait(p, 0.3, "right", 1.45, 0.38));
+    case "uzay-goruntulu":
+      return first("portre", (p) => asPortrait(p, 0.8, "left", 1.1, 0.5, picture ? { background: picture } : {}));
+    default:
+      return plans;
+  }
 }
 
 export async function designThumbnail(input: {
@@ -81,10 +114,12 @@ export async function designThumbnail(input: {
   readonly judge: AIProvider;
   readonly workDir: string;
   readonly log: (s: string) => void;
+  /** The category recipe's cover style (CategoryMedia.thumbnailStyleOf); absent: the studio's own plans. */
+  readonly style?: string;
 }): Promise<ThumbnailResult | undefined> {
   const { paths, episode, log } = input;
   const leads = mainCharacters(episode, new Set(input.cast.map((c) => c.id)));
-  const plans = thumbnailPlans(episode, leads, input.sets, input.headlines);
+  const plans = thumbnailPlans(episode, leads, input.sets, input.headlines, input.style);
   if (!plans.length) return undefined;
   const dir = path.join(input.workDir, "kapak-varyantlar");
   await fs.mkdir(dir, { recursive: true });
