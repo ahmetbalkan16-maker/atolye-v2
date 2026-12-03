@@ -74,6 +74,7 @@
     "ilkDonus": "paranin batisi/firlamasi",
     "tempo": { "rakamShokMaxSn": 10 },
     "savasKontrolleri": false,
-    "acilisHaritaZorunlu": false
+    "acilisHaritaZorunlu": false,
+    "firstTurn": { "kind":"money-shock","maxSeconds":10,"cardKinds":["sayac"],"pictureCounts":false,"cues":["crash","collaps","plung","soar","surg","spik","worthless","bankrupt","ruin","wiped","million","billion","trillion","percent","panic","coktu","cokus","firlad","iflas","milyon","milyar","yuzde"] }
   }
 }

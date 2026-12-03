@@ -86,9 +86,21 @@
       "type": "object",
       "properties": {
         "ilkDonus": { "type": "string", "description": "Savaş: ilk hamle; ekonomi: paranın batışı/fırlaması; bilim: keşif anı" },
-        "tempo": { "type": "object" },
+        "tempo": { "type": "object", "properties": { "maxEventGapS": { "type": "number", "minimum": 2, "maximum": 20, "description": "Optional: the longest stretch without a picture event this category allows (the gate's default is 6 s)" } } },
         "savasKontrolleri": { "type": "boolean", "description": "Savaş kontrolleri başka kategoriye uygulanmaz" },
-        "acilisHaritaZorunlu": { "type": "boolean" }
+        "acilisHaritaZorunlu": { "type": "boolean" },
+        "firstTurn": {
+          "type": "object",
+          "description": "Required unless the category is war. The category's checkable first turn (council/FirstTurn): found in the first maxSeconds of a Short by a narration cue (folded stem), an info card of cardKinds, or a real picture when pictureCounts",
+          "required": ["kind", "maxSeconds", "cardKinds", "pictureCounts", "cues"],
+          "properties": {
+            "kind": { "type": "string" },
+            "maxSeconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 },
+            "cardKinds": { "type": "array", "items": { "type": "string" } },
+            "pictureCounts": { "type": "boolean" },
+            "cues": { "type": "array", "items": { "type": "string" } }
+          }
+        }
       }
     }
   },

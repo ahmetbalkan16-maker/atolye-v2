@@ -73,6 +73,7 @@
     "ilkDonus": "anın fotoğrafı",
     "tempo": {},
     "savasKontrolleri": false,
-    "acilisHaritaZorunlu": false
+    "acilisHaritaZorunlu": false,
+    "firstTurn": { "kind":"moment-photo","maxSeconds":8,"cardKinds":[],"pictureCounts":true,"cues":["announc","declar","fell","collaps","crowd","wall","coup","resign","assassin","signed","vote","seiz","stormed","ilan","yikil","darbe","istifa","imzal","suikast"] }
   }
 }

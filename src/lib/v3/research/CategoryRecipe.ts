@@ -102,6 +102,23 @@ export function pickStructure(recipe: KategoriTarifi | undefined, topic: string)
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
+/** A non-war recipe says what its first turn is, checkably (kaliteOlcutleri.firstTurn, read by council/FirstTurn). */
+function firstTurnProblems(fileId: string, quality: Record<string, unknown> | undefined): string[] {
+  const t = quality?.firstTurn;
+  if (!isRecord(t)) return [`${fileId}: kaliteOlcutleri.firstTurn is required for a category that is not war`];
+  const out: string[] = [];
+  if (!nonEmpty(t.kind)) out.push(`${fileId}: firstTurn.kind missing`);
+  if (typeof t.maxSeconds !== "number" || !(t.maxSeconds > 0 && t.maxSeconds <= 30)) out.push(`${fileId}: firstTurn.maxSeconds must be a number of seconds, above 0 and at most 30`);
+  if (!Array.isArray(t.cardKinds) || !t.cardKinds.every((k) => (INFO_CARD_KINDS as readonly unknown[]).includes(k))) out.push(`${fileId}: firstTurn.cardKinds must be a list of info card kinds (${INFO_CARD_KINDS.join("|")})`);
+  if (typeof t.pictureCounts !== "boolean") out.push(`${fileId}: firstTurn.pictureCounts must be true or false`);
+  if (!Array.isArray(t.cues) || !t.cues.every(nonEmpty)) out.push(`${fileId}: firstTurn.cues must be a list of words`);
+  else if (!t.cues.length && !(Array.isArray(t.cardKinds) && t.cardKinds.length) && t.pictureCounts !== true) out.push(`${fileId}: firstTurn has no way to be seen (no cues, no cards, no pictures)`);
+  const tempo = quality?.tempo;
+  const gap = isRecord(tempo) ? tempo.maxEventGapS : undefined;
+  if (gap !== undefined && !(typeof gap === "number" && gap >= 2 && gap <= 20)) out.push(`${fileId}: tempo.maxEventGapS must be 2 to 20 seconds`);
+  return out;
+}
+
 /**
  * The problems of a recipe as raw JSON, empty when it is sound. Checked: the id equals the file's name; the base fields
  * the selector needs; the enums (opening kind, map use, humour dose); card, picture-source and transition tokens;
@@ -159,6 +176,7 @@ export function validateRecipe(raw: unknown, fileId: string): string[] {
       if (!isRecord(eo) || !nonEmpty(eo.summary) || !nonEmpty(eo.video) || !nonEmpty(eo.shorts)) out.push(`${fileId}: en.opening needs summary, video and shorts`);
       for (const key of ["sceneRecipe", "imageSourceNote", "toneNote"] as const) if (!nonEmpty(en[key])) out.push(`${fileId}: en.${key} missing`);
     }
+    out.push(...firstTurnProblems(fileId, isRecord(r.kaliteOlcutleri) ? r.kaliteOlcutleri : undefined));
     const list = r.structures;
     if (!Array.isArray(list) || list.length < 2) out.push(`${fileId}: "structures" needs at least two structures`);
     else {

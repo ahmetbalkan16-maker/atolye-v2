@@ -26,6 +26,7 @@ import { listLinkRequests, listSearchRequests } from "../../src/lib/ayas/researc
 import { categoryStudyIsDue, CYCLE_EVERY_H, cycleDue, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
 import { answerCategory, type CategoryResolution, categoryChoices, EXIT_CATEGORY_PENDING, listOrders, orderDir, ordersSummary, placeOrder, productionCommand, type ProductionOrder, publishLine, recoverInterrupted, saveOrder, waitForCategory } from "../../src/lib/v3/orders/ProductionOrders";
 import type { GateSummary } from "../../src/lib/v3/council/QualityGate";
+import { previousWorkLine } from "../../src/lib/v3/orders/PreviousWork";
 import { approvePublish } from "../../src/lib/v3/publish/PublishApproval";
 import { publishApproved } from "../../src/lib/v3/publish/PublishOrder";
 import { youtubeSettings } from "../../src/lib/v3/publish/YoutubeAuth";
@@ -43,6 +44,7 @@ async function makeOrder(paths: V3Paths, file: string, order: ProductionOrder): 
   Object.assign(order, { durum: "calisiyor", baslangic: new Date().toISOString(), cikti: out });
   await saveOrder(file, order);
   console.log(`üretim başladı: ${order.id}`);
+  if (order.previouslyMade) console.log(`  ${previousWorkLine(order.previouslyMade)}`);
   const logFile = createWriteStream(path.join(out, "uret.log"), { flags: "a" });
   const { command, args } = productionCommand(paths.repoRoot, order, out, process.env.ATOLYE_V3_SCRIPT_PROVIDER ?? "openai");
   const code = await new Promise<number>((resolve) => {
@@ -213,6 +215,8 @@ async function main() {
     if (!konu || !donem) throw new Error('Kullanım: yapim.ts siparis --konu "…" --donem "…"');
     const order = await placeOrder(paths.workRoot, { konu, donem, ...(arg("--sure") ? { sure: arg("--sure")! } : {}), ...(arg("--dil") ? { dil: arg("--dil") as "tr" | "en" } : {}), ...(arg("--ton") ? { ton: arg("--ton")! } : {}), ...(arg("--dizi") ? { dizi: { ad: arg("--dizi")!, no: Number(arg("--dizi-no") ?? 1) } } : {}), ...(arg("--kategori") ? { category: arg("--kategori")! } : {}), kaynak: arg("--kaynak") ?? "owner", contentRoot: paths.contentRoot });
     console.log(`sipariş alındı: ${order.id}${order.category ? ` (kategori: ${order.category})` : order.categoryGuess?.ask === false ? ` (kategori tahmini: ${order.categoryGuess.category})` : " (kategori araştırmadan sonra belli olacak; emin olamazsam soracağım)"}${order.adRisk ? ` — UYARI: sınırlı reklam: ${order.adRisk.reason}` : ""}`);
+    if (order.previouslyMade) console.log(`DEPO: ${previousWorkLine(order.previouslyMade)}`);
+    if (order.previousWorkError) console.log(`DEPO UYARI: tekrar denetimi yapılamadı — ${order.previousWorkError}`);
     return;
   }
   if (cmd === "category") {

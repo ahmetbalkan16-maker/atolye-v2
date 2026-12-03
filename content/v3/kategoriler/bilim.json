@@ -75,6 +75,7 @@
     "ilkDonus": "keşif anı",
     "tempo": {},
     "savasKontrolleri": false,
-    "acilisHaritaZorunlu": false
+    "acilisHaritaZorunlu": false,
+    "firstTurn": { "kind":"discovery-moment","maxSeconds":8,"cardKinds":["sema"],"pictureCounts":true,"cues":["discover","noticed","realiz","found","accident","mold","breakthrough","result","first time","kesfet","fark et","buldu","ilk kez","sonuc","tesaduf"] }
   }
 }

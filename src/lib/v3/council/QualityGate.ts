@@ -244,6 +244,10 @@ const ROW_RULES: readonly RowRule[] = [
   // The opening on the screen itself (owner, 27 Nov 2026, the Gaugamela Short scored 10/10 here with its armies first on
   // screen at 16 s): weighted like the question, so a hook that shows nothing cannot score as a strong one.
   { test: /^Açılışta ilk hamle:/, stage: "sahneler", area: "kanca", weight: 3 },
+  // The same two rows for a category that is not war (council/FirstTurn, ShortOpening.openingScreenChecks' neutral row):
+  // its own first turn weighs like the war Short's first move; "something happens" stays a one-point row.
+  { test: /^Açılışta ilk dönüş \(/, stage: "sahneler", area: "kanca", weight: 3 },
+  { test: /^Açılışta ilk olay:/, stage: "sahneler", area: "kanca", weight: 1 },
   { test: /^Açılış resmi:/, stage: "kurgu", area: "kanca", weight: 2 },
   // Told moves shown on their own line (owner, 27 Nov 2026: "anlatılanla senkronize; aynı anda değil, anlatılana göre").
   { test: /^Anlatım–harita senkronu:/, stage: "sahneler", area: "harita", weight: 3 },

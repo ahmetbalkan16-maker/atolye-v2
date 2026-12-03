@@ -588,6 +588,11 @@ export interface DevCase {
   readonly dosyalar?: readonly string[];
   /** The video it was seen in. */
   readonly bolum?: string;
+  /**
+   * The topic category the case belongs to (a recipe id; `Vaka-kategori:` of a commit, `--kategori` of `vaka.ts ekle`).
+   * Absent: it holds for any category, which is every case written before categories (owner plan 30 Nov 2026).
+   */
+  readonly category?: string;
 }
 
 /** Longest text of one case field. */
@@ -627,12 +632,15 @@ export const MIN_CASE_SCORE = 0.12;
  * letters folded, no model and no cost, so it runs on every failure; ties go to the newer case. `beyin` keeps only
  * the cases that concern that brain.
  */
-export async function similarCases(workRoot: string, text: string, n = 3, opts: { readonly beyin?: string; readonly exclude?: string } = {}): Promise<(DevCase & { readonly benzerlik: number })[]> {
+export async function similarCases(workRoot: string, text: string, n = 3, opts: { readonly beyin?: string; readonly exclude?: string; readonly category?: string } = {}): Promise<(DevCase & { readonly benzerlik: number })[]> {
   const all = await listCases(workRoot);
+  // With a category: its own cases first, then the general (uncategorised) ones; another category's cases are left out
+  // (a war map's lesson never reaches a space video). Without one: every case, as before.
+  const own = (c: DevCase) => (opts.category && c.category === opts.category ? 1 : 0);
   return all
-    .map((c, i) => ({ c, i, s: c.id === opts.exclude || (opts.beyin && !c.beyinler.includes(opts.beyin)) ? 0 : caseScore(text, c) }))
+    .map((c, i) => ({ c, i, s: c.id === opts.exclude || (opts.beyin && !c.beyinler.includes(opts.beyin)) || (opts.category && c.category && c.category !== opts.category) ? 0 : caseScore(text, c) }))
     .filter((x) => x.s >= MIN_CASE_SCORE)
-    .sort((a, b) => b.s - a.s || b.i - a.i)
+    .sort((a, b) => own(b.c) - own(a.c) || b.s - a.s || b.i - a.i)
     .slice(0, Math.max(0, n))
     .map((x) => ({ ...x.c, benzerlik: Math.round(x.s * 100) / 100 }));
 }
@@ -648,7 +656,7 @@ export function caseLine(c: DevCase, max = 900): string {
     c.kanit ? `proven: ${cut(c.kanit, 160)}` : "",
     c.yakala ? `catch: ${cut(c.yakala, 160)}` : "",
   ].filter(Boolean);
-  return cut(`- [${c.konu.slice(0, 80)}] (${c.commit ? c.commit.slice(0, 10) : c.id}, ${c.tarih.slice(0, 10)}${c.kaynak === "turetilmis" ? ", derived from the commit" : ""}) ${parts.join(" | ")}`, max)!;
+  return cut(`- [${c.konu.slice(0, 80)}] (${c.commit ? c.commit.slice(0, 10) : c.id}, ${c.tarih.slice(0, 10)}${c.category ? `, ${c.category}` : ""}${c.kaynak === "turetilmis" ? ", derived from the commit" : ""}) ${parts.join(" | ")}`, max)!;
 }
 
 /**
@@ -666,8 +674,8 @@ export function briefCaseLine(c: DevCase, max = 400): string {
  * The nearest past cases as prompt lines (a few, each bounded); none when nothing is close or the library is unreadable.
  * `beyin` keeps only the cases that concern that brain (Vaka-beyin); `brief` gives briefCaseLine's short form.
  */
-export async function similarCaseLines(workRoot: string, text: string, n = 3, max = 900, opts: { readonly beyin?: string; readonly brief?: boolean } = {}): Promise<string[]> {
-  return (await similarCases(workRoot, text, n, opts.beyin ? { beyin: opts.beyin } : {}).catch(() => [])).map((c) => (opts.brief ? briefCaseLine(c, max) : caseLine(c, max)));
+export async function similarCaseLines(workRoot: string, text: string, n = 3, max = 900, opts: { readonly beyin?: string; readonly brief?: boolean; readonly category?: string } = {}): Promise<string[]> {
+  return (await similarCases(workRoot, text, n, { ...(opts.beyin ? { beyin: opts.beyin } : {}), ...(opts.category ? { category: opts.category } : {}) }).catch(() => [])).map((c) => (opts.brief ? briefCaseLine(c, max) : caseLine(c, max)));
 }
 
 /**
