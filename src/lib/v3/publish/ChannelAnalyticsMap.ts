@@ -195,6 +195,7 @@ export function analyticsRecord(input: {
   /** The organic viewers' curve, read only for a mostly paid video (YoutubeAnalytics.readMoment). */
   readonly organicRetention?: readonly ReportRow[];
   readonly siparisId?: string;
+  readonly category?: string;
 }): VideoPerformanceRecord {
   const b = input.basic ?? {};
   const minutes = num(b.estimatedMinutesWatched);
@@ -225,6 +226,7 @@ export function analyticsRecord(input: {
     kaynak: "youtube-analytics-api",
     yayinZamani: input.video.publishedAt,
     ...(input.siparisId ? { siparisId: input.siparisId } : {}),
+    ...(input.category ? { category: input.category } : {}),
     metrikler,
     ...(trafik ? { trafik } : {}),
     ...(tutma.length ? { tutma } : {}),

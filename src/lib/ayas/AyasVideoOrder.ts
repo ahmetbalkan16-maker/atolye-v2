@@ -266,6 +266,8 @@ export async function approveFromChat(workRoot: string, intent: Extract<AyasVide
   try {
     approvePublish(order, orders, intent.hemen, now, { zorla: intent.zorla === true });
   } catch (e) {
+    // A monetization blocker never opens, not even for the owner (owner rule 30 Nov 2026): say so plainly, offer no override.
+    if ((e as Error).message.startsWith("YOUTUBE_MONETIZATION_BLOCKED")) return `"${order.konu}" yüklenmedi ve yüklenemez: reklamverene uygunluk denetimi para kazanmayı engelleyecek bir sorun buldu (${(e as Error).message.replace(/^YOUTUBE_MONETIZATION_BLOCKED:?\s*/, "").slice(0, 300)}). Kuralın gereği bunu sen istesen de açamam; sorunlu sahne düzeltilip video yeniden üretilmeli ya da başka bir konu seçilmeli.`;
     if (!(e as Error).message.startsWith("YOUTUBE_QUALITY_BLOCKED")) throw e;
     return `"${order.konu}" yüklenmedi: kalite kapısı yayını durdurdu (${order.kalite?.puan.toFixed(1) ?? "?"}/10). Engeller: ${order.kalite?.engeller.slice(0, 3).join(" · ") ?? "?"}. Ayrıntı yapım klasöründeki KALITE_KAPISI.md'de. Yönetmen olarak yine de yüklenmesini istersen "${order.konu.split(/\s+/).slice(0, 2).join(" ")} videosunu yine de yükle" yaz.`;
   }

@@ -47,9 +47,16 @@ export const GATE_TARGET = 8.5;
 
 /**
  * What a blocking check stops: "tarih" a historical error, "teknik" a publishing error (format, length, licence, broken
- * sound, a description YouTube refuses). Either keeps the video from "yayina_hazir".
+ * sound, a description YouTube refuses), "monetization" a finding that keeps the video from earning (AdSuitability; owner,
+ * 30 Nov 2026: "para kazanmayı engelleyecek paylaşımlar yapılmayacak, ben söylersem bile"). Any of them keeps the video
+ * from "yayina_hazir"; only "monetization" is beyond the owner's "yine de yükle" (PublishApproval).
  */
-export type GateBlock = "tarih" | "teknik";
+export type GateBlock = "tarih" | "teknik" | "monetization";
+
+/** The prefix a "monetization" blocker carries in `GateResult.blockers` (and so in the order's `kalite.engeller`). */
+export const MONETIZATION_BLOCK_PREFIX = "REKLAM:";
+
+const BLOCK_PREFIX: Readonly<Record<GateBlock, string>> = { tarih: "TARİH:", teknik: "TEKNİK:", monetization: MONETIZATION_BLOCK_PREFIX };
 
 /** One measured check. `weight` is the points it costs its area when it fails (default 2). */
 export interface GateCheck {
@@ -109,7 +116,7 @@ export function scoreGate(checks: readonly GateCheck[]): GateResult {
   });
   const measured = areas.filter((a) => a.score !== undefined);
   const total = measured.length ? one(measured.reduce((s, a) => s + a.score!, 0) / measured.length) : 0;
-  const blockers = checks.filter((c) => c.block && !c.ok && !c.unmeasured).map((c) => `${c.block === "tarih" ? "TARİH" : "TEKNİK"}: ${c.text}`);
+  const blockers = checks.filter((c) => c.block && !c.ok && !c.unmeasured).map((c) => `${BLOCK_PREFIX[c.block!]} ${c.text}`);
   const weak = measured.filter((a) => a.score! < GATE_TARGET).map((a) => a.area);
   const verdict: GateVerdict = blockers.length ? "engelli" : !measured.length || total < GATE_TARGET || measured.some((a) => a.score! < GATE_MIN_TOTAL) ? "iyilestirme_gerekli" : "yayina_hazir";
   const stages = (Object.keys(STAGE_TR) as GateStage[]).flatMap((stage) => {

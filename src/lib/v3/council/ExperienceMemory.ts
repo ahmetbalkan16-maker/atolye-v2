@@ -34,6 +34,12 @@ export interface Lesson {
    * helper brain takes it as experience").
    */
   readonly ornek?: string;
+  /**
+   * The topic category of the production that taught it (a recipe id of content/v3/kategoriler, e.g. "tarih-savas"; owner
+   * plan 30 Nov 2026, "kendini geliştirme kategoriye göre"). Absent on every lesson written before and on lessons that
+   * hold for any category; `recall` with a category reads the lessons of that category and the uncategorised ones.
+   */
+  readonly category?: string;
 }
 
 const MAX_TEXT = 300;
@@ -247,7 +253,7 @@ export const MAX_RULES = 40;
  * `tur` may also be a list (13 Nov 2026: the chief's "onlem" measures and the owner's kostum rules were written but no
  * reader asked for them): `["ders", "onlem", "kural"]` gives the rules first plus the relevant lessons and measures.
  */
-export async function recall(workRoot: string, beyin: BrainId, opts: { readonly konu?: string; readonly tur?: Lesson["tur"] | readonly Lesson["tur"][]; readonly limit?: number; readonly minOverlap?: number; readonly minCosine?: number; readonly filter?: (l: Lesson) => boolean } = {}): Promise<Lesson[]> {
+export async function recall(workRoot: string, beyin: BrainId, opts: { readonly konu?: string; readonly tur?: Lesson["tur"] | readonly Lesson["tur"][]; readonly limit?: number; readonly minOverlap?: number; readonly minCosine?: number; readonly filter?: (l: Lesson) => boolean; readonly category?: string } = {}): Promise<Lesson[]> {
   const everything = await readAll(workRoot, beyin);
   const seen = new Set<string>();
   const once = (l: Lesson) => {
@@ -259,12 +265,16 @@ export async function recall(workRoot: string, beyin: BrainId, opts: { readonly 
   const turs = opts.tur === undefined ? undefined : new Set<Lesson["tur"]>(typeof opts.tur === "string" ? [opts.tur] : opts.tur);
   const rules = !turs || turs.has("kural") ? everything.filter((l) => l.tur === "kural").reverse().filter(once).slice(0, MAX_RULES).reverse() : [];
   if (turs && [...turs].every((t) => t === "kural")) return rules;
-  const all = everything.filter((l) => l.tur !== "kural" && (!turs || turs.has(l.tur)) && (!opts.filter || opts.filter(l)));
+  // With a category: its own lessons and the uncategorised ones (old ones and those that hold for any category); another
+  // category's lessons are left out. The owner's rules above are never filtered.
+  const all = everything.filter((l) => l.tur !== "kural" && (!turs || turs.has(l.tur)) && (!opts.filter || opts.filter(l)) && (!opts.category || !l.category || l.category === opts.category));
   const scored = all.map((l, i) => ({ l, s: opts.konu ? Math.max(overlap(opts.konu, l.konu), overlap(opts.konu, l.metin)) : 0, i, c: -1 }));
   const cos = opts.konu && scored.length ? await cosines(workRoot, opts.konu, scored.map((x) => `${x.l.konu} — ${x.l.metin}`)) : undefined;
   if (cos) scored.forEach((x, j) => (x.c = cos[j]!));
   const relevant = opts.konu ? scored.filter((x) => x.s >= (opts.minOverlap ?? 0.12) || x.c >= (opts.minCosine ?? MIN_COSINE)) : scored;
-  relevant.sort((a, b) => (cos ? b.c - a.c : 0) || b.s - a.s || b.i - a.i);
+  // Of two equally relevant lessons the one of the asked category goes first (the newest-first reads have no topic at all).
+  const own = (l: Lesson) => (opts.category && l.category === opts.category ? 1 : 0);
+  relevant.sort((a, b) => (cos ? b.c - a.c : 0) || b.s - a.s || own(b.l) - own(a.l) || b.i - a.i);
   const out: Lesson[] = [];
   for (const { l } of relevant) {
     if (!once(l)) continue;

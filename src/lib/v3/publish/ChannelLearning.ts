@@ -1,6 +1,7 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { forgetSource, remember } from "../council/ExperienceMemory";
+import { readProductionCategory } from "../council/ProductionCategory";
 import { listOrders, type ProductionOrder } from "../orders/ProductionOrders";
 import { type EpisodeTimeline, episodeTimeline, retentionLessons, TIMELINE_TOLERANCE_S } from "./ChannelAnalyticsMap";
 import { type ChannelGoals, evaluatePerformance, nextShortTargets, type PerformanceEvaluation, performanceLessons, type VideoPerformanceRecord } from "./ChannelGoals";
@@ -16,13 +17,15 @@ import { sameTitle } from "./YoutubeUpload";
  */
 
 /** The production's own opening check (its QC row) and topic, when the record names its order. */
-export async function productionFacts(workRoot: string, record: Pick<VideoPerformanceRecord, "siparisId">): Promise<{ konu?: string; kanca?: string } | undefined> {
+export async function productionFacts(workRoot: string, record: Pick<VideoPerformanceRecord, "siparisId">): Promise<{ konu?: string; kanca?: string; category?: string } | undefined> {
   if (!record.siparisId) return undefined;
   const order = (await listOrders(workRoot)).map((x) => x.order).find((o) => o.id === record.siparisId);
   if (!order?.cikti) return order ? { konu: order.konu } : undefined;
+  // shortcut: a broken kategori-cozumu.json only means no category label here; upgrade when a log is threaded through the learning path.
+  const category = await readProductionCategory(order.cikti).catch(() => undefined);
   const qc = path.join(order.cikti, "QC.md");
   const hook = existsSync(qc) ? (await fs.readFile(qc, "utf8")).split(/\r?\n/).find((l) => /^- \[[x ]\] Kanca:/.test(l)) : undefined;
-  return { konu: order.konu, ...(hook ? { kanca: hook.replace(/^- \[[x ]\] Kanca:\s*/, "").replace(/\s*\(Short:.*$/, "") } : {}) };
+  return { konu: order.konu, ...(category ? { category } : {}), ...(hook ? { kanca: hook.replace(/^- \[[x ]\] Kanca:\s*/, "").replace(/\s*\(Short:.*$/, "") } : {}) };
 }
 
 /**
@@ -43,9 +46,11 @@ export async function judgeAndTeach(o: {
   const targets = nextShortTargets(o.goals, o.others);
   const evaluation = evaluatePerformance(record, o.goals, record.sureSn <= 60 ? targets : undefined);
   const source = `performans ${record.videoId}`;
-  const lessons = performanceLessons(record, evaluation, await productionFacts(o.workRoot, record), o.kismi ? { kismi: true } : {});
+  const facts = await productionFacts(o.workRoot, record);
+  const lessons = performanceLessons(record, evaluation, facts, o.kismi ? { kismi: true } : {});
+  const category = record.category ?? facts?.category;
   for (const b of ["kurgu", "mizah"] as const) await forgetSource(o.workRoot, b, source);
-  for (const l of lessons) await remember(o.workRoot, { bolum: source, beyin: l.beyin, tur: "ders", konu: `kanal performansı: ${record.baslik ?? record.videoId}`.slice(0, 90), metin: l.metin });
+  for (const l of lessons) await remember(o.workRoot, { bolum: source, beyin: l.beyin, tur: "ders", konu: `kanal performansı: ${record.baslik ?? record.videoId}`.slice(0, 90), metin: l.metin, ...(category ? { category } : {}) });
   return { evaluation, lessons };
 }
 
@@ -57,7 +62,8 @@ export async function teachRetention(workRoot: string, record: VideoPerformanceR
   const found = retentionLessons(record, timeline);
   const source = `tutma ${record.videoId}`;
   for (const b of ["kurgu", "mizah", "kalite"] as const) await forgetSource(workRoot, b, source);
-  for (const l of found) if (l.metin) await remember(workRoot, { bolum: source, beyin: l.beyin, tur: "ders", konu: `izleyici tutma: ${record.baslik ?? record.videoId}`.slice(0, 90), metin: l.metin });
+  const category = record.category ?? (await productionFacts(workRoot, record))?.category;
+  for (const l of found) if (l.metin) await remember(workRoot, { bolum: source, beyin: l.beyin, tur: "ders", konu: `izleyici tutma: ${record.baslik ?? record.videoId}`.slice(0, 90), metin: l.metin, ...(category ? { category } : {}) });
   return found;
 }
 

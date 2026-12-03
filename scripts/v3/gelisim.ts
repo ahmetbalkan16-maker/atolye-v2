@@ -32,6 +32,7 @@ import { developerWindow, nextJob } from "../../src/lib/v3/council/DevQueue";
 import { ingestDepo } from "../../src/lib/v3/depo/DepoIngest";
 import { learnAyasCode, learnCommitLessons, learnRefs } from "../../src/lib/v3/council/CommitLessons";
 import { learnFromCommits, researchQueue, runDevJob } from "../../src/lib/v3/council/DevResearch";
+import { runPolicyWatch } from "../../src/lib/v3/council/PolicyWatch";
 import { runSkillCycle, syncSkillDecisions } from "../../src/lib/v3/skills/SkillCycle";
 import { allLessons, forgetSource, forgetWhere, remember } from "../../src/lib/v3/council/ExperienceMemory";
 import { localEmbedder } from "../../src/lib/v3/council/MeaningCache";
@@ -311,6 +312,13 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     // By day the developer brain researches what waits for the evening (its guess is written before Claude builds).
     const done = await researchQueue((await listProposals(paths.workRoot)).map((x) => x.proposal), research);
     return done.length ? ok(done.join(" · ")) : skip("araştırılacak yeni iş yok");
+  }
+  if (task === "policyWatch") {
+    // Weekly (TASK_EVERY_H): YouTube's monetisation policy pages are read through the same safe public fetch as the other
+    // research; a changed page becomes one measured proposal for the research brain (owner, 30 Nov 2026: "YouTube her
+    // zaman kontrol edilecek"). A page that cannot be read makes the task an error, so the next cycle tries again.
+    const watched = await runPolicyWatch({ workRoot: paths.workRoot, fetchText: safeFetchText });
+    return watched.failed ? { gorev: task, sonuc: "hata", ayrinti: watched.summary.slice(0, 300) } : ok(watched.summary);
   }
   if (task === "gelistir") {
     // The development queue: one approved proposal per cycle, only while the developer is switched on and in its hours.

@@ -341,6 +341,8 @@ export interface VideoPerformanceRecord {
   readonly yayinZamani?: string;
   readonly siparisId?: string;
   readonly pilotNo?: number;
+  /** The topic category of the production (recipe id, e.g. "tarih-savas"; owner plan 30 Nov 2026: learning by category). Absent on older records. */
+  readonly category?: string;
   readonly dizi?: string;
   readonly metrikler: Readonly<Record<PerformanceMetric, number | null>>;
   readonly ulkeler?: readonly { readonly ulke: string; readonly pay?: number; readonly goruntuleme?: number; readonly ortIzlemeSn?: number }[];
