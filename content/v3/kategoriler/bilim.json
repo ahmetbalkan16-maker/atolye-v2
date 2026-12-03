@@ -67,7 +67,7 @@
   },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema" },
-  "kartlar": ["sema", "guc", "sayac"],
+  "kartlar": ["sema", "guc", "sayac", "scale"],
   "gecisler": ["kes", "cozul"],
   "muzikRuhHali": "historical",
   "kapakStili": "sorgu-baslikli",

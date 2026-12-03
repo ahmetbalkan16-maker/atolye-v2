@@ -4,6 +4,7 @@ import type { V3CastMember, V3InfoCard } from "../../../src/lib/v3/render/Render
 import { type AccessoryIndex, Character } from "../character/Character";
 import { extraState } from "../character/extras";
 import { HEAD_CY } from "../character/rig";
+import { ChartCard, OrbitCard, ScaleCard } from "./CategoryCards";
 import { chartLayout } from "./chartLayout";
 import { yer } from "./LayoutProbe";
 import { countedText, singleNumber } from "./MapMarks";
@@ -219,6 +220,9 @@ export function InfoCardView({ card, cast, accessories, language = "en" }: { car
       {card.kind === "liste" ? <List card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
       {card.kind === "sayac" ? <Counter card={card} frame={frame} fps={fps} W={W} H={H} language={language} /> : null}
       {card.kind === "guc" ? <Strength card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
+      {card.kind === "chart" ? <ChartCard card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
+      {card.kind === "scale" ? <ScaleCard card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
+      {card.kind === "orbit" ? <OrbitCard card={card} frame={frame} fps={fps} W={W} H={H} /> : null}
     </svg>
     </>
   );

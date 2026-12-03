@@ -141,9 +141,11 @@ etiketler `toLocaleUpperCase("en-US")`, bağırma balonları dilin kendi yerel a
 - **Sur ve kuşatma**: kale halkası/kare/yıldız (`CASTLE_STYLES`, `halka kare yildiz`), OSM'den gerçek iz; yıkılan
   gedik, toz ve barut dumanı rüzgârla yukarı-sağa sürüklenir (`MapSiege.tsx:28-42`); sur çizgisi üstüne ya da dışına asker
   basmaz, savunma cephesi surun içinde ince bant olur (skill, "Walls and soldiers"; owner 20 Kas 2026).
-- **Bilgi kartları** (`bilgi_kartlari[].tur`: `sema, liste, sayac, guc`): bulanık-koyu perde üstünde parşömen yazı, `guc`
+- **Bilgi kartları** (`bilgi_kartlari[].tur`: `sema, liste, sayac, guc, chart, scale, orbit`): bulanık-koyu perde üstünde parşömen yazı, `guc`
   iki taraflı güç çubuğu (`InfoCard.tsx`, `EpisodeTypes.ts:507`). Ekranda kalıcı güç çubuğu ve tarih damgası köşededir
-  (`MapMarks.tsx`).
+  (`MapMarks.tsx`). Kategori kartları (`CategoryCards.tsx`, yerleşim `cardLayout.ts`; giriş animasyonu ≤ 0,6 sn): `chart` 2–12 noktalı
+  çizgi/çubuk grafik (`points`, `style`, `unit`, `source`), `scale` 2–4 öğeli orantılı daireler (`items`; en büyük/en küçük > 50 ise
+  logaritmik, kartta yazılır), `orbit` merkez + yörüngeler + elips ya da aktarma yayı (`center`, `bodies`, `path`, `craft`).
 - **Altyazı**: videoya gömülü altyazı YOKTUR (owner 2 Kas 2026, "koymasan daha iyi"; `src/lib/v3/render/Format.ts:7-9`,
   `docs/v3/11_KALITE_STANDARDI.md` E satırı); yalnız `altyazi.srt` (YouTube CC). Bileşen hazırdır
   (`Captions.tsx`: beyaz, aktif kelime `#ffd23f`, vurgulu `#ffb18a`, kontur `#15121c`) ve yalnız
@@ -270,7 +272,7 @@ Yazar, beyin ya da geliştirici görsel istediğinde istemin bir "his" değil, J
 | Duygu / jest / efekt | `satirlar[].duygu` (`notr mutlu kizgin saskin korkmus uzgun kararli sinsi`), `jest`, `efekt` (`ter unlem soru ofke parilti kalp`), `oyun[]` | `RenderPlanTypes.ts:10,29` |
 | Manşet şeridi | `satirlar[].serit` (≤ 70 karakter) | fotoğraflı belgesel tarzı |
 | Gerçek dönem resmi | `gorseller[]` (`satir`, `en`, `wiki`, `film`), `kip: "fotograf"` | yoksa `an` boyanır |
-| Kart | `yazi_karti[]` `stil`: `yer_tarih bolum bilgi kelime`; `bilgi_kartlari[]` `tur`: `sema liste sayac guc` | |
+| Kart | `yazi_karti[]` `stil`: `yer_tarih bolum bilgi kelime`; `bilgi_kartlari[]` `tur`: `sema liste sayac guc chart scale orbit` | |
 | Geçiş | `gecis` | |
 | Kostüm | `oyuncu_kadrosu[].kostum` (`giysi`, `renkler{ana,ikincil,ic,sus}`, `bas`, `pelerin`, `sac`, `yuz`) | iki adlı kişi aynı giyemez |
 

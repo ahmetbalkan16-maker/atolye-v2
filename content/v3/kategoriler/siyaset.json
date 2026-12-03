@@ -65,7 +65,7 @@
   },
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["arsiv-foto", "gazete"], "taninirlik": true, "gorselKaynakNotu": "Siyaset: arşiv foto, gazete" },
-  "kartlar": ["sema", "liste", "sayac"],
+  "kartlar": ["sema", "liste", "sayac", "chart"],
   "gecisler": ["kes", "beyaz"],
   "muzikRuhHali": "dramatic",
   "kapakStili": "manşet-baslikli",

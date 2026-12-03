@@ -78,7 +78,7 @@
         "gorselKaynakNotu": { "type": "string" }
       }
     },
-    "kartlar": { "type": "array", "items": { "type": "string", "enum": ["sayac", "liste", "sema", "guc", "grafik", "olcek"] }, "description": "Öne çıkan bilgi kartları. Bugün çizilen: sayac, liste, sema, guc (EpisodeTypes.INFO_CARD_KINDS); grafik ve olcek planlı, çizici gelene dek tarifte yer almaz (validateRecipe reddeder)." },
+    "kartlar": { "type": "array", "items": { "type": "string", "enum": ["sayac", "liste", "sema", "guc", "chart", "scale", "orbit"] }, "description": "Öne çıkan bilgi kartları; hepsi EpisodeTypes.INFO_CARD_KINDS içinde çizilir (chart: çizgi/çubuk grafik, scale: ölçek karşılaştırma, orbit: yörünge). Çizilmeyen bir tür tarifte yer almaz (validateRecipe reddeder)." },
     "gecisler": { "type": "array", "items": { "type": "string", "enum": ["kes", "kaydir", "murekkep", "beyaz", "cozul"] }, "description": "Sahne geçişi ağırlığı (EpisodeTypes.TRANSITIONS)" },
     "muzikRuhHali": { "type": "string", "description": "war dışında müzik yatağı: epic | dramatic | tense | calm | historical | comedic; yazarın sahne muzik_ruh_hali eğilimi" },
     "kapakStili": { "type": "string", "description": "Kapak stili adı; henüz kapak tasarımcısına bağlı değil (ThumbnailDesigner)" },
