@@ -76,5 +76,11 @@
     "savasKontrolleri": false,
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"money-shock","maxSeconds":10,"cardKinds":["sayac"],"pictureCounts":false,"cues":["crash","collaps","plung","soar","surg","spik","worthless","bankrupt","ruin","wiped","million","billion","trillion","percent","panic","coktu","cokus","firlad","iflas","milyon","milyar","yuzde"] }
+  },
+  "youtube": {
+    "tagHints": ["economic history","financial history","financial crisis explained","animated economics","economics explained","market crash history","history of money","bubbles and crashes"],
+    "hashtags": ["#EconomicHistory","#Economics"],
+    "descriptionLine": "An animated documentary on how money, markets and crises shaped history.",
+    "playlist": "Money & Markets — Animated Economic History"
   }
 }

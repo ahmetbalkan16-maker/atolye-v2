@@ -217,6 +217,16 @@ export function victimJokeFindings(joke: AdVictimJoke, episode: Episode): AdFind
   return out;
 }
 
+/**
+ * The advertiser-friendliness findings of loose text that is SHOWN to viewers outside the video itself: a package's
+ * titles, tags, hashtags and description lines (owner, 3 Dec 2026: nothing in the YouTube text may hurt ads). The same word
+ * lists as the gate: the rules that look at the screen or the cover (an execution or gore word in a title is a shown
+ * word; the narrator-only advice rule is left out). One finding per rule and text.
+ */
+export function adTextFindings(rules: AdRules, texts: readonly AdText[]): AdFinding[] {
+  return rules.rules.filter((r) => r.surfaces.includes("cover") || r.surfaces.includes("screen")).flatMap((r) => patternFindings(r, texts, "cover"));
+}
+
 /** Every advertiser-friendliness finding of an episode (and its package). */
 export function adFindings(rules: AdRules, episode: Episode, pkg: AdPackage = {}): AdFinding[] {
   const surfaces = adSurfaces(episode, pkg);

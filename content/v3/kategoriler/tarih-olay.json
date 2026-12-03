@@ -87,5 +87,11 @@
     "savasKontrolleri": false,
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"recognizable-moment","maxSeconds":8,"cardKinds":["sayac"],"pictureCounts":true,"cues":["stole","stolen","sold","heist","caught","arrest","escap","robb","forg","swindl","kidnap","captur","calindi","calin","sattı","satti","yakalan","kacti","dolandir","kacir"] }
+  },
+  "youtube": {
+    "tagHints": ["famous heists","historical hoaxes","true history stories","turning points in history","history mysteries","animated history stories","history explained"],
+    "hashtags": ["#HistoryStories","#TrueStories"],
+    "descriptionLine": "An animated documentary on unbelievable true events: the cons, heists and turning points that changed everything.",
+    "playlist": "Heists, Hoaxes & Turning Points"
   }
 }

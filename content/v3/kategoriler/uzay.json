@@ -74,5 +74,11 @@
     "savasKontrolleri": false,
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"launch-arrival","maxSeconds":8,"cardKinds":["sayac","guc"],"pictureCounts":true,"cues":["launch","lift","countdown","orbit","land","dock","arriv","reach","explod","fail","ignit","firlat","kalk","geri sayim","yorunge","inis","indi","patla","vardi"] }
+  },
+  "youtube": {
+    "tagHints": ["space history","space race","nasa history","animated space documentary","space exploration history","history of spaceflight","rocket history","space missions explained"],
+    "hashtags": ["#SpaceHistory","#Space"],
+    "descriptionLine": "An animated documentary on the rockets, missions and close calls on the road to the Moon and beyond.",
+    "playlist": "Space Race & Beyond — Animated Space History"
   }
 }

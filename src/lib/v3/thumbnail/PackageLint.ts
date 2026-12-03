@@ -15,6 +15,8 @@
  * titles and three headlines the model already wrote (no model call, no API) and keeps the model's order on a tie.
  */
 
+import { adTextFindings, type AdRules } from "../council/AdSuitability";
+
 /** Desktop search truncation and a phone home feed's, in characters. */
 export const TITLE_DESKTOP_CHARS = 60;
 export const TITLE_MOBILE_CHARS = 40;
@@ -23,7 +25,7 @@ export const TITLE_MAX_CAPS_WORDS = 2;
 /** Words a thumbnail headline can carry at feed size. */
 export const HEADLINE_MAX_WORDS = 3;
 
-export type PackageIssueCode = "tekrar" | "uzunluk" | "bagirma" | "mobil" | "bos-sifat" | "rakam-yok" | "kapak-kalabalik" | "yapay-dil" | "tire" | "kapak-satir" | "giris-yok" | "giris-anahtar" | "giris-yapay" | "giris-uzun";
+export type PackageIssueCode = "tekrar" | "uzunluk" | "bagirma" | "mobil" | "bos-sifat" | "rakam-yok" | "kapak-kalabalik" | "yapay-dil" | "tire" | "kapak-satir" | "giris-yok" | "giris-anahtar" | "giris-yapay" | "giris-uzun" | "reklam";
 export interface PackageIssue {
   readonly kod: PackageIssueCode;
   /** HARD issues decide the pair; SOFT ones only break ties between pairs with the same hard count. */
@@ -185,4 +187,36 @@ export function choosePackagePair(titles: readonly string[], headlines: readonly
     kapakBasliklari: [headlines[hi]!, ...others],
     denetim: { baslik: title, kapak: headlines[hi]!, ceza: p, sorunlar: issues, yenidenSiralandi: ti !== 0 || hi !== 0 },
   };
+}
+
+/** The package texts viewers read outside the video: what the advertiser-friendliness word lists are applied to. */
+export interface PackageAdTexts {
+  readonly basliklar?: readonly string[];
+  readonly kapakBasliklari?: readonly string[];
+  readonly etiketler?: readonly string[];
+  readonly hashtagler?: readonly string[];
+  readonly aciklamaGiris?: string;
+}
+
+/** Whether one text carries no word of the advertiser-friendliness lists (content/v3/ad-suitability.json). */
+export function adClean(rules: AdRules, text: string): boolean {
+  return adTextFindings(rules, [{ place: "metin", text }]).length === 0;
+}
+
+/**
+ * The package's titles, thumbnail headlines, tags, hashtags and description lead against the studio's own advertiser-friendly
+ * word lists (owner, 3 Dec 2026: "para kazanmayı engelleyecek" words never go into the YouTube text). The lists are the
+ * Video Quality Gate's (AdSuitability.loadAdRules, a data file), not a second copy. Every hit is HARD and names where it stands.
+ */
+export function lintPackageAds(rules: AdRules, pkg: PackageAdTexts): PackageIssue[] {
+  const where: [string, readonly string[]][] = [
+    ["başlık", pkg.basliklar ?? []],
+    ["kapak yazısı", pkg.kapakBasliklari ?? []],
+    ["etiket", pkg.etiketler ?? []],
+    ["hashtag", pkg.hashtagler ?? []],
+    ["açıklama girişi", pkg.aciklamaGiris ? [pkg.aciklamaGiris] : []],
+  ];
+  return where.flatMap(([place, texts]) =>
+    adTextFindings(rules, texts.map((text) => ({ place, text }))).map((f): PackageIssue => ({ kod: "reklam", agirlik: "HARD", metin: `${f.place} reklam uygunluğuna takılıyor (${f.rule}): "${f.phrase.slice(0, 60)}" — para kazanmayı engelleyebilir` })),
+  );
 }

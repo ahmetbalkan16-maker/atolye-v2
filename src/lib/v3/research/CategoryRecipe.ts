@@ -40,8 +40,25 @@ export interface SceneStructure {
   readonly example: readonly Record<string, unknown>[];
 }
 
+/**
+ * What the YouTube package says for a category (owner, 3 Dec 2026: "YouTube'daki açıklamaları, etiketleri, düzeltilmesi
+ * gereken ne varsa düzelt"): the package prompt was history-and-war only, so an economy or space video got "history animation"
+ * tags and a history hashtag. All English, because the channel's text is. `playlist` is the channel playlist's title exactly as
+ * docs/v3/08_YOUTUBE_KANALI.md lists it.
+ */
+export interface RecipeYoutube {
+  /** 6–10 evergreen search terms mixed into the topic's own tags. */
+  readonly tagHints: readonly string[];
+  /** Exactly two hashtags of the category; a third (the topic's own) is added per video. */
+  readonly hashtags: readonly string[];
+  /** One sentence about what this kind of episode is, placed in the description before the credits. */
+  readonly descriptionLine: string;
+  readonly playlist: string;
+}
+
 /** The recipe fields the base interface does not know (all optional there; required below for a non-war recipe). */
 export interface RecipeExtras {
+  readonly youtube?: RecipeYoutube;
   readonly humorDose?: HumorDose;
   readonly en?: RecipeEn;
   readonly structures?: readonly SceneStructure[];
@@ -103,6 +120,15 @@ export function pickStructure(recipe: KategoriTarifi | undefined, topic: string)
   return { index, total: list.length, structure: list[index]! };
 }
 
+/**
+ * The YouTube package fields of a recipe, undefined for war and for no recipe (their package stays as the studio always
+ * wrote it, byte for byte). Only a non-war recipe carries them; validateRecipe checks their shape.
+ */
+export function recipeYoutube(recipe: KategoriTarifi | undefined): RecipeYoutube | undefined {
+  if (!recipe || mapModeOf(recipe) === "war") return undefined;
+  return recipeExtras(recipe).youtube;
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 
@@ -123,11 +149,26 @@ function firstTurnProblems(fileId: string, quality: Record<string, unknown> | un
   return out;
 }
 
+/** The problems of a recipe's `youtube` block (shape only; the playlist names are the owner's, kept in docs/v3/08_YOUTUBE_KANALI.md). */
+function youtubeProblems(fileId: string, y: unknown, required: boolean): string[] {
+  if (y === undefined) return required ? [`${fileId}: "youtube" (tagHints, hashtags, descriptionLine, playlist) is required for a category that is not war`] : [];
+  if (!isRecord(y)) return [`${fileId}: "youtube" must be an object`];
+  const out: string[] = [];
+  const hints = y.tagHints;
+  if (!Array.isArray(hints) || hints.length < 6 || hints.length > 10 || !hints.every((h) => nonEmpty(h) && h.length <= 40 && !/[#,"<>]/.test(h))) out.push(`${fileId}: youtube.tagHints must be 6 to 10 search terms (at most 40 characters, no #, comma or quote)`);
+  else if (new Set(hints.map((h: string) => h.trim().toLowerCase())).size !== hints.length) out.push(`${fileId}: youtube.tagHints repeats a term`);
+  const tags = y.hashtags;
+  if (!Array.isArray(tags) || tags.length !== 2 || !tags.every((h) => typeof h === "string" && /^#[A-Za-z0-9]{2,29}$/.test(h)) || String(tags[0]).toLowerCase() === String(tags[1]).toLowerCase()) out.push(`${fileId}: youtube.hashtags must be exactly two different hashtags without spaces (like "#Economics")`);
+  if (!nonEmpty(y.descriptionLine) || y.descriptionLine.length > 200 || /[\r\n]/.test(y.descriptionLine)) out.push(`${fileId}: youtube.descriptionLine must be one sentence of at most 200 characters`);
+  if (!nonEmpty(y.playlist) || y.playlist.length > 100 || /[\r\n<>]/.test(y.playlist)) out.push(`${fileId}: youtube.playlist must be the channel playlist title (at most 100 characters)`);
+  return out;
+}
+
 /**
  * The problems of a recipe as raw JSON, empty when it is sound. Checked: the id equals the file's name; the base fields
  * the selector needs; the enums (opening kind, map use, humour dose); card, picture-source and transition tokens;
  * and, for every recipe that is not war, the pieces the writer prompt reads (the English twin, a humour dose, at least
- * two scene structures). `fileId` is the name of the file without ".json".
+ * two scene structures, the YouTube package fields). `fileId` is the name of the file without ".json".
  */
 export function validateRecipe(raw: unknown, fileId: string): string[] {
   const out: string[] = [];
@@ -168,6 +209,7 @@ export function validateRecipe(raw: unknown, fileId: string): string[] {
   else if (typeof r.kaliteOlcutleri.savasKontrolleri !== "boolean") out.push(`${fileId}: kaliteOlcutleri.savasKontrolleri must be true or false`);
   if (r.humorDose !== undefined && !(DOSES as readonly unknown[]).includes(r.humorDose)) out.push(`${fileId}: humorDose ${JSON.stringify(r.humorDose)} is not one of ${DOSES.join("|")}`);
   const mode = mapModeOf(r as unknown as KategoriTarifi);
+  out.push(...youtubeProblems(fileId, r.youtube, mode !== "war"));
   if (mode === "war") {
     if (r.humorDose !== "today") out.push(`${fileId}: a war recipe must say "humorDose": "today" (its tone is the studio's own)`);
   } else {

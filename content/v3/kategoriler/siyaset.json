@@ -75,5 +75,11 @@
     "savasKontrolleri": false,
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"moment-photo","maxSeconds":8,"cardKinds":[],"pictureCounts":true,"cues":["announc","declar","fell","collaps","crowd","wall","coup","resign","assassin","signed","vote","seiz","stormed","ilan","yikil","darbe","istifa","imzal","suikast"] }
+  },
+  "youtube": {
+    "tagHints": ["political history","revolutions explained","cold war history","coups and treaties","history of politics","animated political history","political history explained","world politics history"],
+    "hashtags": ["#PoliticalHistory","#History"],
+    "descriptionLine": "An animated documentary on revolutions, coups and standoffs: who wanted what, and how it played out.",
+    "playlist": "Power & Politics — Animated Political History"
   }
 }

@@ -102,6 +102,17 @@
           }
         }
       }
+    },
+    "youtube": {
+      "type": "object",
+      "description": "Required unless the category is war (tarih-savas has none: its package stays as the studio always wrote it). What the YouTube package says for this category (thumbnail/YoutubePackage): tagHints are 6-10 evergreen English search terms mixed into the tags, hashtags are exactly two English hashtags, descriptionLine is one English sentence about this kind of episode, playlist is the channel playlist title (docs/v3/08_YOUTUBE_KANALI.md).",
+      "required": ["tagHints", "hashtags", "descriptionLine", "playlist"],
+      "properties": {
+        "tagHints": { "type": "array", "items": { "type": "string" }, "minItems": 6, "maxItems": 10 },
+        "hashtags": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
+        "descriptionLine": { "type": "string" },
+        "playlist": { "type": "string" }
+      }
     }
   },
   "additionalProperties": false
