@@ -57,7 +57,7 @@ import { STUDY_CATEGORY_ORDER } from "../src/lib/v3/council/ReferenceStore";
 import { spawnSync } from "node:child_process";
 import { applyBuild, ayasChecks, changedPaths, claudeAgent, develop, developerLock, recoverInterruptedJobs } from "../src/lib/v3/council/Developer";
 import { AYAS_DEVELOPER_RULES, ayasTaskPacket, codeBuildOf, DEVELOPER_RULES, developerWindow, forbiddenChanges, MAX_DEV_TRIES, measuredFaults, nextJob, taskPacket, usageLimitUntil, waitingForLimit } from "../src/lib/v3/council/DevQueue";
-import { recordCodeApply, rejectBuild, requestDevelopment } from "../src/lib/v3/council/SelfImprovement";
+import { absorbProposal, recordCodeApply, rejectBuild, requestDevelopment } from "../src/lib/v3/council/SelfImprovement";
 import { brainsReportText, loadAtolyeBrainsView } from "../src/lib/v3/council/BrainsReport";
 import { ayasCodeBuildHash, ayasCodeContentSha256, ayasCodeJobTrailer } from "../src/lib/brain/autonomy/AyasCodeChangeLane";
 import {
@@ -241,6 +241,39 @@ async function main() {
     assert.equal(await harvestReport(root, file, "order-1"), undefined);
     assert.equal(await harvestReport(root, path.join(root, "none.json"), "x"), undefined);
     assert.equal((await listProposals(root)).length, 3);
+
+    // A chief idea without a reason keeps its title as the reason, so the gate can label it when it comes back;
+    // a quality-gate area under target becomes a score-free idea that a second production counts on.
+    const gateReport = (score: string) => ({
+      sef: { gelistirmeler: [{ baslik: "Draw the harbour chains in close maps", beyin: "ortam" as const }] },
+      bulgular: [
+        { beyin: "kalite" as const, onem: "uyari" as const, baslik: `kalite kapısı: Ses ${score}/10 (hedef 8.5)`, ayrinti: "music bed too loud", tur: "veri" as const, yer: "kalite kapısı" },
+        { beyin: "kalite" as const, onem: "eksik" as const, baslik: "kalite kapısı: yayını durduran hata", ayrinti: "one video's blocker", tur: "veri" as const, yer: "kalite kapısı" },
+      ],
+    });
+    const gw = wantsOf(gateReport("7.2"));
+    assert.deepEqual(gw.map((x) => [x.beyin, x.baslik, x.kaynakTuru]), [["ortam", "Draw the harbour chains in close maps", "fikir"], ["kalite", "Kalite kapısında Ses alanı hedefin altında kalıyor", "fikir"]]);
+    assert.ok(gw[0]!.neden.length >= 20, "an empty chief reason falls back to its title");
+    const gateRoot = mkdtempSync(path.join(os.tmpdir(), "v3-gate-want-"));
+    for (const [i, s] of ["7.2", "6.9"].entries()) {
+      const rf = path.join(gateRoot, `r${i}.json`);
+      writeFileSync(rf, JSON.stringify(gateReport(s)));
+      await harvestReport(gateRoot, rf, `order-${i}`);
+    }
+    const gateList = (await listProposals(gateRoot)).map((x) => x.proposal);
+    assert.equal(gateList.length, 2, "the second production counts on the same wants");
+    assert.ok(gateList.every((p) => p.sayi === 2 && p.ayasOneriyor?.otomatikOnay === "kapalı"), "recurring gate area and reasonless chief idea reach AYAS ÖNERİYOR");
+
+    // A paraphrase merged by meaning is a second source like a repeat: the gate labels the kept one.
+    const mergeRoot = mkdtempSync(path.join(os.tmpdir(), "v3-absorb-gate-"));
+    await proposeDevelopment(mergeRoot, { beyin: "ortam", baslik: "Draw castle gates on close maps", neden: "Sieges show walls without any gate to storm.", kaynak: "order-a" });
+    await proposeDevelopment(mergeRoot, { beyin: "ortam", baslik: "Show fortress entrances during assaults", neden: "Attackers storm a wall with no door.", kaynak: "order-b" });
+    const [keep, para] = (await listProposals(mergeRoot)).map((x) => x.proposal);
+    assert.equal(keep!.ayasOneriyor, undefined);
+    await absorbProposal(mergeRoot, para!.id, keep!.id, 0.9);
+    const kept = (await listProposals(mergeRoot)).find((x) => x.proposal.id === keep!.id)!.proposal;
+    assert.equal(kept.sayi, 2);
+    assert.match(kept.ayasOneriyor?.kaynak ?? "", /AYAS kanıt filtresi/);
   });
 
   await scenario("D prompt additions and settings: kept only on a measured gain, the oldest kept one leaves, never tried twice", async () => {

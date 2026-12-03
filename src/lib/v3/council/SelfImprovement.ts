@@ -309,7 +309,14 @@ export async function absorbProposal(workRoot: string, id: string, hedef: string
   if (!root || root.proposal.id === id) throw new Error(`V3_PROPOSAL_NOT_FOUND: ${hedef}`);
   const q = root.proposal;
   const fresh = from.proposal.kaynaklar.filter((k) => !q.kaynaklar.includes(k));
-  await writeProposal(root.file, { ...q, sayi: q.sayi + fresh.length, kaynaklar: [...new Set([...q.kaynaklar, ...fresh])].slice(-10), ...(from.proposal.kaynakTuru === "olcum" ? { kaynakTuru: "olcum" as const } : {}) });
+  const sayi = q.sayi + fresh.length;
+  const kaynaklar = [...new Set([...q.kaynaklar, ...fresh])].slice(-10);
+  const measured = from.proposal.kaynakTuru === "olcum" || q.kaynakTuru === "olcum";
+  // A paraphrase counted here is a second source like any repeat: it passes the same AYAS evidence gate, so a merged
+  // want reaches AYAS ÖNERİYOR exactly as an identical repeat would (it used to show only "N ÜRETİMDE").
+  const reviewInput = { beyin: q.beyin, baslik: q.baslik, neden: q.neden.trim().length >= 20 ? q.neden : from.proposal.neden, kaynakTuru: measured ? "olcum" as const : q.kaynakTuru };
+  const ayasOneriyor = q.ayasOneriyor ?? ayasEvidenceGateForDevelopment(reviewInput, sayi, kaynaklar.length);
+  await writeProposal(root.file, { ...q, sayi, kaynaklar, ...(measured ? { kaynakTuru: "olcum" as const } : {}), ...(ayasOneriyor ? { ayasOneriyor } : {}) });
   const merged: DevProposal = { ...from.proposal, durum: "birlesti", birlesti: { hedef: q.id, benzerlik: Math.round(benzerlik * 1000) / 1000, tarih: now.toISOString() } };
   await writeProposal(from.file, merged);
   return merged;
@@ -398,9 +405,17 @@ export async function recordCodeApply(workRoot: string, id: string, outcome: Cod
  * can fix ("kod"); a finding about one repair the repair brain made up itself is left out (it is not a want).
  */
 export function wantsOf(report: { readonly sef?: { readonly gelistirmeler?: readonly { readonly baslik?: string; readonly neden?: string; readonly beyin?: BrainId }[] } | null; readonly bulgular?: readonly Finding[] }): { beyin: BrainId; baslik: string; neden: string; kaynakTuru: "olcum" | "fikir" }[] {
-  const chief = (report.sef?.gelistirmeler ?? []).flatMap((g) => (g?.baslik ? [{ beyin: g.beyin && g.beyin in BRAIN_NAMES ? g.beyin : ("sef" as BrainId), baslik: g.baslik, neden: g.neden ?? "", kaynakTuru: "fikir" as const }] : []));
+  // A chief idea without a reason still says what it wants: its title stands in, so the evidence gate can surface it
+  // once it recurs (an empty reason used to keep it out of AYAS ÖNERİYOR for good).
+  const chief = (report.sef?.gelistirmeler ?? []).flatMap((g) => (g?.baslik ? [{ beyin: g.beyin && g.beyin in BRAIN_NAMES ? g.beyin : ("sef" as BrainId), baslik: g.baslik, neden: g.neden?.trim() || `Yapım şefinin üretim raporundaki önerisi: ${g.baslik}`, kaynakTuru: "fikir" as const }] : []));
   const code = (report.bulgular ?? []).filter((f) => f.tur === "kod" && f.beyin !== "onarim").map((f) => ({ beyin: f.beyin, baslik: f.baslik, neden: `${f.ayrinti}${f.oneri ? ` → ${f.oneri}` : ""}`, kaynakTuru: "olcum" as const }));
-  return [...chief, ...code];
+  // A quality-gate area under target is one video's data; the same area under target in two productions is a want
+  // only code can meet. Counted as an idea under a score-free title, the evidence gate surfaces it at the second one.
+  const gateAreas = (report.bulgular ?? []).flatMap((f) => {
+    const m = f.tur === "veri" && f.yer === "kalite kapısı" ? /^kalite kapısı: (.+?) \d+(?:\.\d+)?\/10/.exec(f.baslik) : null;
+    return m ? [{ beyin: f.beyin, baslik: `Kalite kapısında ${m[1]} alanı hedefin altında kalıyor`, neden: `Kalite kapısı ölçümü: ${f.baslik}. ${f.ayrinti}`.slice(0, 600), kaynakTuru: "fikir" as const }] : [];
+  });
+  return [...chief, ...code, ...gateAreas];
 }
 
 /**
