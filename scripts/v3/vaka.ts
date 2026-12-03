@@ -6,11 +6,13 @@
  *   npx tsx scripts/v3/vaka.ts ekle --konu "<topic>" --belirti "<what was seen, where>" --neden "<root cause>"
  *        --cozum "<how it was solved: files, functions, data>" --kanit "<how it was proven>"
  *        --yakala "<how to catch it next time>" --beyin kurgu,kalite [--bolum <video id>] [--dosya a.json,b.ts]
+ *        [--kategori <recipe id>]   the topic category the case belongs to (none: it holds for any category)
  *   npx tsx scripts/v3/vaka.ts liste [--n 20]
- *   npx tsx scripts/v3/vaka.ts ara "<problem text>" [--n 5]
+ *   npx tsx scripts/v3/vaka.ts ara "<problem text>" [--n 5] [--kategori <recipe id>]   (that category's cases first, then the general ones)
  */
 import { LESSON_BRAINS } from "../../src/lib/v3/council/CommitLessons";
 import { caseLine, listCases, recordCase, similarCases } from "../../src/lib/v3/council/DevBrain";
+import { CATEGORY_ID } from "../../src/lib/v3/council/ProductionCategory";
 import { loadV3Settings, resolveV3Paths } from "../../src/lib/v3/V3Paths";
 
 const arg = (name: string) => {
@@ -31,6 +33,8 @@ async function main() {
     const beyinler = (arg("--beyin") ?? "").split(/[\s,]+/).filter(Boolean);
     const unknown = beyinler.filter((b) => !(LESSON_BRAINS as readonly string[]).includes(b));
     if (unknown.length) throw new Error(`bilinmeyen beyin: ${unknown.join(", ")} (olanlar: ${LESSON_BRAINS.join(", ")})`);
+    const category = arg("--kategori")?.trim();
+    if (category && !CATEGORY_ID.test(category)) throw new Error(`geçersiz kategori: ${category} (bir tarif kimliği olmalı, örn. tarih-savas)`);
     const now = new Date();
     const c = await recordCase(workRoot, {
       id: `el-${now.toISOString().replace(/[-:.]/g, "").slice(0, 15)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -43,6 +47,7 @@ async function main() {
       ...(arg("--kanit") ? { kanit: arg("--kanit")! } : {}),
       ...(arg("--yakala") ? { yakala: arg("--yakala")! } : {}),
       ...(arg("--bolum") ? { bolum: arg("--bolum")! } : {}),
+      ...(category ? { category } : {}),
       ...(arg("--dosya") ? { dosyalar: arg("--dosya")!.split(",").map((f) => f.trim().replace(/\\/g, "/")).filter(Boolean) } : {}),
       beyinler: beyinler.length ? [...new Set(beyinler)] : ["gelistirici"],
     });
@@ -58,9 +63,11 @@ async function main() {
     return;
   }
   if (cmd === "ara") {
-    const text = process.argv.slice(3).filter((a, i, all) => a !== "--n" && all[i - 1] !== "--n").join(" ").trim();
+    const text = process.argv.slice(3).filter((a, i, all) => a !== "--n" && all[i - 1] !== "--n" && a !== "--kategori" && all[i - 1] !== "--kategori").join(" ").trim();
     if (!text) throw new Error("aranacak metin gerekli");
-    const found = await similarCases(workRoot, text, n);
+    const category = arg("--kategori")?.trim();
+    if (category && !CATEGORY_ID.test(category)) throw new Error(`geçersiz kategori: ${category}`);
+    const found = await similarCases(workRoot, text, n, category ? { category } : {});
     if (!found.length) console.log("benzer vaka yok");
     for (const c of found) console.log(`${c.benzerlik.toFixed(2)} ${caseLine(c, 1_200)}`);
     return;

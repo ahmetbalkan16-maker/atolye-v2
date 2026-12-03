@@ -5,6 +5,8 @@ import type { GateSummary } from "../council/QualityGate";
 import { CATEGORY_UNKNOWN, kategoriListesi, secKategori, validateCategory } from "../research/CategorySelector";
 import { type AdRiskLevel, adGate } from "./AdRisk";
 import { resolveV3Paths } from "../V3Paths";
+import { readDepo } from "../depo/DepoStore";
+import { findPreviousWork, type PreviousWork } from "./PreviousWork";
 
 /**
  * Video production orders — the door between AYAS (the manager) and Atölye V3. An order is a JSON file in runtime
@@ -73,6 +75,13 @@ export interface ProductionOrder {
   categoryQuestion?: CategoryQuestion;
   /** A topic the monetization gate let through with limited ads (AdRisk "limited"): said to the owner, kept on the order. */
   readonly adRisk?: { readonly level: AdRiskLevel; readonly reason: string };
+  /**
+   * Earlier orders and Depo records on the same topic, found when the order was placed (owner, 30 Nov 2026: "depoda yapılan
+   * iş tekrar yapılmayacak, kayıtlar tutulacak"). Never blocks the order; the owner is told (PreviousWork.previousWorkLine).
+   */
+  readonly previouslyMade?: PreviousWork;
+  /** Set when the Depo or the orders could not be read at the door: the repeat check did not run (never a silent pass). */
+  readonly previousWorkError?: string;
   readonly olusturuldu: string;
   durum: OrderState;
   baslangic?: string;
@@ -285,8 +294,17 @@ export async function placeOrder(workRoot: string, o: { konu: string; donem: str
   const guess = category ? undefined : secKategori(konu, o.donem, undefined, contentRoot);
   const dir = orderDir(workRoot);
   await fs.mkdir(dir, { recursive: true });
+  // Has the studio made this before? Delivered and queued orders and the Depo's video and upload records are asked; the
+  // order is placed either way (a second video on a topic can be wanted), and says so.
+  let previouslyMade: PreviousWork | undefined;
+  let previousWorkError: string | undefined;
+  try {
+    previouslyMade = findPreviousWork(konu, (await listOrders(workRoot)).map((x) => x.order), (await readDepo(workRoot)).kayitlar);
+  } catch (e) {
+    previousWorkError = (e as Error).message.slice(0, 160);
+  }
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
-  const order: ProductionOrder = { id: `${stamp}-${slug(konu)}`, konu, donem: o.donem.trim().slice(0, 120), sure: o.sure ?? DEFAULT_ORDER_LENGTH, dil: o.dil ?? "en", ton: o.ton ?? "mizahi", kaynak: o.kaynak ?? "owner", ...(category ? { category } : {}), ...(guess ? { categoryGuess: { category: guess.kategori, confidence: guess.guven, ask: guess.ask, reason: guess.gerekce } } : {}), ...(risk.level === "limited" ? { adRisk: { level: risk.level, reason: risk.reason } } : {}), ...(o.dizi?.ad.trim() ? { dizi: { ad: o.dizi.ad.trim().slice(0, 40), no: Math.max(1, Math.min(99, Math.round(o.dizi.no))) } } : {}), olusturuldu: now.toISOString(), durum: "bekliyor" };
+  const order: ProductionOrder = { id: `${stamp}-${slug(konu)}`, konu, donem: o.donem.trim().slice(0, 120), sure: o.sure ?? DEFAULT_ORDER_LENGTH, dil: o.dil ?? "en", ton: o.ton ?? "mizahi", kaynak: o.kaynak ?? "owner", ...(category ? { category } : {}), ...(guess ? { categoryGuess: { category: guess.kategori, confidence: guess.guven, ask: guess.ask, reason: guess.gerekce } } : {}), ...(risk.level === "limited" ? { adRisk: { level: risk.level, reason: risk.reason } } : {}), ...(previouslyMade ? { previouslyMade } : {}), ...(previousWorkError ? { previousWorkError } : {}), ...(o.dizi?.ad.trim() ? { dizi: { ad: o.dizi.ad.trim().slice(0, 40), no: Math.max(1, Math.min(99, Math.round(o.dizi.no))) } } : {}), olusturuldu: now.toISOString(), durum: "bekliyor" };
   const file = path.join(dir, `${order.id}.json`);
   if (existsSync(file)) throw new Error(`V3_ORDER_EXISTS: ${order.id}`);
   await fs.writeFile(file, `${JSON.stringify(order, null, 2)}\n`);

@@ -1,3 +1,4 @@
+import { CATEGORY_ID } from "./ProductionCategory";
 import { FRAME_KINDS, type FrameKind } from "./QualityBrain";
 
 /**
@@ -37,6 +38,21 @@ export interface FrameQuestion {
    * a laid-on fault is named as one (`yapay`) in the report.
    */
   readonly bozma?: string;
+  /**
+   * The topic category of the video the frame comes from (a recipe id, "tarih-savas", "uzay"; owner plan 30 Nov 2026:
+   * "kalite sınavı soruları kategoriye göre de seçilir"). Absent: a frame that holds for any category (every question
+   * written before categories).
+   */
+  readonly kategori?: string;
+}
+
+/**
+ * The questions an exam sits. Without a category: all of them, as before. With one: that category's own and the
+ * uncategorised ones (a fault that holds for any video); another category's frames are left out, so a war map's fault
+ * never decides how well the judge reads a space video.
+ */
+export function selectQuestions<Q extends Pick<FrameQuestion, "kategori">>(questions: readonly Q[], category?: string): Q[] {
+  return category ? questions.filter((q) => !q.kategori || q.kategori === category) : [...questions];
 }
 
 /** The eye's score needs at least this many questions: one flip then moves it ~3 points, under MIN_GAIN. */
@@ -92,7 +108,20 @@ export function questionProblems(questions: readonly FrameQuestion[]): string[] 
     if (q.kusurlu && !q.olcum) out.push(`${at} kusurlu sorunun ölçümü (olcum) yok`);
     if (q.bozma && !q.kusurlu) out.push(`${at} bozma yalnız kusurlu soruda olur`);
     if (q.bozma && q.olcum !== "goz") out.push(`${at} bozulmuş kare göz sorusudur (olcum: goz)`);
+    if (q.kategori !== undefined && !CATEGORY_ID.test(q.kategori)) out.push(`${at} kategori bir tarif kimliği olmalı (örn. tarih-savas)`);
     if (q.olcum === "yerlesim" && q.plan && !q.yerlesim) out.push(`${at} plan var ama yerlesim yok`);
   }
   return out;
+}
+
+/**
+ * A new exam question from what a person typed (`kalite-sinavi.ts ekle`): it carries the category of the video it comes
+ * from (the production's `kategori-cozumu.json`, or the one given), so the exam can be sat per category. Throws, naming
+ * every problem, when the question would not pass `questionProblems` (or its id is already taken).
+ */
+export function newQuestion(existing: readonly FrameQuestion[], q: FrameQuestion, category: string | undefined): FrameQuestion {
+  const made: FrameQuestion = { ...q, ...(category ? { kategori: category } : {}) };
+  const problems = questionProblems([...existing, made]).filter((p) => p.startsWith(`${made.id}:`));
+  if (problems.length) throw new Error(`soru eklenemedi: ${problems.join("; ")}`);
+  return made;
 }

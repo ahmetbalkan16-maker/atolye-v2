@@ -85,6 +85,7 @@
     "ilkDonus": "konunun taninir an",
     "tempo": { "ilkHamleMaxSn": null },
     "savasKontrolleri": false,
-    "acilisHaritaZorunlu": false
+    "acilisHaritaZorunlu": false,
+    "firstTurn": { "kind":"recognizable-moment","maxSeconds":8,"cardKinds":["sayac"],"pictureCounts":true,"cues":["stole","stolen","sold","heist","caught","arrest","escap","robb","forg","swindl","kidnap","captur","calindi","calin","sattı","satti","yakalan","kacti","dolandir","kacir"] }
   }
 }

@@ -12,6 +12,9 @@
  *        a layout question ("olcum": "yerlesim") is measured from the render's own boxes when the question names them
  *        (`yerlesim`, `plan`: newer episodes), else left out (an old video's frame has no boxes)
  *   npx tsx scripts/v3/kalite-sinavi.ts denetle                  # the question file's problems, the eye's question count
+ *   npx tsx scripts/v3/kalite-sinavi.ts calistir --kategori <tarif> # only that category's frames and the uncategorised ones (owner plan 30 Nov 2026: the exam is sat per category)
+ *   npx tsx scripts/v3/kalite-sinavi.ts ekle --id <id> --kaynak <video> --saniye <s> --tur <kind> --temiz --ne "<why fine>" | --kusur "<fault>" --olcum <goz|yerlesim|piksel>
+ *        [--kategori <tarif>]   a new question; its category is the given one, else the source episode's kategori-cozumu.json
  *
  * Two scores (owner, 9 Nov 2026: "kalite sınavını 8 sorudan 30'un üzerine çıkar"): the whole judge's, and the eye's
  * (`goz`: only the frames the vision model decides). The self-improvement loop compares the eye's — the settings it
@@ -32,12 +35,13 @@ import path from "node:path";
 import { resolveOllamaConfig } from "../../src/lib/ai/OllamaConfig";
 import { OllamaProvider } from "../../src/lib/ai/providers/OllamaProvider";
 import { exampleDir, recall } from "../../src/lib/v3/council/ExperienceMemory";
+import { CATEGORY_ID, readProductionCategory } from "../../src/lib/v3/council/ProductionCategory";
 import { activeAdditions } from "../../src/lib/v3/council/SelfImprovement";
 import { STEADY_JUDGE } from "../../src/lib/v3/council/BrainModels";
 import { type LayoutFile, layoutFaults } from "../../src/lib/v3/council/LayoutCheck";
 import { pixelFaults, scanVideo } from "../../src/lib/v3/council/PixelCheck";
 import { edgeStripArgs, FRAME_KINDS, type FrameKind, frameExamples, judgeFrame, layoutSkip, pixelSkip, QUALITY_BAR, teachFrame } from "../../src/lib/v3/council/QualityBrain";
-import { examScore, eyeQuestion, faultsAt, type FrameQuestion as Question, MIN_EYE_QUESTIONS, questionProblems } from "../../src/lib/v3/council/QualityExam";
+import { examScore, eyeQuestion, faultsAt, type FrameQuestion as Question, MIN_EYE_QUESTIONS, newQuestion, questionProblems, selectQuestions } from "../../src/lib/v3/council/QualityExam";
 import type { V3RenderPlan } from "../../src/lib/v3/render/RenderPlanTypes";
 import { coolGpuProvider, V3_OLLAMA_THERMAL } from "../../src/lib/v3/util/Gpu";
 import { runChecked } from "../../src/lib/v3/util/Proc";
@@ -73,7 +77,12 @@ const episodeOf = (kaynak: string) => /bolumler[\\/]([^\\/]+)/.exec(kaynak)?.[1]
 async function main() {
   loadV3Settings();
   const paths = resolveV3Paths();
-  const { sorular } = JSON.parse(await fs.readFile(path.join(paths.contentRoot, "kalite-sinavi.json"), "utf8")) as { sorular: Question[] };
+  const examFile = path.join(paths.contentRoot, "kalite-sinavi.json");
+  const examJson = JSON.parse(await fs.readFile(examFile, "utf8")) as { sorular: Question[] };
+  // --kategori: the exam of one category (its frames and the uncategorised ones); without it every question, as before.
+  const examCategory = arg("--kategori")?.trim() || undefined;
+  if (examCategory && !CATEGORY_ID.test(examCategory)) throw new Error(`geçersiz kategori: ${examCategory}`);
+  const sorular = selectQuestions(examJson.sorular, examCategory);
   const dir = path.join(paths.workRoot, "_kutuphane", "sinav", "kalite");
   await fs.mkdir(dir, { recursive: true });
   const frameOf = (q: Question) => path.join(dir, `${q.id}.jpg`);
@@ -85,6 +94,22 @@ async function main() {
     for (const p of problems) console.log(`✗ ${p}`);
     console.log(`${sorular.length} soru (${sorular.filter((q) => q.kusurlu).length} kusurlu, ${sorular.filter((q) => q.bozma).length} yapay); göz sorusu ${eye.length} (${eye.filter((q) => q.kusurlu).length} kusurlu) — en az ${MIN_EYE_QUESTIONS} gerekir`);
     if (problems.length || eye.length < MIN_EYE_QUESTIONS) process.exitCode = 1;
+    return;
+  }
+  if (cmd === "ekle") {
+    const [id, kaynak, saniye, tur] = [arg("--id"), arg("--kaynak"), Number(arg("--saniye")), arg("--tur") as FrameKind | undefined];
+    if (!id || !kaynak || !Number.isFinite(saniye) || !tur) throw new Error('Kullanım: ekle --id <id> --kaynak <bolumler/…/video.mp4> --saniye <s> --tur <tür> (--temiz --ne "…" | --kusur "…" --olcum <goz|yerlesim|piksel>) [--kategori <tarif>]');
+    const clean = process.argv.includes("--temiz");
+    const olcum = arg("--olcum") as Question["olcum"] | undefined;
+    // The category of the video the frame comes from: given, else the production's own record next to the source video.
+    const episodeDir = /^(.*bolumler[\/][^\/]+)/.exec(kaynak)?.[1];
+    const category = examCategory ?? (await readProductionCategory(episodeDir ? path.join(paths.workRoot, episodeDir) : undefined));
+    const q = newQuestion(examJson.sorular, { id, kaynak, saniye, donem: arg("--donem") ?? "", tur, kusurlu: !clean, ...(clean ? { ne: arg("--ne") } : { kusur: arg("--kusur"), ...(olcum ? { olcum } : {}) }) }, category);
+    const next = { ...examJson, sorular: [...examJson.sorular, q] };
+    await fs.writeFile(`${examFile}.tmp`, `${JSON.stringify(next, null, 2)}
+`);
+    await fs.rename(`${examFile}.tmp`, examFile);
+    console.log(`✓ soru eklendi: ${q.id}${q.kategori ? ` (kategori: ${q.kategori})` : " (kategorisiz)"}`);
     return;
   }
   if (cmd === "hazirla") {
@@ -108,14 +133,14 @@ async function main() {
     if (id) {
       const q = sorular.find((x) => x.id === id);
       if (!q || !existsSync(frameOf(q))) throw new Error(`soru ya da karesi yok: ${id} (önce "hazirla")`);
-      const done = await teachFrame({ workRoot: paths.workRoot, ffmpeg: paths.ffmpeg, ad: q.id, kind: q.tur, kusurlu: q.kusurlu, metin: (q.kusurlu ? q.kusur : q.ne) ?? "", bolum: episodeOf(q.kaynak), frame: frameOf(q) });
+      const done = await teachFrame({ workRoot: paths.workRoot, ffmpeg: paths.ffmpeg, ad: q.id, kind: q.tur, kusurlu: q.kusurlu, metin: (q.kusurlu ? q.kusur : q.ne) ?? "", bolum: episodeOf(q.kaynak), frame: frameOf(q), ...(q.kategori ? { category: q.kategori } : {}) });
       console.log(done ? `✓ öğretildi: ${q.id} (${q.kusurlu ? "kaçırılan kusur" : "yanlış alarm"}, ${q.tur})` : `· zaten öğretilmiş: ${q.id}`);
       return;
     }
     const [video, saniye, tur, metin] = [arg("--video"), Number(arg("--saniye")), arg("--tur") as FrameKind | undefined, arg("--metin")];
     if (!video || !Number.isFinite(saniye) || !tur || !FRAME_KINDS.includes(tur) || !metin) throw new Error(`Kullanım: ogret --soru <id> | ogret --video <mp4> --saniye <s> --tur <${FRAME_KINDS.join("|")}> --metin "<...>" [--temiz]`);
     const ad = arg("--ad") ?? `${episodeOf(video)}-${saniye.toFixed(1)}`;
-    const done = await teachFrame({ workRoot: paths.workRoot, ffmpeg: paths.ffmpeg, ad, kind: tur, kusurlu: !process.argv.includes("--temiz"), metin, bolum: arg("--bolum") ?? episodeOf(video), video, saniye });
+    const done = await teachFrame({ workRoot: paths.workRoot, ffmpeg: paths.ffmpeg, ad, kind: tur, kusurlu: !process.argv.includes("--temiz"), metin, bolum: arg("--bolum") ?? episodeOf(video), video, saniye, ...(examCategory ? { category: examCategory } : {}) });
     console.log(done ? `✓ öğretildi: ${ad}` : `· zaten öğretilmiş: ${ad}`);
     return;
   }
@@ -127,7 +152,7 @@ async function main() {
   // The owner's rules, the brain's own kept prompt additions (SelfImprovement), and a candidate addition under test.
   const candidate = arg("--ek-kural")?.trim();
   const rules = [...(await recall(paths.workRoot, "kalite", { tur: "kural" }).catch(() => [])).map((l) => l.metin), ...(await activeAdditions(paths.workRoot, "kalite").catch(() => [])), ...(candidate ? [candidate] : [])];
-  const lessons = process.argv.includes("--ornek-yok") ? [] : await recall(paths.workRoot, "kalite", { tur: "ders", limit: 10_000 }).catch(() => []);
+  const lessons = process.argv.includes("--ornek-yok") ? [] : await recall(paths.workRoot, "kalite", { tur: "ders", limit: 10_000, ...(examCategory ? { category: examCategory } : {}) }).catch(() => []);
   // --olculu: as the production judges since 2 Nov 2026 — the pixel check over the source video around the frame, and
   // the vision model asked only what needs an eye. A layout fault is measured from the render's own boxes, which an old
   // video's frame does not have: those questions are left out of the score here (the render test covers them).
@@ -190,6 +215,7 @@ async function main() {
   const report = {
     tarih: new Date().toISOString(),
     model,
+    ...(examCategory ? { kategori: examCategory } : {}),
     ...(steady ? { sabit: true } : {}),
     kurallar: rules.length,
     ornekli: lessons.some((l) => l.ornek),

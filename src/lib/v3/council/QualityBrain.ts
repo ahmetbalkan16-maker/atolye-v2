@@ -320,7 +320,7 @@ export const FALSE_ALARM = "yanlış alarm";
  * is kept as an example picture and the lesson written to its memory, so it is shown that frame the next time it
  * judges one of the same kind. `frame`: a JPEG already cut, or `video` + `saniye`. Returns false when already taught.
  */
-export async function teachFrame(input: { readonly workRoot: string; readonly ffmpeg: string; readonly ad: string; readonly kind: FrameKind; readonly kusurlu: boolean; readonly metin: string; readonly bolum: string; readonly frame?: string; readonly video?: string; readonly saniye?: number }): Promise<boolean> {
+export async function teachFrame(input: { readonly workRoot: string; readonly ffmpeg: string; readonly ad: string; readonly kind: FrameKind; readonly kusurlu: boolean; readonly metin: string; readonly bolum: string; readonly frame?: string; readonly video?: string; readonly saniye?: number; readonly category?: string }): Promise<boolean> {
   const dir = exampleDir(input.workRoot);
   const name = `${input.ad.replace(/[^a-z0-9-]+/gi, "-").slice(0, 60)}.jpg`;
   if ((await recall(input.workRoot, "kalite", { tur: "ders", limit: 10_000 })).some((l) => l.ornek === name)) return false;
@@ -328,7 +328,7 @@ export async function teachFrame(input: { readonly workRoot: string; readonly ff
   if (input.frame) await fs.copyFile(input.frame, path.join(dir, name));
   else if (input.video && input.saniye !== undefined) await runChecked(input.ffmpeg, ["-v", "error", "-y", "-ss", input.saniye.toFixed(2), "-i", input.video, "-frames:v", "1", "-vf", "scale=960:-2", "-q:v", "4", path.join(dir, name)]);
   else throw new Error("teachFrame: frame ya da video + saniye gerekir");
-  await remember(input.workRoot, { bolum: input.bolum, beyin: "kalite", tur: "ders", konu: `${input.kusurlu ? MISSED : FALSE_ALARM} · ${input.kind}`, metin: input.metin, ornek: name });
+  await remember(input.workRoot, { bolum: input.bolum, beyin: "kalite", tur: "ders", konu: `${input.kusurlu ? MISSED : FALSE_ALARM} · ${input.kind}`, metin: input.metin, ornek: name, ...(input.category ? { category: input.category } : {}) });
   return true;
 }
 

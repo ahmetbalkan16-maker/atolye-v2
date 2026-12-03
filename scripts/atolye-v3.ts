@@ -57,6 +57,7 @@ import { AREA_TR, BALANCE_MIN_LU, BED_CLOSE_LU, BED_CLOSE_MAX_SHARE, VOICE_OVER_
 import { decideRepair, describeRepair, type RepairAction } from "../src/lib/v3/council/RepairBrain";
 import { similarCaseLines } from "../src/lib/v3/council/DevBrain";
 import { CATEGORY_ID, readProductionCategory } from "../src/lib/v3/council/ProductionCategory";
+import { firstTurnCheck, maxEventGapOf } from "../src/lib/v3/council/FirstTurn";
 import { adChecks, loadAdRules } from "../src/lib/v3/council/AdSuitability";
 import { recentStructures, sceneShapes, structureCheck } from "../src/lib/v3/council/StructureSimilarity";
 import { brainCases, criticBriefing, factCheckBriefing } from "../src/lib/v3/council/BrainBriefing";
@@ -96,7 +97,10 @@ import { episodeNames, hookFollowLine } from "../src/lib/v3/script/HookFollow";
 import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
-import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
+import { researchBankDir, researchDepoInput, researchTopicReusing } from "../src/lib/v3/research/ResearchReuse";
+import { depoNote, noteLookup } from "../src/lib/v3/depo/DepoReuse";
+import type { DepoInput } from "../src/lib/v3/depo/DepoStore";
+import { fetchArticle, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
 import { CategoryUnsure, secKategori } from "../src/lib/v3/research/CategorySelector";
 import { loadRecipeIfAny, mapModeOf } from "../src/lib/v3/research/CategoryRecipe";
 import { musicLeanOf, prioritySourcesOf, recognisabilityAsked, sourceOrderOf, thumbnailStyleOf, transitionsOf } from "../src/lib/v3/research/CategoryMedia";
@@ -327,6 +331,8 @@ async function resolveVisuals(paths: V3Paths, work: string, episode: Episode, di
         return { got: { src: `bg/${stem}-film.mp4`, caption: filmCaption(insertCaption(c, dil), dil), credit: { ...credit, assetId: path.basename(clip), note: "arşiv filmi (Wikimedia Commons)" }, secim: v, video: true }, note: `arşiv filmi bulundu (${verdictLine(v)})` };
       }
     }
+    // The same lookup made before is told and written to the Depo (answers, previews and downloads come from _onbellek/commons).
+    if (await noteLookup(paths.workRoot, { query: q.en, periodEnd, production: path.basename(work) }, log)) log(`  ${stem}: bu dönem görseli araması daha önce yapılmış — önbellekten okunuyor`);
     const found = await findPeriodCandidates(cache, { ...(q.wiki ? { wiki: q.wiki } : {}), query: q.en, ...(q.ara?.length ? { alternatives: q.ara } : {}), ...(q.commonsCategory ? { commonsCategory: q.commonsCategory } : {}) }, periodEnd, sourceOrder ? { sourceOrder } : {});
     // CLIP orders the candidates first, so the judge's looks go to the likeliest pictures (search order without it).
     // The subject's own pictures (its category, Wikidata, other Wikipedias) keep SUBJECT_SLOTS of the judge's looks.
@@ -735,6 +741,9 @@ async function main() {
   const f = (name: string) => path.join(work, name);
   // The production's topic category (kategori-cozumu.json): the label its lessons carry and the filter its recalls use, so
   // the brains learn by category (owner plan, 30 Nov 2026). A broken file is told and means "no label".
+  // A line in the Depo for work done or not redone (owner, 30 Nov 2026: "kayıtlar tutulacak"). A refused or failed record is
+  // told in the log; the production goes on.
+  const depoLine = async (input: DepoInput): Promise<void> => void (await depoNote(paths.workRoot, input, log));
   const categoryLabel = () => readProductionCategory(work).catch((e: Error) => (log(`  kategori etiketi okunamadı: ${e.message.slice(0, 120)}`), undefined));
   // The file to upload: the same bytes as the cut (a hard link), or for a Short in the "dondur" layout the whole 16:9 cut
   // turned a quarter clockwise into 1080×1920 (Format.rotatedShortArgs; owner, 12 Nov 2026).
@@ -790,7 +799,8 @@ async function main() {
         const learned = await learnedRemedy(paths.workRoot, s, message).catch(() => undefined);
         // How similar failures were understood and solved before (the case library, no model): shown to the repair
         // model and named in the log, so the person reading it sees the path that worked last time.
-        const vakalar = await similarCaseLines(paths.workRoot, `${s} ${message}`, 3, 500);
+        const failedIn = await categoryLabel();
+        const vakalar = await similarCaseLines(paths.workRoot, `${s} ${message}`, 3, 500, failedIn ? { category: failedIn } : {});
         if (vakalar.length) log(`  benzer geçmiş vaka: ${vakalar[0]!.slice(2, 200)}`);
         const action = await decideRepair({ step: s, error: message, attempt, optional: !!skip, env: process.env, vakalar }, repairModel, learned);
         tried = action.tur === "dur" ? undefined : { topic: remedyTopic(s, message), action };
@@ -879,7 +889,9 @@ async function main() {
         // The owner's own period wins; the resolved one stands in only for a period without a year.
         const period = periodEndYear(donem) === undefined && topic?.donem ? topic.donem : donem;
         if (!bank && !process.argv.includes("--arastirma-yok")) {
-          const research = await researchTopic({
+          // Research is done once per topic (ResearchReuse): a kept bank of the same topic is read, with no fetch and no model
+          // call, and each reuse and each new bank is written to the Depo (owner, 30 Nov 2026: depoda yapılan iş tekrar yapılmaz).
+          const research = await researchTopicReusing({
             cacheDir: path.join(paths.workRoot, "_onbellek", "wikipedia"),
             konu: topic?.konu || konu,
             donem: period,
@@ -889,6 +901,11 @@ async function main() {
             extraTitles: [...(arg("--wiki") ?? "").split("|").map((t) => t.trim()).filter(Boolean), ...(topic?.wiki ?? [])],
             seconds: targetS,
             log,
+          }, {
+            bankDir: researchBankDir(paths.workRoot),
+            production: path.basename(work),
+            onReuse: (r) => depoLine(researchDepoInput("reused", { ...r, konu: topic?.konu || konu, production: path.basename(work) })),
+            onStore: (r) => depoLine(researchDepoInput("made", { ...r, konu: topic?.konu || konu })),
           });
           await writeJson(f("kaynak-bankasi.json"), research.bank);
           bank = research.bank;
@@ -911,10 +928,10 @@ async function main() {
           ...(await recall(paths.workRoot, "mizah", { tur: "ders", limit: 2, filter: isReferenceLesson }).catch(() => [])).map((l) => l.metin),
           ...(await recall(paths.workRoot, "mizah", { konu: `${konu} ${period}`, tur: ["kural", "ders", "onlem"], limit: 1, filter: (l) => !isReferenceLesson(l), ...(category ? { category } : {}) }).catch(() => [])).map((l) => l.metin),
           ...(await recall(paths.workRoot, "mizah", { tur: ["ders", "onlem"], limit: 2, filter: (l) => !isReferenceLesson(l), ...(category ? { category } : {}) }).catch(() => [])).map((l) => l.metin),
-          ...(await brainCases(paths.workRoot, ["kurgu", "mizah"], [`${konu} ${period}`, topic?.konu ? `${topic.konu} ${period}` : undefined])),
+          ...(await brainCases(paths.workRoot, ["kurgu", "mizah"], [`${konu} ${period}`, topic?.konu ? `${topic.konu} ${period}` : undefined], undefined, undefined, category)),
         ])];
         // The history editor's lessons and research cases (BrainBriefing; the research brain's lessons were never read).
-        const denetciDersleri = await factCheckBriefing(paths.workRoot, [`${konu} ${period}`, topic?.konu ? `${topic.konu} ${period}` : undefined]).catch(() => [] as string[]);
+        const denetciDersleri = await factCheckBriefing(paths.workRoot, [`${konu} ${period}`, topic?.konu ? `${topic.konu} ${period}` : undefined], category).catch(() => [] as string[]);
         // The historical atlas's polities nearest the episode's year, for real borders on the maps.
         const year = periodEndYear(period);
         const tarihiSinirlar = year === undefined ? [] : (await Promise.all(nearestSnapshots(year).map(async (yil) => ({ yil, adlar: await snapshotNames(bordersDir, yil).catch(() => [] as string[]) })))).filter((x) => x.adlar.length);
@@ -1060,7 +1077,7 @@ async function main() {
           // topic or the cast (BrainBriefing; a "ders" filter had left the rules and measures out).
           const castLessons = [
             ...(await recall(paths.workRoot, "kostum", { konu: `${episode.konu} ${episode.donem} ${episode.oyuncu_kadrosu.map((c) => `${c.ad} ${c.rol}`).join(" ")}`, tur: ["kural", "ders", "onlem"], limit: 4 }).catch(() => [])).map((l) => l.metin),
-            ...(await brainCases(paths.workRoot, ["kostum"], [`${episode.konu} ${episode.donem}`, `${episode.konu} ${episode.oyuncu_kadrosu.map((c) => c.ad).join(" ")}`])),
+            ...(await brainCases(paths.workRoot, ["kostum"], [`${episode.konu} ${episode.donem}`, `${episode.konu} ${episode.oyuncu_kadrosu.map((c) => c.ad).join(" ")}`], undefined, undefined, await categoryLabel())),
           ];
           episode = await reviewCostumes(episode, await packCatalog(costumeRootsFor(paths)), brain, castLessons);
         }
@@ -1522,6 +1539,9 @@ async function main() {
           }),
           // The first action and the stakes line on the screen itself (owner, 27 Nov 2026, the Gaugamela Short's hook).
           ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode),
+          // Every category but war names its own first turn (the money crashing, the discovery, the launch): checked in the
+          // Short's first seconds from the voice timeline (council/FirstTurn); war keeps the first-move rows above.
+          ...((c) => (c ? [c] : []))(firstTurnCheck(episode, openingRecipe, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan))),
           scenePlanCheck(episode.sahneler),
           ...(openingPlan ? [openingPlan] : []),
         ].map((c) => row(c.ok, c.text))
@@ -1536,7 +1556,8 @@ async function main() {
       ...longOpeningRows,
       // A Short's picture moves every 1–3 s (owner, 23 Nov 2026, after Knowledgia's Shorts; its maps pulse every 3 s).
       row(avgGap >= (shorts ? 0.8 : 1.5) && avgGap <= 4, `Ortalama görsel olay aralığı ${avgGap.toFixed(1)} sn (hedef ${shorts ? "1–3" : "2–4"})`),
-      row(maxGap <= 6, `En uzun olaysız aralık ${maxGap.toFixed(1)} sn (hedef ≤ 6)`),
+      // A category may set its own ceiling (kaliteOlcutleri.tempo.maxEventGapS); war and the others keep 6 s.
+      ((gapMax) => row(maxGap <= gapMax, `En uzun olaysız aralık ${maxGap.toFixed(1)} sn (hedef ≤ ${gapMax})`))(maxEventGapOf(openingRecipe, 6)),
       row(emptyStretch <= 6, `Karaktersiz en uzun süre ${emptyStretch.toFixed(1)} sn (hedef ≤ 6; ekranda kimsenin olmadığı arşiv/tablo kareleri, kapak hariç)`),
       row(!briefShots.length, `Kısa çekim (< ${OPENING_HOLD_S} sn): ${briefShots.length ? `${briefShots.length} — ${briefShots.slice(0, 4).map((x) => `${x.at.toFixed(1)}. sn ${x.lengthS.toFixed(2)} sn`).join(", ")}` : "yok"}`, false),
       row(!clashes.length, `Adlı karakterlerin kıyafeti: ${clashes.length ? `AYNI — ${clashes.join(", ")}` : `${visible.filter((c) => c.kostum).length} karakter, hepsi farklı`}`),
@@ -1613,7 +1634,7 @@ async function main() {
     if (fellBack.other.length) council.find({ beyin: "arastirma", onem: "uyari", baslik: "rötuş satır doğrulaması tavan yüzünden yerel modelle yapıldı", ayrinti: `ücretli denetçi yerine: ${fellLine(fellBack.other)}`, tur: "ayar", yer: "senaryo" });
     // The owner's rules and the quality brain's own prompt additions that its exam measured better (SelfImprovement).
     // Since 13 Nov 2026 also up to 2 past quality cases near the topic (BrainBriefing): faults found after an earlier cut.
-    const qualityRules = [...(await recall(paths.workRoot, "kalite", { tur: "kural" }).catch(() => [])).map((l) => l.metin), ...(await activeAdditions(paths.workRoot, "kalite").catch(() => [])), ...(await brainCases(paths.workRoot, ["kalite"], [`${episode.konu} ${episode.donem}`], 2, 300))];
+    const qualityRules = [...(await recall(paths.workRoot, "kalite", { tur: "kural" }).catch(() => [])).map((l) => l.metin), ...(await activeAdditions(paths.workRoot, "kalite").catch(() => [])), ...(await brainCases(paths.workRoot, ["kalite"], [`${episode.konu} ${episode.donem}`], 2, 300, await categoryLabel()))];
     // Showing taught frames as examples: the environment decides, else what the brain chose by its exam.
     const qualityExamples = process.env.ATOLYE_V3_QUALITY_EXAMPLES === "1" || (process.env.ATOLYE_V3_QUALITY_EXAMPLES !== "0" && (await tunedSetting(paths.workRoot, "kalite", "ornekler").catch(() => undefined)) === true);
     // Each frame is asked its kind's pointed questions with its top and bottom edges shown at full size; the frames it judged

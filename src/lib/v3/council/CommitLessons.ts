@@ -2,6 +2,7 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { runProcess } from "../util/Proc";
 import type { BrainId } from "./Council";
+import { CATEGORY_ID } from "./ProductionCategory";
 import { AYAS_CODE_PATHS, AYAS_CODE_SCOPE, type DevCase, devBrainDir, listAyasCodeExperience, listCases, MAX_CASE_FIELD, recordAyasCodeExperience, recordCase, recordLesson, say } from "./DevBrain";
 import { commitTask, readCodeExperience } from "./DevResearch";
 import { hasSimilarLesson, remember } from "./ExperienceMemory";
@@ -70,13 +71,13 @@ export function commitLessons(message: string): CommitLesson[] {
 }
 
 /** A commit's `Vaka` block before it is recorded (DevBrain.DevCase without id, date, commit and files). */
-export type CommitCase = Pick<DevCase, "konu" | "belirti" | "neden" | "cozum" | "kanit" | "yakala" | "beyinler" | "bolum">;
+export type CommitCase = Pick<DevCase, "konu" | "belirti" | "neden" | "cozum" | "kanit" | "yakala" | "beyinler" | "bolum" | "category">;
 
 /**
  * A case field's key as written, Turkish letters folded ("çözüm" → "cozum", "kanıt" → "kanit", "bölüm" → "bolum"), to
  * the field it fills; "beyinler" is an alias of "beyin" (13 Nov 2026: such lines were silently glued onto the field above).
  */
-const CASE_FIELDS: Readonly<Record<string, "neden" | "cozum" | "kanit" | "yakala" | "beyinler" | "bolum">> = { neden: "neden", cozum: "cozum", kanit: "kanit", yakala: "yakala", beyin: "beyinler", beyinler: "beyinler", bolum: "bolum" };
+const CASE_FIELDS: Readonly<Record<string, "neden" | "cozum" | "kanit" | "yakala" | "beyinler" | "bolum" | "category">> = { neden: "neden", cozum: "cozum", kanit: "kanit", yakala: "yakala", beyin: "beyinler", beyinler: "beyinler", bolum: "bolum", kategori: "category" };
 const fold = (s: string) => s.replace(/ı/g, "i").replace(/İ/g, "I").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 /** A line that starts something else (a lesson, a case field, a trailer such as Co-Authored-By), never a continuation. */
 const OTHER_LINE = /^(Ders-[a-z]+(\[[^\]]*\])?:|Vaka(\[[^\]]*\])?:|Vaka-\p{L}+:|[A-Z][\w-]+:\s)/u;
@@ -84,13 +85,14 @@ const OTHER_LINE = /^(Ders-[a-z]+(\[[^\]]*\])?:|Vaka(\[[^\]]*\])?:|Vaka-\p{L}+:|
 /**
  * The whole cases of a commit message (owner, 13 Nov 2026: every fix reaches the brains as a case, CLAUDE.md's standing
  * order): `Vaka[<konu>]: <symptom>` opens a case; `Vaka-neden:`, `Vaka-cozum:`, `Vaka-kanit:`, `Vaka-yakala:`,
- * `Vaka-beyin: kurgu, kalite` (LESSON_BRAINS; none named: gelistirici) and `Vaka-bolum: <video>` fill the latest one.
+ * `Vaka-beyin: kurgu, kalite` (LESSON_BRAINS; none named: gelistirici), `Vaka-bolum: <video>` and the optional
+ * `Vaka-kategori: <recipe id>` (a case of one topic category, e.g. tarih-savas; none: it holds for any) fill the latest one.
  * A line wrapped by an editor continues the field above it; a blank line ends that. Each field is cut at
  * MAX_CASE_FIELD characters; a commit may carry several cases. Keys and brain names may carry Turkish letters
  * (`Vaka-çözüm:`, `Vaka-beyinler: araştırma`); an unknown key or brain is left out and told to `warn`.
  */
 export function commitCases(message: string, warn?: (s: string) => void): CommitCase[] {
-  type Text = "belirti" | "neden" | "cozum" | "kanit" | "yakala" | "bolum";
+  type Text = "belirti" | "neden" | "cozum" | "kanit" | "yakala" | "bolum" | "category";
   const out: ({ -readonly [K in Text]?: string } & { konu: string; beyinler: string[] })[] = [];
   let last: { c: (typeof out)[number]; k: Text | "beyinler" } | undefined;
   for (const raw of message.split(/\r?\n/)) {
@@ -112,14 +114,17 @@ export function commitCases(message: string, warn?: (s: string) => void): Commit
       } else c[k] = field[2]!.trim();
       last = { c, k };
     } else if (field && out.length) {
-      warn?.(`Vaka-${field[1]}: bilinmeyen alan, yok sayıldı (bilinenler: neden, cozum, kanit, yakala, beyin, bolum)`);
+      warn?.(`Vaka-${field[1]}: bilinmeyen alan, yok sayıldı (bilinenler: neden, cozum, kanit, yakala, beyin, bolum, kategori)`);
       last = undefined;
     } else if (!line || OTHER_LINE.test(line)) last = undefined;
     else if (last && last.k !== "beyinler") last.c[last.k] = `${last.c[last.k] ?? ""} ${line}`.trim();
   }
   return out.map((c) => {
     const cut = (s: string | undefined) => s?.replace(/\s+/g, " ").trim().slice(0, MAX_CASE_FIELD) || undefined;
-    const x = { konu: c.konu, belirti: cut(c.belirti) ?? c.konu, neden: cut(c.neden), cozum: cut(c.cozum), kanit: cut(c.kanit), yakala: cut(c.yakala), bolum: cut(c.bolum), beyinler: [...new Set(c.beyinler.length ? c.beyinler : ["gelistirici"])] };
+    // A category that is no recipe id is said once and left off: the case then holds for any category (never a typo that hides it).
+    const category = cut(c.category)?.toLowerCase();
+    if (category && !CATEGORY_ID.test(category)) warn?.(`Vaka-kategori: ${category.slice(0, 40)} bir tarif kimliği değil, kategorisiz kaydedildi`);
+    const x = { konu: c.konu, belirti: cut(c.belirti) ?? c.konu, neden: cut(c.neden), cozum: cut(c.cozum), kanit: cut(c.kanit), yakala: cut(c.yakala), bolum: cut(c.bolum), category: category && CATEGORY_ID.test(category) ? category : undefined, beyinler: [...new Set(c.beyinler.length ? c.beyinler : ["gelistirici"])] };
     return Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as unknown as CommitCase;
   });
 }

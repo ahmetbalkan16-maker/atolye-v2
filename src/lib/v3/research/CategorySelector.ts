@@ -31,11 +31,28 @@ export interface KategoriGorsel {
   readonly gorselKaynakNotu?: string;
 }
 
+/**
+ * What a category's "first turn" is, checkably (owner plan 30 Nov 2026: "ilk dönüş" per category — war: the first move;
+ * economy: the money crashing or spiking; science: the discovery moment; space: the launch or arrival). The quality gate
+ * (council/FirstTurn) finds it in the Short's first `maxSeconds` from the narration words (`cues`, folded stems), an info
+ * card of `cardKinds` or, when `pictureCounts`, a real picture on screen. English keys: new data is English.
+ */
+export interface KategoriFirstTurn {
+  readonly kind: string;
+  readonly maxSeconds: number;
+  readonly cardKinds: readonly string[];
+  readonly pictureCounts: boolean;
+  readonly cues: readonly string[];
+}
+
 export interface KategoriKaliteOlcutleri {
   readonly ilkDonus?: string;
-  readonly tempo?: Record<string, unknown>;
+  /** Tempo targets; `maxEventGapS` (optional) replaces the gate's "longest gap without an event" ceiling for this category. */
+  readonly tempo?: Record<string, unknown> & { readonly maxEventGapS?: number };
   readonly savasKontrolleri?: boolean;
   readonly acilisHaritaZorunlu?: boolean;
+  /** Required of every recipe that is not war (CategoryRecipe.validateRecipe). */
+  readonly firstTurn?: KategoriFirstTurn;
 }
 
 export interface KategoriTarifi {
