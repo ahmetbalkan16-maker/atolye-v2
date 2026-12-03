@@ -7,7 +7,16 @@
     "id": { "type": "string", "description": "Kategori kimliği; dosya adıyla aynı, örn. tarih-savas" },
     "tanim": { "type": "string" },
     "ornekKonular": { "type": "array", "items": { "type": "string" } },
-    "tanimaIpuclari": { "type": "array", "items": { "type": "string" }, "description": "Kategori seçiciye (KategoriSecici) ipuçları" },
+    "tanimaIpuclari": { "type": "array", "items": { "type": "string" }, "description": "Kategori seçiciye (KategoriSecici) Türkçe ipuçları: tam kelime, 5+ harfli kelime ya da sonu * olan ek alır; çok kelimeli ipucu kelimeleri yan yana ister" },
+    "keywordsEn": { "type": "array", "items": { "type": "string" }, "description": "The same hint rules, English words (orders default to English)" },
+    "adRisk": {
+      "type": "object",
+      "required": ["default"],
+      "properties": {
+        "default": { "type": "string", "enum": ["safe", "limited"], "description": "The recipe's own advertiser-friendliness; the single order is decided by its topic words (content/v3/ad-risk.json)" },
+        "caution": { "type": "string" }
+      }
+    },
     "acilis": {
       "type": "object",
       "required": ["tur"],

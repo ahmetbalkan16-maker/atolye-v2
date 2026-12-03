@@ -3,7 +3,18 @@
   "id": "ekonomi",
   "tanim": "Ekonomi tarihi: enflasyon, kriz, borsa, para. Rakam/shok odakli, harita yok.",
   "ornekKonular": ["Lale çılgınlığı", "1923 enflasyonu", "1929 borsası krachı"],
-  "tanimaIpuclari": ["ekonomi", "enflasyon", "borsa", "banknot", "para", "krize", "fiyat", "lale", "tulip"],
+  "tanimaIpuclari": [
+    "ekonomi", "ekonomik", "enflasyon*", "hiperenflasyon", "borsa", "banknot", "para birimi",
+    "devalüasyon", "iflas", "bankacılık", "büyük buhran", "ekonomik kriz", "finansal kriz",
+    "altın standardı", "sanayi devrimi"
+  ],
+  "keywordsEn": [
+    "economy", "economic", "inflation", "hyperinflation", "stock market crash", "stock market",
+    "stock exchange", "market crash", "wall street crash", "great depression", "recession", "bankruptcy",
+    "bank run", "gold standard", "banknote", "currency", "tulip mania", "speculative bubble",
+    "financial crisis", "industrial revolution"
+  ],
+  "adRisk": {"default":"safe","caution":"Ekonomi tarihi tam reklam alır; anlatıcı finans tavsiyesi vermez (plan 13, para kazanma güvenliği)."},
   "acilis": {
     "tur": "sayac",
     "ilkSatirMin": 1,

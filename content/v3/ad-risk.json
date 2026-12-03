@@ -1,0 +1,56 @@
+{
+  "description": "Word lists of the monetization gate (plan 13, 'Para kazanma güvenliği'; YouTube advertiser-friendly content guidelines, read 30 Nov 2026). An order's topic (src/lib/v3/orders/AdRisk.ts) is matched whole-word: 'forbidden' creates no order (not even at the owner's word; there is no override flag), 'limited' creates it but says so to the owner and the brains, no match is 'safe'. A rule matches when any of its hints stands in the topic, or when every hint of one `together` group does. Hint spelling: see src/lib/v3/research/TopicWords.ts (a word of 5+ letters takes endings, a trailing * takes endings, a multi-word hint needs its words side by side). The list grows: a new word is a line here plus a smoke scenario.",
+  "forbidden": [
+    {
+      "id": "ongoing-war",
+      "reason": "süren bir savaşın istismarı: YouTube bu konuda reklamı kapatır ve trafik için kullanılan güncel savaş içeriğini açıkça yasaklar",
+      "together": [
+        ["ukraine", "war"], ["ukraine", "invasion"], ["russia", "ukraine"], ["ukrayna", "savas"], ["rusya", "ukrayna"],
+        ["gaza", "war"], ["gaza", "savas"], ["israel", "hamas"], ["israil", "hamas"],
+        ["sudan", "civil war"], ["sudan", "iç savaş"]
+      ]
+    },
+    {
+      "id": "execution-torture",
+      "reason": "infaz ya da işkence ana konu: bu görüntü ve anlatım bağlam ne olursa olsun reklamı kapatır (tarihî infazlar dahil)",
+      "hints": [
+        "execution", "executed", "beheading", "beheaded", "decapitation", "guillotine", "impalement", "impaled", "torture",
+        "tortured", "lynching", "firing squad", "hanged", "public hanging", "burned at the stake", "burning at the stake",
+        "infaz", "idam*", "işkence", "giyotin", "kafa kesme", "kazığa", "darağacı", "kurşuna dizil*", "linç"
+      ]
+    },
+    {
+      "id": "self-harm",
+      "reason": "intihar ya da kendine zarar ana konu: reklamverene uygun değil ve izleyici güvenliği riski taşır",
+      "hints": ["suicide", "self-harm", "self harm", "kill himself", "kill herself", "intihar*", "kendine zarar", "kendini öldür*"]
+    },
+    {
+      "id": "child-abuse",
+      "reason": "çocuk istismarı ana konu: hiçbir bağlamda para kazandırmaz ve kanal için ağır risktir",
+      "hints": ["child abuse", "child sexual", "child exploitation", "pedophil*", "paedophil*", "molestation", "çocuk istismar*", "çocuklara cinsel"]
+    },
+    {
+      "id": "misinformation",
+      "reason": "trajedi inkârı ya da seçim, sağlık ve iklim yanlış bilgisi: YouTube bu içeriğin parasını keser",
+      "hints": [
+        "holocaust denial", "holocaust hoax", "genocide denial", "stolen election", "climate hoax", "vaccines cause autism",
+        "soykırım inkar*", "holokost inkar*"
+      ]
+    }
+  ],
+  "limited": [
+    {
+      "id": "graphic-tragedy",
+      "reason": "grafik trajedi ya da toplu şiddet ana konu: reklam kısıtlanabilir; anlatılır, gösterilmez, kapak kansız olur",
+      "hints": [
+        "massacre", "genocide", "holocaust", "mass shooting", "school shooting", "serial killer", "terror attack", "terrorist attack",
+        "mass murder", "autopsy", "chemical attack", "gas chamber", "seppuku", "katliam", "soykırım", "holokost", "seri katil"
+      ]
+    },
+    {
+      "id": "current-conflict",
+      "reason": "süren ya da çok yeni bir çatışmaya yakın konu: ton ciddi kalır, dağıtım riski uyarısı gerekir",
+      "hints": ["donbas", "israel palestine", "israel and palestine", "israil filistin", "west bank", "batı şeria"]
+    }
+  ]
+}

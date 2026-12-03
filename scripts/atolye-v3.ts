@@ -94,7 +94,9 @@ import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
-import { secKategori, kategoriListesi, kategoriYukle, KATEGORI_GUVEN_ESIGI } from "../src/lib/v3/research/CategorySelector";
+import { CategoryUnsure, kategoriListesi, kategoriYukle, secKategori } from "../src/lib/v3/research/CategorySelector";
+import { adGate, adRisk } from "../src/lib/v3/orders/AdRisk";
+import { EXIT_CATEGORY_PENDING } from "../src/lib/v3/orders/ProductionOrders";
 import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
 import { EXTRA_CAP_MAX_USD, fellBackChecks, V3Budget, type V3ModelChoice, type V3SpendEntry, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { buildTimeline, DEFAULT_TIMELINE, type EpisodeTimeline, fitTimeline, type LineAudio } from "../src/lib/v3/timeline/Timeline";
@@ -691,6 +693,9 @@ async function main() {
   const konu = arg("--konu") ?? (given ? (await readJson<Episode>(given)).konu : undefined);
   const donem = arg("--donem") ?? (given ? (await readJson<Episode>(given)).donem : undefined);
   if (!konu || !donem) throw new Error("--konu ve --donem gerekli (ya da --bolum <episode.json>)");
+  // The monetization gate again at the production's own door (owner, 30 Nov 2026): a topic that earns nothing is not made
+  // by any entrance, an order or a hand-started run alike, and there is no flag to open it.
+  adGate(konu, undefined, paths.contentRoot);
   // A series episode (owner, 23 Oct 2026, after DFT Tarih's "Fatih 06"): --dizi "<name>" --dizi-no <n>.
   const seriesNo = Number(arg("--dizi-no") ?? 1);
   if (arg("--dizi") !== undefined && (!Number.isInteger(seriesNo) || seriesNo < 1 || seriesNo > 99)) throw new Error("--dizi-no 1..99 arası olmalı");
@@ -748,6 +753,8 @@ async function main() {
         await outcome("ise_yaradi");
         return r;
       } catch (e) {
+        // The owner is asked, nothing is broken: no repair, no retry (the order waits for the answer).
+        if (e instanceof CategoryUnsure) throw e;
         const message = (e as Error).message;
         await outcome("ise_yaramadi");
         const learned = await learnedRemedy(paths.workRoot, s, message).catch(() => undefined);
@@ -822,15 +829,21 @@ async function main() {
 
         // Kategori seçici (owner plan, 30 Kas 2026): --kategori verilmişse doğrudan, yoksa konu çözümü ile
         // eşleştirilir; içerik dosyası content/v3/kategoriler/<id>.json, kod değişmez.
-        const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot);
+        // The research's own words (topic resolution titles, an earlier bank's sources and first facts) are evidence for the
+        // selector only when the order's words alone say nothing (CategorySelector); a wrong --kategori throws here.
+        const evidence = [topic?.konu, ...(topic?.wiki ?? []), ...(bank?.kaynaklar.map((k) => k.kunye) ?? []), ...(bank?.olgular.slice(0, 12).map((o) => o.metin) ?? [])].filter(Boolean).join("\n");
+        const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot, evidence);
         const kategoriId = kategoriSecimi.kategori;
-        const kategoriTarifi = kategoriId !== "tarif.schema" && kategoriListesi(paths.contentRoot).includes(kategoriId)
-          ? kategoriYukle(paths.contentRoot, kategoriId)
-          : undefined;
-        if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
-          log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
+        const risk = adRisk(konu, evidence, paths.contentRoot);
+        if (risk.level === "limited") log(`Reklam riski: sınırlı reklam (${risk.reason}); ton ciddi, grafik görüntü ve kanlı kapak yok`);
+        await writeJson(f("kategori-cozumu.json"), { status: kategoriSecimi.ask ? "unknown" : "known", kategori: kategoriId, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori, runnerUp: kategoriSecimi.runnerUp, adRisk: risk.level });
+        if (kategoriSecimi.ask) {
+          // Fail closed before the script step (owner decision, 30 Nov 2026: AYAS asks, the order waits). The queue runner reads
+          // the exit code and kategori-cozumu.json and puts the order into "category-pending".
+          log(`CATEGORY_PENDING: ${kategoriSecimi.gerekce} öneri: ${kategoriSecimi.onerilenKategori ?? "yok"}${kategoriSecimi.runnerUp ? `, ikinci aday: ${kategoriSecimi.runnerUp}` : ""}`);
+          throw new CategoryUnsure(kategoriSecimi);
         }
-        await writeJson(f("kategori-cozumu.json"), { kategori: kategoriId, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori });
+        const kategoriTarifi = kategoriYukle(paths.contentRoot, kategoriId);
         // The owner's own period wins; the resolved one stands in only for a period without a year.
         const period = periodEndYear(donem) === undefined && topic?.donem ? topic.donem : donem;
         if (!bank && !process.argv.includes("--arastirma-yok")) {
@@ -1846,5 +1859,6 @@ async function main() {
 
 main().catch((e) => {
   console.error((e as Error).message);
-  process.exitCode = 1;
+  // The category question is a wait, not a failure: the queue runner reads this code (ProductionOrders.EXIT_CATEGORY_PENDING).
+  process.exitCode = e instanceof CategoryUnsure ? EXIT_CATEGORY_PENDING : 1;
 });

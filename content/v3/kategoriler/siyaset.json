@@ -2,8 +2,18 @@
   "$schema": "../tarif.schema.json",
   "id": "siyaset",
   "tanim": "Siyasi tarih: darbe, sınır değişikliği, manşet. Anın fotoğrafıyla açılır.",
-  "ornekKonular": ["Berlin Duvarı", "darbe", "Küba mühimmesi"],
-  "tanimaIpuclari": ["siyaset", "darbe", "sınır", "manşet", "hükümet", "siyasetçi", "askerî", "anlaşma"],
+  "ornekKonular": ["Berlin Duvarı", "darbe", "Küba füze krizi"],
+  "tanimaIpuclari": [
+    "siyaset", "siyasi", "darbe", "hükümet", "seçim", "devrim", "ihtilal", "sınır değişikliği", "manşet",
+    "anlaşma", "antlaşma", "soğuk savaş", "demir perde", "diplomasi", "parlamento", "meclis", "suikast",
+    "bağımsızlık", "füze krizi"
+  ],
+  "keywordsEn": [
+    "politics", "political", "coup", "revolution", "election", "government", "treaty", "cold war",
+    "berlin wall", "iron curtain", "missile crisis", "cuban missile", "diplomacy", "assassination",
+    "independence", "parliament", "dictator*", "referendum", "sanctions", "border dispute"
+  ],
+  "adRisk": {"default":"safe","caution":"Tarihî siyaset tam reklam alır; güncel siyaset, seçim yanlış bilgisi ve süren savaşlar açılmaz ya da sınırlıdır (content/v3/ad-risk.json)."},
   "acilis": {
     "tur": "ikon-resim",
     "ilkSatirMin": 1,

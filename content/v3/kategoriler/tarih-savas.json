@@ -2,8 +2,18 @@
   "$schema": "../tarif.schema.json",
   "id": "tarih-savas",
   "tanim": "İki karşıt ordunun karşı karşıya geldiği, harita üzerinden anlatılan bir savaş veya savaş sonrası dönüşüm konusu.",
-  "ornekKonular": ["Cannae", "Stalingrad", "Gaugamela", "Çanakkale", "Malazgirt"],
-  "tanimaIpuclari": ["iki karşıt ordu", "harała", "zarif", "harita", "ordular", "savaş", "kusatma", "savaş sonrası"],
+  "ornekKonular": ["Cannae", "Stalingrad", "Gaugamela", "Çanakkale", "Malazgirt", "Lake Trasimene", "Termopil", "Waterloo", "Hastings", "Mohaç", "Preveze", "Viyana kuşatması"],
+  "tanimaIpuclari": [
+    "savaş", "muharebe", "meydan muharebesi", "kuşatma", "fetih", "fethi", "sefer", "ordu*", "ordular",
+    "donanma", "deniz savaşı", "çarpışma", "isyan", "ayaklanma", "istila", "işgal", "harp", "taarruz",
+    "çıkarma", "bozgun", "hezimet", "savaş sonrası", "iki karşıt ordu"
+  ],
+  "keywordsEn": [
+    "war", "battle", "siege", "invasion", "conquest", "military campaign", "army", "armies", "fleet",
+    "naval battle", "crusade", "rebellion", "uprising", "revolt", "offensive", "assault", "legion",
+    "warship", "commander", "world war"
+  ],
+  "adRisk": {"default":"safe","caution":"Eğitsel çerçevede savaş tam reklam alır; yaralı/parçalanmış ceset ve grafik ölüm görüntüsü reklamı kısıtlar, süren savaşlar açılmaz (content/v3/ad-risk.json)."},
   "acilis": {
     "tur": "harita",
     "ilkSatirMin": 2,

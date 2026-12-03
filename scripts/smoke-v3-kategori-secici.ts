@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolveV3Paths } from "../src/lib/v3/V3Paths";
-import { KATEGORI_GUVEN_ESIGI, secKategori, kategoriYukle, kategoriListesi } from "../src/lib/v3/research/CategorySelector";
+import { CATEGORY_UNKNOWN, KATEGORI_GUVEN_ESIGI, secKategori, kategoriYukle, kategoriListesi } from "../src/lib/v3/research/CategorySelector";
 import { writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 
 const paths = resolveV3Paths();
@@ -61,7 +61,7 @@ scenario("kategoriYukle returns typed tariff for tarih-savas", () => {
 });
 
 scenario("all six category opening recipes reach long-video and Shorts writer prompts", () => {
-  const ids = kategoriListesi(paths.contentRoot).filter((id) => id !== "tarif.schema");
+  const ids = kategoriListesi(paths.contentRoot);
   assert.strictEqual(ids.length, 6, `altı kategori bekleniyordu: ${ids.join(", ")}`);
   for (const id of ids) {
     const tariff = kategoriYukle(paths.contentRoot, id);
@@ -138,11 +138,16 @@ scenario("secKategori maps Apollo 13 to uzay with high confidence", () => {
   assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
 });
 
-scenario("secKategori falls back to tarih-savas with low confidence for unknown topic", () => {
+scenario("secKategori never falls back to war: an unmatched topic is unknown, guven 0, and must be asked", () => {
   const s = secKategori("köpekler sevimli memeliler", undefined, undefined, paths.contentRoot);
-  assert.strictEqual(s.kategori, "tarih-savas");
-  assert(s.guven < KATEGORI_GUVEN_ESIGI, `guven eşiğin altında olmalı: ${s.guven}`);
-  assert.strictEqual(s.onerilenKategori, "tarih-savas");
+  assert.strictEqual(s.kategori, CATEGORY_UNKNOWN);
+  assert.strictEqual(s.guven, 0);
+  assert.strictEqual(s.ask, true);
+  assert.strictEqual(s.onerilenKategori, undefined);
+});
+
+scenario("kategoriListesi leaves out the schema file", () => {
+  assert(!kategoriListesi(paths.contentRoot).includes("tarif.schema"), "şema dosyası kategori sayıldı");
 });
 
 console.log(`\nPASS (${passed}/${scenarios} scenarios)`);
