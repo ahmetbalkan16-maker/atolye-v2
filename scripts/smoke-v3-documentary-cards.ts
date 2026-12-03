@@ -174,8 +174,8 @@ scenario("a card on a drawn set gets its category's backdrop", () => {
 
 scenario("a card over a period picture, a map or a plain ground keeps the scene", () => {
   const archive = planOf({ cardBackdrop: "newsprint", background: { src: "bg/period.jpg", kind: "archival" } });
-  assert.equal(cardsOf(archive)[0]!.backdrop, undefined, "an archive picture is the scene's ground: the card keeps it");
-  const card = { start: 30, end: 120 };
+  assert.equal(cardsOf(archive)[0]!.backdrop, "newsprint", "a data card never sits on a picture, even a period one (the owner's wheat chart over a sultan's camp)");
+  const card = { start: 30, end: 120, kind: "liste" as const };
   const base = { background: { src: "", kind: "drawn" as const } };
   assert.equal(topicPictureBehind(base, card), false);
   assert.equal(topicPictureBehind({ ...base, inserts: [{ src: "bg/p.jpg", start: 100, end: 200 } as never] }, card), true, "a period picture cut in over the card");
@@ -187,6 +187,12 @@ scenario("a card over a period picture, a map or a plain ground keeps the scene"
   assert.equal(cardBackdropFor(base, card, "stars"), "stars");
   assert.equal(cardBackdropFor(base, card, "scene"), "scene");
   assert.equal(cardBackdropFor(base, card, undefined), "scene");
+  // A text card over a period picture keeps it; a data card takes the category ground even there.
+  const period = { background: { src: "bg/period.jpg", kind: "archival" as const } };
+  assert.equal(cardBackdropFor(period, card, "paper"), "scene");
+  assert.equal(cardBackdropFor(period, { ...card, kind: "chart" }, "paper"), "paper");
+  assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, { ...card, kind: "orbit" }, "stars"), "stars");
+  assert.equal(cardBackdropFor(period, { ...card, kind: "chart" }, undefined), "scene", "war/no recipe unchanged");
 });
 
 scenario("war and no recipe: the plan is what it was (no backdrop field, cards exactly as infoCardsOf made them)", () => {
@@ -210,7 +216,7 @@ scenario("the quality gate row: a card on a drawn set must carry its category's 
   assert.equal(none.ok, false, "a chart over the drawn set with the scene dimmed behind it fails");
   assert.match(none.text, /1 kart konuyla ilgisiz sahne zemininin üstünde: s1 .*\(chart\)/);
   const archive = cardBackdropCheck(planOf({ background: { src: "bg/period.jpg", kind: "archival" } }));
-  assert.equal(archive.ok, true, "a card over a period picture keeps the scene and passes");
+  assert.equal(archive.ok, false, "a chart over a period picture with the scene behind it fails (data cards need their own ground)");
   assert.equal(cardBackdropCheck({ shots: [], fps: 30 }).ok, true, "no cards pass");
   const [row] = qcChecks(`- [ ] ${none.text}`, false).checks;
   assert.deepEqual([row!.stage, row!.area, row!.weight, row!.ok], ["kurgu", "tempo", 2, false]);

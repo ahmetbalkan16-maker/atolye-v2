@@ -878,6 +878,9 @@ export function topicPictureBehind(shot: Pick<V3Shot, "background" | "geoMap" | 
   return (shot.inserts ?? []).some((w) => w.start < card.end && w.end > card.start);
 }
 
+/** Card kinds that show numbers (chart, scale, orbit): they always take the category's own ground when it has one. */
+export const DATA_CARD_KINDS: ReadonlySet<V3InfoCard["kind"]> = new Set(["chart", "scale", "orbit"]);
+
 /**
  * The ground a card is drawn on (owner, 3 Dec 2026, a wheat-price chart over an Ottoman sultan's camp: "arkadaki resim de
  * konuya uygun olması lazım"): a category recipe's `cardBackdrop` when the card would sit on a drawn set or a stage with
@@ -885,8 +888,11 @@ export function topicPictureBehind(shot: Pick<V3Shot, "background" | "geoMap" | 
  * `wanted` and always get "scene", so their plans are unchanged. The quality gate's "Kart zemini konuya uygun" asks the
  * same function.
  */
-export function cardBackdropFor(shot: Pick<V3Shot, "background" | "geoMap" | "inserts">, card: Pick<V3InfoCard, "start" | "end">, wanted: V3CardBackdrop | undefined): V3CardBackdrop {
+export function cardBackdropFor(shot: Pick<V3Shot, "background" | "geoMap" | "inserts">, card: Pick<V3InfoCard, "start" | "end" | "kind">, wanted: V3CardBackdrop | undefined): V3CardBackdrop {
   if (!wanted || wanted === "scene") return "scene";
+  // A data card (price chart, scale, orbit) is never drawn over a picture: the owner's wheat chart sat on a period picture of
+  // a sultan's camp, which is "of the period" but not of the chart's topic.
+  if (DATA_CARD_KINDS.has(card.kind)) return wanted;
   return topicPictureBehind(shot, card) ? "scene" : wanted;
 }
 
@@ -897,7 +903,7 @@ export function cardBackdropFor(shot: Pick<V3Shot, "background" | "geoMap" | "in
  */
 export function cardBackdropCheck(plan: Pick<V3RenderPlan, "shots" | "fps">): { readonly ok: boolean; readonly text: string } {
   const cards = plan.shots.flatMap((s) => (s.infoCards ?? []).map((c) => ({ s, c })));
-  const bad = cards.filter(({ s, c }) => (c.backdrop ?? "scene") === "scene" && !topicPictureBehind(s, c));
+  const bad = cards.filter(({ s, c }) => (c.backdrop ?? "scene") === "scene" && (DATA_CARD_KINDS.has(c.kind) || !topicPictureBehind(s, c)));
   const grounds = [...new Set(cards.map(({ c }) => c.backdrop ?? "scene"))].join(", ");
   const where = bad.slice(0, 3).map(({ s, c }) => `${s.id} ${((s.start + c.start) / plan.fps).toFixed(1)}. sn (${c.kind})`).join("; ");
   return {
