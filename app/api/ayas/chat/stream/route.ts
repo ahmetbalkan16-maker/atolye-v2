@@ -20,7 +20,7 @@ import { AyasGuidedRepairSessionRuntime, type AyasGuidedRepairDurability } from 
 import { createAyasProductionRepairDeps } from "@/lib/ayas/execution/AyasGuidedRepairProduction";
 import { AyasGuidedRepairSessionStore } from "@/lib/ayas/execution/AyasGuidedRepairSessionStore";
 import { AyasDeveloperWorkflowStore } from "@/lib/ayas/execution/AyasDeveloperWorkflowStore";
-import { resolveAyasPreReasoningIntent } from "@/lib/ayas/AyasIntentRouting";
+import { resolveAyasPreReasoningIntentWithOrders } from "@/lib/ayas/AyasIntentRouting";
 import { answerAyasVideoIntent } from "@/lib/ayas/AyasVideoOrder";
 import { answerAyasLiveInfo } from "@/lib/ayas/liveinfo/AyasLiveInfoLookup";
 import {
@@ -163,7 +163,7 @@ async function respondToAyasTurn({ request, text, history, seq, sessionKey, trac
   }
 
   const encoder = new TextEncoder();
-  const preReasoningIntent = resolveAyasPreReasoningIntent(text, history);
+  const preReasoningIntent = await resolveAyasPreReasoningIntentWithOrders(text, history);
 
   if (preReasoningIntent.kind === "guided-repair") {
     finishTurn("fallback");

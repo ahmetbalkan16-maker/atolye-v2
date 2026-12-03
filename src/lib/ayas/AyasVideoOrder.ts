@@ -8,7 +8,8 @@ import { placeStudyRequest } from "@/lib/v3/council/ReferenceStore";
 import { MAX_OPEN_REQUESTS, requestDevelopment } from "@/lib/v3/council/SelfImprovement";
 import { AdRiskRefused } from "@/lib/v3/orders/AdRisk";
 import { CATEGORY_UNKNOWN } from "@/lib/v3/research/CategorySelector";
-import { listOrders, orderProgress, ordersSummary, placeOrder, type ProductionOrder, publishLine, saveOrder } from "@/lib/v3/orders/ProductionOrders";
+import { type CategoryAnswerContext, categoryChatQuestion, categoryListText, categoryNameTr, parseCategoryAnswer } from "@/lib/v3/orders/CategoryAnswer";
+import { answerCategory, categoryChoices, listOrders, orderProgress, ordersSummary, placeOrder, type ProductionOrder, publishLine, saveOrder } from "@/lib/v3/orders/ProductionOrders";
 import { approvePublish, awaitingApproval } from "@/lib/v3/publish/PublishApproval";
 import { slotText, videoKind } from "@/lib/v3/publish/PublishCalendar";
 import { resolveV3Paths } from "@/lib/v3/V3Paths";
@@ -37,7 +38,13 @@ export type AyasVideoIntent =
    * "Geliştirme isteği: …", "kendine … ekle" (owner decision 2026-11-10, the code lane's optional follow-up): the same
    * main-AYAS job as Gelişim Merkezi's "AYAS'tan geliştirme iste" box (SelfImprovement.requestDevelopment).
    */
-  | { readonly kind: "develop"; readonly metin: string };
+  | { readonly kind: "develop"; readonly metin: string }
+  /**
+   * The owner's answer to a waiting category question (owner decision 2026-12-03: answer from the chat, also from the
+   * phone): "ekonomi", "kategori ekonomi olsun", "evet önerdiğin olsun", "Lale videosu bilim olsun". Detected only while
+   * an order waits (CategoryAnswerContext), so a plain "ekonomi" in other talk is never taken.
+   */
+  | { readonly kind: "category"; readonly words: string; readonly category?: string; readonly unknown?: string; readonly accept?: boolean };
 
 // An explicit request form only, so talk about developing something ("bu videoyu nasıl geliştirebilirim") stays a
 // conversation: a request word and a colon, or "kendine / AYAS'a … ekle" with the imperative at the end.
@@ -171,10 +178,13 @@ export function periodOf(konu: string): string {
   return m ? m[0] : "konunun geçtiği dönem";
 }
 
-export function detectAyasVideoIntent(text: string): AyasVideoIntent | null {
+export function detectAyasVideoIntent(text: string, categoryContext?: CategoryAnswerContext): AyasVideoIntent | null {
   // An explicit development request names its own subject, whatever words or links it carries.
   const request = developmentRequestOf(text);
   if (request !== undefined) return { kind: "develop", metin: request };
+  // A short answer to a waiting category question (only when one waits: the caller passes the context).
+  const categoryAnswer = categoryContext ? parseCategoryAnswer(text, categoryContext) : null;
+  if (categoryAnswer) return { kind: "category", ...categoryAnswer };
   const t = String(text ?? "").normalize("NFC").trim().replace(/[.!?]+$/u, "");
   const lower = t.toLocaleLowerCase("tr");
   // YouTube links are studied (owner, 2 Nov 2026: "when I send AYAS a link, the brains study it by themselves"), every
@@ -224,11 +234,15 @@ export function detectAyasVideoIntent(text: string): AyasVideoIntent | null {
  * The latest orders with what their production logs show: steps done, the running one, why one stopped. The log is
  * read from the queue runner's own output folder (`bolumler/<id>`), never from a path written in the order file.
  */
-export async function ordersReport(workRoot: string, now = new Date()): Promise<string> {
-  const recent = (await listOrders(workRoot)).map((x) => x.order).sort((a, b) => b.olusturuldu.localeCompare(a.olusturuldu)).slice(0, 3);
+export async function ordersReport(workRoot: string, now = new Date(), contentRoot?: string): Promise<string> {
+  const all = (await listOrders(workRoot)).map((x) => x.order).sort((a, b) => b.olusturuldu.localeCompare(a.olusturuldu));
+  // Every order waiting for the owner's category answer is shown, even an old one (it blocks until he answers).
+  const waiting = all.filter((o) => o.durum === "category-pending");
+  const recent = [...new Set([...all.slice(0, 3), ...waiting])];
   if (!recent.length) return ordersSummary([]);
+  const ids = waiting.length ? categoryChoices(contentRoot) : [];
   const lines = await Promise.all(
-    recent.map(async (o) => orderProgress(o, /^[\w-]+$/.test(o.id) ? await fs.readFile(path.join(workRoot, "bolumler", o.id, "uret.log"), "utf8").catch(() => "") : "", now)),
+    recent.map(async (o) => o.durum === "category-pending" ? categoryChatQuestion(o, ids, waiting.length > 1) : orderProgress(o, /^[\w-]+$/.test(o.id) ? await fs.readFile(path.join(workRoot, "bolumler", o.id, "uret.log"), "utf8").catch(() => "") : "", now)),
   );
   return lines.join("\n");
 }
@@ -276,9 +290,57 @@ export async function approveFromChat(workRoot: string, intent: Extract<AyasVide
   return `Onayını aldım: "${order.konu}" (${videoKind(order.sure) === "short" ? "Short" : "uzun video"}) YouTube'a yüklenecek ve ${when}.${order.durum === "uyariyla_teslim" ? " Not: kalite beyni bu videoyu uyarıyla teslim etmişti." : ""} Yükleme bitince "video durumu"nda bağlantısı görünür.`;
 }
 
+/**
+ * What the chat needs to read a short message as a category answer: the recipe ids and whether AYAS's last turn asked
+ * about a category — or undefined when no order waits (then nothing is read as an answer and the chat stays as it was).
+ */
+export async function categoryAnswerContext(text: string, history: readonly { readonly role: string; readonly text: string }[] = [], workRoot: string = resolveV3Paths().workRoot, contentRoot?: string): Promise<CategoryAnswerContext | undefined> {
+  // A category answer is a few words; a long message never reads the order folder.
+  if (String(text ?? "").length > 160) return undefined;
+  if (!(await listOrders(workRoot)).some((x) => x.order.durum === "category-pending")) return undefined;
+  const lastAyas = [...history].reverse().find((h) => h.role !== "user");
+  return { ids: categoryChoices(contentRoot), askedJustNow: /kategori/iu.test(lastAyas?.text ?? "") };
+}
+
+/**
+ * The owner's category answer from the chat: finds the waiting order (by the topic words when several wait, asking
+ * back when it is ambiguous), applies it with `answerCategory` (which refuses an id that is no recipe) and saves the
+ * order; the queue runner then starts its production with `--kategori`. Nothing is produced here.
+ */
+export async function answerCategoryFromChat(workRoot: string, intent: Extract<AyasVideoIntent, { kind: "category" }>, contentRoot?: string): Promise<string> {
+  const all = await listOrders(workRoot);
+  const waiting = all.filter((x) => x.order.durum === "category-pending");
+  if (!waiting.length) return "Kategori cevabı bekleyen bir sipariş yok.";
+  const ids = categoryChoices(contentRoot);
+  const stems = topicStems(intent.words);
+  const pick = stems.length ? waiting.filter((x) => namesTopic(x.order, stems)) : waiting;
+  const list = (xs: readonly { order: ProductionOrder }[]) => xs.map((x) => `"${x.order.konu}"`).join("; ");
+  if (!pick.length) return `"${intent.words}" konulu, kategori bekleyen bir sipariş bulamadım. Bekleyenler: ${list(waiting)}.`;
+  if (pick.length > 1) return `Kategori bekleyen ${pick.length} sipariş var: ${list(pick)}. Hangisi için? Konunun adıyla söyle (ör. "${pick[0]!.order.konu.split(/\s+/)[0]} ${intent.category ?? ids[0] ?? "ekonomi"} olsun").`;
+  const { file, order } = pick[0]!;
+  if (intent.unknown !== undefined) return `"${intent.unknown}" diye bir kategori yok. Geçerli olanlar: ${categoryListText(ids)}. "${order.konu}" hâlâ cevabını bekliyor.`;
+  let chosen = intent.category;
+  if (intent.accept) {
+    const suggested = order.categoryQuestion?.suggested;
+    if (!suggested || !ids.includes(suggested)) return `"${order.konu}" için bir önerim yoktu; kategoriyi sen söyle: ${categoryListText(ids)}.`;
+    chosen = suggested;
+  }
+  if (!chosen) return `Hangi kategori? Geçerli olanlar: ${categoryListText(ids)}.`;
+  try {
+    answerCategory(order, chosen, contentRoot);
+  } catch (e) {
+    const message = (e as Error).message;
+    if (message.startsWith("V3_CATEGORY_UNKNOWN")) return `"${chosen}" diye bir kategori yok. Geçerli olanlar: ${categoryListText(ids)}.`;
+    throw e;
+  }
+  await saveOrder(file, order);
+  return `Tamam: "${order.konu}" kategorisi ${order.category} (${categoryNameTr(order.category!)}) olarak kaydedildi. Sipariş sıraya geri döndü; üretim bu kategorinin tarifiyle başlayacak.`;
+}
+
 /** AYAS's answer: the order is placed (or the orders are reported, or a video approved); nothing is produced in the server. */
-export async function answerAyasVideoIntent(intent: AyasVideoIntent, workRoot = resolveV3Paths().workRoot, repoRoot = resolveV3Paths().repoRoot): Promise<string> {
-  if (intent.kind === "status") return ordersReport(workRoot);
+export async function answerAyasVideoIntent(intent: AyasVideoIntent, workRoot = resolveV3Paths().workRoot, repoRoot = resolveV3Paths().repoRoot, contentRoot?: string): Promise<string> {
+  if (intent.kind === "status") return ordersReport(workRoot, new Date(), contentRoot);
+  if (intent.kind === "category") return answerCategoryFromChat(workRoot, intent, contentRoot);
   if (intent.kind === "develop") return answerDevelopmentRequest(workRoot, intent.metin);
   if (intent.kind === "publish") return approveFromChat(workRoot, intent);
   if (intent.kind === "brains") return brainsReportText(await loadAtolyeBrainsView(workRoot));
