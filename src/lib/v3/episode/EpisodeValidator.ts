@@ -3,6 +3,7 @@ import {
   ARCH_STYLES,
   BUILDING_KINDS,
   CASTLE_STYLES,
+  CHART_STYLES,
   CLOSE_MAP_MAX_KM,
   CROWD_MOVES,
   EFFECTS,
@@ -20,6 +21,7 @@ import {
   INFO_CARD_KINDS,
   MAX_EPISODE_S,
   MOVES,
+  ORBIT_PATHS,
   PROP_KINDS,
   SCENE_MOODS,
   SET_LIGHTS,
@@ -38,6 +40,7 @@ import {
   WEATHERS,
   type Episode,
 } from "./EpisodeTypes";
+import { scaleBases } from "./CardUnits";
 import { periodEndYear } from "./Period";
 
 export interface EpisodeIssue {
@@ -325,6 +328,56 @@ export function validateEpisode(input: unknown): EpisodeValidation {
           const n = str(t, "sayi", tp, { max: 24 });
           if (n !== undefined && !/\d/.test(n)) err("BILGI_KARTI", `${tp}.sayi`, "rakamla bir sayı bekleniyor (\"86,000\", \"15,000–25,000\")");
         });
+      } else if (kind === "chart") {
+        // Economy prices, inflation, polls: a series drawn as a line or bars (plan 13). Strict: finite numbers, 2..12 points.
+        oneOf(c, "style", cp, CHART_STYLES, true);
+        str(c, "unit", cp, { optional: true, max: 16 });
+        str(c, "source", cp, { optional: true, max: 60 });
+        const points = arr(c, "points", cp) ?? [];
+        if (points.length < 2 || points.length > 12) err("BILGI_KARTI", `${cp}.points`, "2–12 nokta");
+        points.forEach((q, qi) => {
+          const qp = `${cp}.points[${qi}]`;
+          if (!isObj(q)) return err("BILGI_KARTI", qp, "nesne bekleniyor");
+          str(q, "label", qp, { max: 40 });
+          num(q, "value", qp, -1e15, 1e15);
+        });
+      } else if (kind === "scale") {
+        // Space distances and sizes, micro against macro: 2..4 items drawn in proportion, so their units must be comparable.
+        const items = arr(c, "items", cp) ?? [];
+        if (items.length < 2 || items.length > 4) err("BILGI_KARTI", `${cp}.items`, "2–4 öğe");
+        const sized: { size: number; unit: string }[] = [];
+        items.forEach((m, mi) => {
+          const mp = `${cp}.items[${mi}]`;
+          if (!isObj(m)) return err("BILGI_KARTI", mp, "nesne bekleniyor");
+          str(m, "label", mp, { max: 40 });
+          const size = num(m, "size", mp, 1e-15, 1e15);
+          const unit = str(m, "unit", mp, { max: 12 });
+          if (size !== undefined && unit !== undefined) sized.push({ size, unit });
+        });
+        if (sized.length === items.length && sized.length >= 2) {
+          const bases = scaleBases(sized);
+          if ("problem" in bases) err("BILGI_KARTI", `${cp}.items`, bases.problem);
+        }
+      } else if (kind === "orbit") {
+        // A drawn path: an ellipse round the centre, or a transfer arc from the first body's orbit to the second's.
+        const path = oneOf(c, "path", cp, ORBIT_PATHS);
+        if (!isObj(c.center)) err("BILGI_KARTI", `${cp}.center`, "{label} bekleniyor");
+        else str(c.center, "label", `${cp}.center`, { max: 40 });
+        str(c, "craft", cp, { optional: true, max: 40 });
+        const ecc = num(c, "eccentricity", cp, 0, 0.9, true);
+        if (path === "transfer" && ecc !== undefined) err("BILGI_KARTI", `${cp}.eccentricity`, "yalnız elips yolunda olur");
+        const bodies = arr(c, "bodies", cp) ?? [];
+        if (bodies.length < 1 || bodies.length > 3) err("BILGI_KARTI", `${cp}.bodies`, "1–3 gök cismi");
+        if (path === "transfer" && bodies.length !== 2) err("BILGI_KARTI", `${cp}.bodies`, "aktarma yolu tam iki cisim ister (kalkış ve varış yörüngesi)");
+        const radii: number[] = [];
+        bodies.forEach((b, bi) => {
+          const bp = `${cp}.bodies[${bi}]`;
+          if (!isObj(b)) return err("BILGI_KARTI", bp, "nesne bekleniyor");
+          str(b, "label", bp, { max: 40 });
+          const r = num(b, "radius", bp, 1e-6, 1e9);
+          if (r !== undefined) radii.push(r);
+        });
+        if (path === "transfer" && radii.length === 2 && Math.max(...radii) / Math.min(...radii) < 1.1) err("BILGI_KARTI", `${cp}.bodies`, "iki yörünge yarıçapı en az %10 farklı olmalı");
       }
     });
     if (isObj(s.harita) && s.harita.merkez !== undefined) {

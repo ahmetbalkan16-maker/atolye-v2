@@ -66,7 +66,7 @@
   },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "banknot", "gazete", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Ekonomi: donem fotografi, banknot, gazete manşeti" },
-  "kartlar": ["sayac", "guc", "liste"],
+  "kartlar": ["sayac", "guc", "liste", "chart"],
   "gecisler": ["kes", "kaydir"],
   "muzikRuhHali": "tense",
   "kapakStili": "rakam-baslikli",

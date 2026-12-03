@@ -67,7 +67,7 @@
   },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim", "nasa"], "taninirlik": true, "gorselKaynakNotu": "Bilim: dönem fotografi, cizilen şema; uzayla ilgiliyse NASA (kamu malı)" },
-  "kartlar": ["sema", "guc", "sayac"],
+  "kartlar": ["sema", "guc", "sayac", "scale"],
   "gecisler": ["kes", "cozul"],
   "muzikRuhHali": "historical",
   "kapakStili": "sorgu-baslikli",

@@ -235,7 +235,7 @@ export interface V3TitleCard {
  * `value`. Each node and item comes in at its own frame.
  */
 export interface V3InfoCard {
-  readonly kind: "sema" | "liste" | "sayac" | "guc";
+  readonly kind: "sema" | "liste" | "sayac" | "guc" | "chart" | "scale" | "orbit";
   /** `guc`: the two sides, as on the map's strength bar. */
   readonly sides?: readonly [V3StrengthSide, V3StrengthSide];
   readonly start: number;
@@ -246,6 +246,21 @@ export interface V3InfoCard {
   readonly value?: number;
   readonly from?: number;
   readonly label?: string;
+  /** chart: the series (2..12 points), drawn as a line or bars, with a unit and a source note. */
+  readonly points?: readonly { readonly label: string; readonly value: number }[];
+  readonly chartStyle?: "line" | "bar";
+  readonly unit?: string;
+  readonly source?: string;
+  /** scale: 2..4 items; `base` is the size in one comparable unit (metres for lengths), `text` the size as written ("384,400 km"). */
+  readonly scaleItems?: readonly { readonly label: string; readonly base: number; readonly text: string }[];
+  /** orbit: the centre, 1..3 orbits (relative radii) and the drawn path with its traveller. */
+  readonly orbit?: {
+    readonly center: string;
+    readonly bodies: readonly { readonly label: string; readonly radius: number }[];
+    readonly path: "ellipse" | "transfer";
+    readonly eccentricity?: number;
+    readonly craft?: string;
+  };
 }
 
 export interface V3MapArrow {

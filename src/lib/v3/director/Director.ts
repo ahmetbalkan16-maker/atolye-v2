@@ -30,6 +30,7 @@ import type {
   V3Transition,
   V3VisemeKey,
 } from "../render/RenderPlanTypes";
+import { scaleBases } from "../episode/CardUnits";
 import { eraOf, periodEndYear } from "../episode/Period";
 import type { CloseCoast } from "../maps/CloseCoast";
 import { buildGeoMap, type MapData, mapOnScreen, mapStageX, strengthValue, withCoast, withShipsAfloat } from "../maps/MapBuilder";
@@ -816,6 +817,13 @@ export function stripsOf(scene: Pick<EpisodeScene, "satirlar">, lines: readonly 
 export const INFO_CARD_MIN_S = 4;
 const INFO_CARD_HOLD_S = 0.8;
 
+/** A scale card's items as render items: each size in one comparable base unit (the validator proved they are) and as written. */
+function scaleCardOf(items: readonly { readonly label: string; readonly size: number; readonly unit: string }[]): Pick<V3InfoCard, "scaleItems"> {
+  const bases = scaleBases(items);
+  if ("problem" in bases) throw new Error(`scale card: ${bases.problem}`);
+  return { scaleItems: items.map((m, i) => ({ label: m.label, base: bases.bases[i]!, text: `${m.size.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${m.unit}` })) };
+}
+
 /**
  * A scene's info cards in shot frames (DFT Tarih): each from its line; its nodes and items at their own lines (else one
  * after another, 1.2 s apart); it holds until `bitis_satir`, or a beat after the last line it names.
@@ -845,6 +853,9 @@ export function infoCardsOf(scene: Pick<EpisodeScene, "bilgi_kartlari">, lines: 
       ...(c.tur === "sema" ? { nodes: nodes.map(({ x, start: s }) => ({ label: x.ad, ...(x.ust !== undefined ? { parent: x.ust } : {}), ...(x.renk ? { color: x.renk } : {}), ...(x.karakterler?.length ? { castIds: x.karakterler } : {}), start: s })) } : {}),
       ...(c.tur === "liste" ? { items: items.map(({ x, start: s }) => ({ text: x.metin, start: s })) } : {}),
       ...(c.tur === "sayac" ? { value: c.deger ?? 0, ...(c.baslangic !== undefined ? { from: c.baslangic } : {}), ...(c.etiket ? { label: c.etiket } : {}) } : {}),
+      ...(c.tur === "chart" && c.points ? { points: c.points.map((q) => ({ label: q.label, value: q.value })), chartStyle: c.style ?? "line", ...(c.unit ? { unit: c.unit } : {}), ...(c.source ? { source: c.source } : {}) } : {}),
+      ...(c.tur === "scale" && c.items ? scaleCardOf(c.items) : {}),
+      ...(c.tur === "orbit" && c.center && c.bodies && c.path ? { orbit: { center: c.center.label, bodies: c.bodies.map((b) => ({ label: b.label, radius: b.radius })), path: c.path, ...(c.eccentricity !== undefined ? { eccentricity: c.eccentricity } : {}), ...(c.craft ? { craft: c.craft } : {}) } } : {}),
       ...(c.tur === "guc" && c.taraflar ? { sides: c.taraflar.map((t) => ({ label: t.ad, color: t.renk, count: t.sayi, value: strengthValue(t.sayi) })) as unknown as readonly [V3StrengthSide, V3StrengthSide] } : {}),
     }];
   });

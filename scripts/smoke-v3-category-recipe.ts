@@ -51,7 +51,8 @@ scenario("validateRecipe refuses an unsound recipe and names the fault", () => {
   assert.match(faults((r) => { delete r.en; }), /"en" \(the English twin\) is required/);
   assert.match(faults((r) => { r.structures = [(r.structures as unknown[])[0]]; }), /needs at least two structures/);
   assert.match(faults((r) => { r.kartlar = ["sayac", "kesme"]; }), /kartlar token "kesme"/);
-  assert.match(faults((r) => { r.kartlar = ["sayac", "grafik"]; }), /does not draw yet/);
+  assert.match(faults((r) => { r.kartlar = ["sayac", "grafik"]; }), /kartlar token "grafik"/);
+  assert.equal(faults((r) => { r.kartlar = ["sayac", "chart", "scale", "orbit"]; }), "", "the category cards are accepted");
   assert.match(faults((r) => { r.gecisler = ["kesme"]; }), /gecisler token "kesme"/);
   assert.match(faults((r) => { delete r.humorDose; }), /"humorDose" \(high\|medium\) is required/);
   assert.match(faults((r) => { r.muzikRuhHali = "teshir"; }), /music beds/);
@@ -210,7 +211,7 @@ scenario("cards, transitions and music lean of the recipe reach the writer; only
   assert.ok(en.includes('Scene "gecis": lean on kes, kaydir.') && en.includes('"muzik_ruh_hali" leans toward "tense"'), "ekonomi transitions and music");
   const uzay = writingPrompt(withRecipe("uzay", { hedefSureSn: 60, dil: "en" }), []);
   assert.ok(uzay.includes('"muzik_ruh_hali" leans toward "calm"') && uzay.includes("NASA image"), "uzay sources");
-  for (const id of NON_WAR) for (const k of recipe(id).kartlar ?? []) assert.ok(["sayac", "liste", "sema", "guc"].includes(k), `${id}: ${k} is not drawn yet`);
+  for (const id of NON_WAR) for (const k of recipe(id).kartlar ?? []) assert.ok(["sayac", "liste", "sema", "guc", "chart", "scale", "orbit"].includes(k), `${id}: ${k} is not drawn yet`);
 });
 
 /** An Eiffel-like Short: a hotel-room swindle opened on its period picture; nothing of it is a war. */

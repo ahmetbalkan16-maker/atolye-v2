@@ -47,8 +47,12 @@ export interface RecipeExtras {
   readonly structures?: readonly SceneStructure[];
 }
 
-/** Card kinds a recipe may list: the four the renderer draws now and the two planned ones (plan 13 §Tarif dosyası). */
-export const RECIPE_CARD_TOKENS = ["sayac", "liste", "sema", "guc", "grafik", "olcek"] as const;
+/**
+ * Card kinds a recipe may list (plan 13 §Tarif dosyası): the four old ones and the category cards `chart`, `scale` and
+ * `orbit` (the planned `grafik`/`olcek` took their English names when the renderer got them). Each must also be in
+ * INFO_CARD_KINDS, which validateRecipe checks.
+ */
+export const RECIPE_CARD_TOKENS = ["sayac", "liste", "sema", "guc", "chart", "scale", "orbit"] as const;
 /** Picture sources a recipe may list, best first (plan 13: donem-foto, nasa, gazete, tasarlanan-an, cizim + the ones the tables name). */
 export const RECIPE_SOURCE_TOKENS = ["donem-foto", "arsiv-foto", "nasa", "esa", "gazete", "banknot", "tasarlanan-an", "cizim"] as const;
 /** The six music beds (audio/music/MusicLibrary.MUSIC_MOODS): a recipe's `muzikRuhHali` leans toward one of them. */

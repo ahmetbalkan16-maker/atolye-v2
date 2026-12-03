@@ -64,7 +64,7 @@
   },
   "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["nasa", "esa"], "taninirlik": true, "gorselKaynakNotu": "Uzay: NASA (kamu malı), ESA (CC BY-SA IGO, atıf)" },
-  "kartlar": ["guc", "sayac", "liste"],
+  "kartlar": ["guc", "sayac", "liste", "scale", "orbit"],
   "gecisler": ["cozul", "kes"],
   "muzikRuhHali": "calm",
   "kapakStili": "uzay-goruntulu",

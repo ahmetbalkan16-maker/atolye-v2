@@ -63,7 +63,7 @@ Liste veriyle büyür: yeni kategori = yeni JSON + smoke senaryosu; kod değişm
 - `harita`: `kullan` (`her-zaman` | `cografya-gerekirse` | `hayir`), `birlikler` zorunlu mu
 - `gorsel`: kaynak öncelikleri (`donem-foto`, `nasa`, `gazete`, `tasarlanan-an`, `cizim`), hakem ek ölçütü
   (`taninirlik`: açılış resminde konu ilk bakışta tanınır mı)
-- `kartlar`: izinli/öne çıkan bilgi kartları (`sayac`, `liste`, `sema`, `guc`, + yeni `grafik`, `olcek`)
+- `kartlar`: izinli/öne çıkan bilgi kartları (`sayac`, `liste`, `sema`, `guc`, `chart`, `scale`, `orbit`; planın `grafik`/`olcek` adları İngilizce alan adlarıyla çizildi, 3 Dec 2026)
 - `gecisler`, `muzikRuhHali`, `kapakStili`
 - `kaliteOlcutleri`: "ilk dönüş" tanımı (savaş: ilk hamle; ekonomi: paranın batışı/fırlaması; bilim: keşif anı…),
   tempo hedefleri; savaş kontrolleri başka kategoriye uygulanmaz

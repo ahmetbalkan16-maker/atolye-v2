@@ -144,7 +144,7 @@ function typedTexts(scene: Episode["sahneler"][number]): string[] {
   for (const c of scene.yazi_karti ?? []) out.push(c.metin, c.alt_metin);
   for (const d of scene.harita?.tarih ?? []) out.push(d.metin);
   for (const a of scene.harita?.oklar ?? []) out.push(a.etiket);
-  for (const c of scene.bilgi_kartlari ?? []) out.push(c.baslik, c.etiket, ...(c.maddeler ?? []).map((m) => m.metin));
+  for (const c of scene.bilgi_kartlari ?? []) out.push(c.baslik, c.etiket, ...(c.maddeler ?? []).map((m) => m.metin), ...(c.points ?? []).map((q) => q.label), ...(c.items ?? []).map((m) => m.label), ...(c.bodies ?? []).map((b) => b.label), c.craft);
   return out.filter((t): t is string => typeof t === "string" && t.trim().length > 0);
 }
 

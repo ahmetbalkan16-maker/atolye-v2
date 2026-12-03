@@ -73,13 +73,29 @@ const CARD_NOTES: Readonly<Record<Lang, Readonly<Record<string, string>>>> = {
     guc: "guc (iki miktar yan yana: önce/sonra, büyük/küçük)",
     sema: "sema (kim kime bağlı ya da bir süreç adım adım)",
     liste: "liste (satır satır dolan başlıklı liste)",
+    chart: "chart (bir değer serisi çizgi ya da çubuk grafik olarak çizilir: fiyat, enflasyon)",
+    scale: "scale (2–4 büyüklük orantılı daireler olarak yan yana: mesafe, boyut)",
+    orbit: "orbit (bir merkez, yörüngeler ve çizilmiş yol: elips ya da aktarma yayı)",
   },
   en: {
     sayac: "sayac (one big number counting up)",
     guc: "guc (two amounts side by side: before and after, big against small)",
     sema: "sema (who belongs to whom, or a process step by step)",
     liste: "liste (a titled list that fills in line by line)",
+    chart: "chart (a series of values drawn as a line or bars: prices, inflation)",
+    scale: "scale (2–4 sizes drawn side by side as proportional circles: distances, sizes)",
+    orbit: "orbit (a centre, orbits and a drawn path: an ellipse or a transfer arc)",
   },
+};
+
+/**
+ * The JSON shape of the category cards (chart, scale, orbit), given to the writer only for the kinds a recipe lists in its
+ * `kartlar` — a war prompt and a category without them stay as they were. English in both languages: the fields are English.
+ */
+const CARD_FORMATS: Readonly<Record<string, string>> = {
+  chart: `{"tur": "chart", "satir": 2, "baslik": "Wheat price", "style": "line" | "bar", "unit": "USD", "source": "USDA, 1929–1933", "points": [{"label": "1929", "value": 1.04}, {"label": "1931", "value": 0.39}]}   // 2–12 points of real, sourced numbers, labels at most 40 characters`,
+  scale: `{"tur": "scale", "satir": 1, "baslik": "How far is the Moon", "items": [{"label": "Earth", "size": 12742, "unit": "km"}, {"label": "Moon", "size": 3474, "unit": "km"}]}   // 2–4 items in one comparable unit (nm, µm, mm, cm, m, km, AU, ly, or one shared unit); a huge ratio is drawn on a log scale`,
+  orbit: `{"tur": "orbit", "satir": 1, "baslik": "Trans-lunar coast", "center": {"label": "Earth"}, "bodies": [{"label": "Low Earth orbit", "radius": 1}, {"label": "Moon", "radius": 6}], "path": "transfer" | "ellipse", "craft": "Apollo 13", "eccentricity": 0.5}   // transfer: exactly two bodies, an arc from the first's orbit to the second's; ellipse: the first body on an ellipse (eccentricity 0–0.9, only here)`,
 };
 
 const SOURCE_NAMES: Readonly<Record<Lang, Readonly<Record<string, string>>>> = {
@@ -134,6 +150,9 @@ export function categoryStyleRules(brief: ScriptBrief): string {
   if (sourceNote) lines.push(en ? `- Image sources: ${sourceNote}${order ? ` (search order: ${order})` : ""}` : `- Görsel kaynakları: ${sourceNote}${order ? ` (arama sırası: ${order})` : ""}`);
   const cards = (recipe.kartlar ?? []).filter((k) => CARD_NOTES[lang][k]).map((k) => CARD_NOTES[lang][k]!);
   if (cards.length) lines.push(en ? `- Info cards to prefer in this category (one or two per chapter, never over a line that needs the picture): ${cards.join("; ")}.` : `- Bu kategoride öne çıkan bilgi kartları (bölüm başına bir iki tane, görüntünün gerektiği satırın üstüne değil): ${cards.join("; ")}.`);
+  const formats = (recipe.kartlar ?? []).filter((k) => CARD_FORMATS[k]).map((k) => `    ${CARD_FORMATS[k]}`);
+  const formatBlock = formats.join("\n");
+  if (formats.length) lines.push(en ? `- Card formats for this category ("bilgi_kartlari" entries; every number real and sourced, never invented to fill a chart):\n${formatBlock}` : `- Bu kategorinin kart biçimleri ("bilgi_kartlari" girdileri; her sayı gerçek ve kaynaklı, grafiği doldurmak için uydurma yok):\n${formatBlock}`);
   const transitions = (recipe.gecisler ?? []).join(", ");
   if (transitions || recipe.muzikRuhHali) {
     lines.push(

@@ -504,7 +504,11 @@ export interface ScenePicture {
   readonly film?: boolean;
 }
 
-export const INFO_CARD_KINDS = ["sema", "liste", "sayac", "guc"] as const;
+export const INFO_CARD_KINDS = ["sema", "liste", "sayac", "guc", "chart", "scale", "orbit"] as const;
+/** A `chart` card draws its series as a line or as bars. */
+export const CHART_STYLES = ["line", "bar"] as const;
+/** An `orbit` card draws a body on an elliptical orbit, or a transfer arc between two orbits. */
+export const ORBIT_PATHS = ["ellipse", "transfer"] as const;
 
 /**
  * An info card over the darkened picture (owner, 23 Oct 2026, after DFT Tarih): `sema` — a political chart, boxes hanging
@@ -514,6 +518,13 @@ export const INFO_CARD_KINDS = ["sema", "liste", "sayac", "guc"] as const;
  * its number as the number counts up (the Cannae Short, 9 Nov 2026: "Rome fields eighty-six thousand men. Hannibal?
  * Only fifty thousand." was told over two standing puppets — the strength bar exists only on maps). From line `satir`
  * until `bitis_satir`, else a beat after the last line it names.
+ *
+ * Category cards (owner decisions 30 Nov 2026, plan 13; their fields are English): `chart` — 2..12 `points` of
+ * {label, value} drawn as a line or bars (`style`), with a `unit` and a `source` note (economy prices, inflation);
+ * `scale` — 2..4 `items` of {label, size, unit} drawn as proportional circles (a log scale when the largest is more than
+ * 50 times the smallest; space distances and sizes, micro against macro); `orbit` — a `center` and its `bodies` with a
+ * drawn `path` (an ellipse around the centre, or a transfer arc from one body's orbit to the other's), the traveller
+ * named by `craft`.
  */
 export interface SceneInfoCard {
   readonly tur: (typeof INFO_CARD_KINDS)[number];
@@ -526,6 +537,25 @@ export interface SceneInfoCard {
   readonly deger?: number;
   readonly baslangic?: number;
   readonly etiket?: string;
+  /** chart: 2..12 points, in the order they are drawn. */
+  readonly points?: readonly { readonly label: string; readonly value: number }[];
+  /** chart: a line (default) or bars. */
+  readonly style?: (typeof CHART_STYLES)[number];
+  /** chart: the unit of the values ("USD", "%"), at most 16 characters. */
+  readonly unit?: string;
+  /** chart: where the numbers come from ("Federal Reserve, 1929–1933"), at most 60 characters. */
+  readonly source?: string;
+  /** scale: 2..4 items; the sizes must be comparable (CardUnits.scaleBases). */
+  readonly items?: readonly { readonly label: string; readonly size: number; readonly unit: string }[];
+  /** orbit: what is orbited ("Earth"). */
+  readonly center?: { readonly label: string };
+  /** orbit: 1..3 bodies; `radius` is the orbit's size relative to the others (only the ratios matter). */
+  readonly bodies?: readonly { readonly label: string; readonly radius: number }[];
+  /** orbit: ellipse (the first body on an ellipse of `eccentricity`) or transfer (an arc from the first body's orbit to the second's). */
+  readonly path?: (typeof ORBIT_PATHS)[number];
+  readonly eccentricity?: number;
+  /** orbit: the label of the traveller on the path ("Apollo 13"). */
+  readonly craft?: string;
 }
 
 export interface SceneBlocking {
