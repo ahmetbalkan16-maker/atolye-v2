@@ -19,6 +19,7 @@
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, promises as fs } from "node:fs";
 import path from "node:path";
+import { brainStudyDue, readStudyState } from "../../src/lib/v3/council/BrainWebStudy";
 import { ayasScopeEnabled, developerWindow, nextJob } from "../../src/lib/v3/council/DevQueue";
 import { openEvolutionJobs } from "../../src/lib/v3/council/EvolutionJobs";
 import { listStudyRequests } from "../../src/lib/v3/council/ReferenceStore";
@@ -149,6 +150,51 @@ async function hourlyCategoryStudy(paths: V3Paths): Promise<void> {
   logFile.end();
   if (code !== 0) lastCategoryStudyFailure = Date.now();
   console.log(`saatlik kategori video incelemesi bitti (çıkış ${code})`);
+}
+
+/** A brain-study run is killed after this long (a stuck search must not hold the watcher). */
+const BRAIN_STUDY_TIMEOUT_MS = 25 * 60_000;
+let lastBrainStudyFailure = 0;
+
+/**
+ * One brain studies its own field on the web every hour while no order runs or waits (owner, 3 Dec 2026: "hepsi sırayla 1
+ * saatte bir arama yapsın"). The idle cycle only comes every 4 hours, so the watcher starts `gelisim.ts dongu --yalniz
+ * brainStudy` itself when `brainStudyDue` says the hour is over; the run itself checks the card's health again.
+ */
+async function hourlyBrainStudy(paths: V3Paths): Promise<void> {
+  if (process.env.ATOLYE_V3_GELISIM === "0") return;
+  const ordersRunning = (await listOrders(paths.workRoot)).some((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor");
+  if (!brainStudyDue({ state: await readStudyState(paths.workRoot), ordersRunning, ...(lastBrainStudyFailure ? { lastFailureAt: lastBrainStudyFailure } : {}) })) return;
+  const dir = improvementDir(paths.workRoot);
+  await fs.mkdir(dir, { recursive: true });
+  const logFile = createWriteStream(path.join(dir, "beyin-web-ogrenme.log"), { flags: "a" });
+  logFile.write(`
+=== ${new Date().toISOString()} beyinlerin internet çalışması
+`);
+  console.log("beyinlerin internet çalışması başladı");
+  const code = await new Promise<number>((resolve) => {
+    const child = spawn(process.execPath, [path.join(paths.repoRoot, "node_modules", "tsx", "dist", "cli.mjs"), path.join(paths.repoRoot, "scripts", "v3", "gelisim.ts"), "dongu", "--yalniz", "brainStudy"], { cwd: paths.repoRoot, env: process.env, windowsHide: true });
+    const timer = setTimeout(() => {
+      logFile.write(`zaman aşımı (${BRAIN_STUDY_TIMEOUT_MS / 60_000} dk): süreç durduruldu
+`);
+      child.kill();
+    }, BRAIN_STUDY_TIMEOUT_MS);
+    child.stdout.pipe(logFile, { end: false });
+    child.stderr.pipe(logFile, { end: false });
+    child.on("exit", (c) => {
+      clearTimeout(timer);
+      resolve(c ?? 1);
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve(1);
+    });
+  });
+  logFile.write(`çıkış ${code}
+`);
+  logFile.end();
+  if (code !== 0) lastBrainStudyFailure = Date.now();
+  console.log(`beyinlerin internet çalışması bitti (çıkış ${code})`);
 }
 
 /** After an evening run the watcher looks at the development queue again this much later at the soonest. */
@@ -287,6 +333,7 @@ async function main() {
       await runQueue(paths).catch((e: Error) => console.error(`kuyruk hatası: ${e.message}`));
       await idleImprovement(paths).catch((e: Error) => console.error(`gelişim döngüsü hatası: ${e.message}`));
       await hourlyCategoryStudy(paths).catch((e: Error) => console.error(`saatlik kategori video incelemesi hatası: ${e.message}`));
+      await hourlyBrainStudy(paths).catch((e: Error) => console.error(`beyinlerin internet çalışması hatası: ${e.message}`));
       await eveningDevelopment(paths).catch((e: Error) => console.error(`akşam geliştirmesi hatası: ${e.message}`));
       await new Promise((r) => setTimeout(r, 30_000));
     }

@@ -46,6 +46,7 @@ export const TASK_BRAIN: Readonly<Record<CycleTask, CouncilMember>> = {
   beceri: "gelistirici",
   arastir: "gelistirici",
   policyWatch: "arastirma",
+  brainStudy: "sef",
   gelistir: "gelistirici",
 };
 

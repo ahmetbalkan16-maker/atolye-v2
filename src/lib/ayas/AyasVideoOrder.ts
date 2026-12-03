@@ -9,6 +9,7 @@ import { MAX_OPEN_REQUESTS, requestDevelopment } from "@/lib/v3/council/SelfImpr
 import { AdRiskRefused } from "@/lib/v3/orders/AdRisk";
 import { CATEGORY_UNKNOWN } from "@/lib/v3/research/CategorySelector";
 import { type CategoryAnswerContext, categoryChatQuestion, categoryListText, categoryNameTr, parseCategoryAnswer } from "@/lib/v3/orders/CategoryAnswer";
+import { previousWorkLine } from "@/lib/v3/orders/PreviousWork";
 import { answerCategory, categoryChoices, listOrders, orderProgress, ordersSummary, placeOrder, type ProductionOrder, publishLine, saveOrder } from "@/lib/v3/orders/ProductionOrders";
 import { approvePublish, awaitingApproval } from "@/lib/v3/publish/PublishApproval";
 import { slotText, videoKind } from "@/lib/v3/publish/PublishCalendar";
@@ -382,7 +383,13 @@ export async function answerAyasVideoIntent(intent: AyasVideoIntent, workRoot = 
     throw e;
   }
   const waiting = (await listOrders(workRoot)).filter((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor").length;
-  return `Siparişi aldım: "${order.konu}" (${order.dil === "en" ? "İngilizce" : "Türkçe"}, ${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")}). Atölye stüdyosunda araştırma, kurgu, kostüm, ortam, ses ve kalite beyinleri sırayla çalışacak; video bitince kalite beyni teslim edecek.${waiting > 1 ? ` Sırada ${waiting - 1} sipariş daha var.` : ""} Durumunu "video durumu" diye sorabilirsin.${categoryLine(order)}${order.adRisk ? ` Dikkat: bu konuda YouTube reklamı kısıtlayabilir (${order.adRisk.reason}); ton ciddi tutulur, grafik görüntü ve kanlı kapak olmaz.` : ""}`;
+  return `Siparişi aldım: "${order.konu}" (${order.dil === "en" ? "İngilizce" : "Türkçe"}, ${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")}). Atölye stüdyosunda araştırma, kurgu, kostüm, ortam, ses ve kalite beyinleri sırayla çalışacak; video bitince kalite beyni teslim edecek.${waiting > 1 ? ` Sırada ${waiting - 1} sipariş daha var.` : ""} Durumunu "video durumu" diye sorabilirsin.${categoryLine(order)}${previousLine(order)}${order.adRisk ? ` Dikkat: bu konuda YouTube reklamı kısıtlayabilir (${order.adRisk.reason}); ton ciddi tutulur, grafik görüntü ve kanlı kapak olmaz.` : ""}`;
+}
+
+/** Owner, 3 Dec 2026: a topic the studio made before is said at the door (the order is still placed); empty otherwise. */
+function previousLine(order: ProductionOrder): string {
+  const line = previousWorkLine(order.previouslyMade);
+  return line ? ` ${line}` : "";
 }
 
 /** What AYAS says about the category at the door: the guess when sure, the promise to ask when not (the production asks again with its research). */

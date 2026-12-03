@@ -1,0 +1,359 @@
+import { existsSync, promises as fs } from "node:fs";
+import path from "node:path";
+import type { BrainId } from "./Council";
+import { improvementDir, proposeDevelopment } from "./SelfImprovement";
+import { overlap } from "./TextOverlap";
+
+/**
+ * Every brain studies the internet for its own field and raises proposals (owner, 3 Dec 2026: "her beyin kendi alanında
+ * internetten kendini geliştirsin", "hepsi sırayla 1 saatte bir arama yapsın", "sipariş olmayacak, bilgisayar sağlığı
+ * korunacak"). Until then the only internet study was `benzer` (YouTube reference videos), which writes lessons but never a
+ * proposal, so AYAS ÖNERİYOR stayed empty whenever no video was produced.
+ *
+ * One brain per run, round-robin, at most one run an hour: each brain searches 2 of its own queries, a model reads the
+ * pages and names at most 2 concrete ideas, and an idea that two different web sites back is raised as a proposal ONCE PER
+ * SITE, so the existing evidence gate (`proposeDevelopment`) sees two sources and shows it as AYAS ÖNERİYOR. An idea one
+ * site backs is only counted. Search and model are injected: this module has no network of its own, and it is imported only
+ * by the watcher's processes (it reads the GPU), never by the live server.
+ *
+ * Health first: no run while a V3 order runs or waits, none at or above 78 °C, and the local model is not asked above 70 °C.
+ * State lives in `<workRoot>/_kutuphane/gelisim/brain-web-study.json`.
+ */
+
+/** The brains that study (a subset of the council's ids: the developer brain has no id there, so no proposal can carry its name). */
+export const STUDY_BRAIN_ORDER = ["kurgu", "arastirma", "mizah", "kalite", "kostum", "ses", "ortam"] as const satisfies readonly BrainId[];
+export type StudyBrainId = (typeof STUDY_BRAIN_ORDER)[number];
+
+/** Search queries per brain: new techniques for animated educational history videos and Shorts, in the brain's own field. */
+export const BRAIN_STUDY_TOPICS: Readonly<Record<StudyBrainId, readonly string[]>> = {
+  kurgu: [
+    "YouTube Shorts retention hook techniques 2026",
+    "animated history documentary pacing and scene length techniques",
+    "educational animation storytelling structure cold open payoff",
+    "how to keep viewers watching history explainer videos retention graph",
+    "cliffhanger and open loop techniques short form video",
+  ],
+  arastirma: [
+    "fact checking historical claims primary sources method",
+    "open access historical archives and maps for documentary research",
+    "how to verify dates and numbers in history videos source triangulation",
+    "common historical myths debunked list for video creators",
+    "digital humanities tools for finding primary sources 2026",
+  ],
+  mizah: [
+    "humour writing techniques for educational history comedy",
+    "OverSimplified style comedy writing analysis understatement anachronism",
+    "joke structure setup punchline callbacks in narrated animation",
+    "how to write funny historical narration without punching down",
+  ],
+  kalite: [
+    "video quality control checklist for YouTube animation",
+    "audio loudness LUFS targets for YouTube and Shorts 2026",
+    "common visual defects in AI generated and animated videos how to detect",
+    "YouTube Shorts vertical safe zones and caption placement",
+    "video thumbnail click through rate techniques history channels",
+  ],
+  kostum: [
+    "historical uniform reference sources open license",
+    "ancient and medieval clothing reference images public domain museum collections",
+    "military uniforms by period reference guide for illustrators",
+    "stick figure character design readability costume silhouettes",
+  ],
+  ses: [
+    "royalty free music for history videos mixing under narration",
+    "text to speech voice quality techniques natural narration 2026",
+    "sound effects design for animated battles and ambience",
+    "ducking and loudness mixing narration music effects guide",
+    "lip sync accuracy techniques for 2D animation",
+  ],
+  ortam: [
+    "historical map animation techniques for documentary videos",
+    "open license historical map sources and terrain data",
+    "background art style consistency for animated explainer videos",
+    "battle map visualization troop movement animation best practices",
+  ],
+};
+
+/** A brain studies at most once an hour (owner, 3 Dec 2026), so each of the seven comes round about every seven hours. */
+export const BRAIN_STUDY_EVERY_MS = 3_600_000;
+/** Queries one run searches, and ideas one run may name. */
+export const QUERIES_PER_RUN = 2;
+export const MAX_IDEAS_PER_RUN = 2;
+/** At or above this card temperature (°C) nothing runs; above `STUDY_EXTRACT_MAX_C` the local model is left alone. */
+export const STUDY_SKIP_C = 78;
+export const STUDY_EXTRACT_MAX_C = 70;
+/** An idea needs this many different web sites before it becomes a proposal. */
+export const MIN_SOURCE_DOMAINS = 2;
+/** What of a page the model reads, and how many pages. */
+const RECORD_CHARS = 1500;
+const MAX_RECORDS_FOR_MODEL = 6;
+
+export interface BrainWebStudyState {
+  /** Index into `STUDY_BRAIN_ORDER` of the brain whose turn it is. */
+  readonly nextIndex: number;
+  readonly lastRunAt?: string;
+  readonly lastBrain?: StudyBrainId;
+  readonly lastSummary?: string;
+  /** Per brain: how many of its queries were used, so the next run takes the next two. */
+  readonly queryCursor: Readonly<Partial<Record<StudyBrainId, number>>>;
+}
+
+export const EMPTY_STUDY_STATE: BrainWebStudyState = { nextIndex: 0, queryCursor: {} };
+
+const stateFile = (workRoot: string): string => path.join(improvementDir(workRoot), "brain-web-study.json");
+
+/** The saved state; a missing file is the start, a damaged one is an error the caller sees (never silently restarted). */
+export async function readStudyState(workRoot: string): Promise<BrainWebStudyState> {
+  const file = stateFile(workRoot);
+  if (!existsSync(file)) return EMPTY_STUDY_STATE;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await fs.readFile(file, "utf8"));
+  } catch (e) {
+    throw new Error(`V3_BRAIN_STUDY_STATE_UNREADABLE: ${file}: ${(e as Error).message}`);
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`V3_BRAIN_STUDY_STATE_UNREADABLE: ${file}: not an object`);
+  const o = raw as Partial<BrainWebStudyState>;
+  const cursor: Partial<Record<StudyBrainId, number>> = {};
+  for (const id of STUDY_BRAIN_ORDER) {
+    const n = (o.queryCursor as Record<string, unknown> | undefined)?.[id];
+    if (typeof n === "number" && Number.isInteger(n) && n >= 0) cursor[id] = n;
+  }
+  const lastBrain = (STUDY_BRAIN_ORDER as readonly string[]).includes(o.lastBrain as string) ? (o.lastBrain as StudyBrainId) : undefined;
+  return {
+    nextIndex: Number.isInteger(o.nextIndex) && (o.nextIndex as number) >= 0 ? (o.nextIndex as number) % STUDY_BRAIN_ORDER.length : 0,
+    ...(typeof o.lastRunAt === "string" ? { lastRunAt: o.lastRunAt } : {}),
+    ...(lastBrain ? { lastBrain } : {}),
+    ...(typeof o.lastSummary === "string" ? { lastSummary: o.lastSummary } : {}),
+    queryCursor: cursor,
+  };
+}
+
+async function writeStudyState(workRoot: string, state: BrainWebStudyState): Promise<void> {
+  const file = stateFile(workRoot);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(`${file}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
+  await fs.rename(`${file}.tmp`, file);
+}
+
+/** The brain whose turn it is (round-robin over `STUDY_BRAIN_ORDER`). */
+export function nextStudyBrain(state: BrainWebStudyState, now: Date = new Date()): { readonly brain: StudyBrainId; readonly due: boolean; readonly waitMs: number } {
+  const brain = STUDY_BRAIN_ORDER[((state.nextIndex % STUDY_BRAIN_ORDER.length) + STUDY_BRAIN_ORDER.length) % STUDY_BRAIN_ORDER.length]!;
+  const last = state.lastRunAt ? Date.parse(state.lastRunAt) : Number.NaN;
+  const waitMs = Number.isFinite(last) ? Math.max(0, BRAIN_STUDY_EVERY_MS - (now.getTime() - last)) : 0;
+  return { brain, due: waitMs === 0, waitMs };
+}
+
+export interface StudyDecision {
+  /** Whether a run may happen at all this hour. */
+  readonly run: boolean;
+  /** Whether the local model may be asked (the search is skipped with it: its pages would have no reader). */
+  readonly extract: boolean;
+  /** Turkish line saying why not (empty when both are allowed). */
+  readonly reason: string;
+}
+
+/**
+ * The health guard (owner, 3 Dec 2026: "sipariş olmayacak, bilgisayar sağlığı korunacak"): nothing while an order runs or
+ * waits, nothing at or above 78 °C, an unreadable card is a skip too, and above 70 °C no model call (the idea extraction
+ * would heat it further), so that hour is over and the same brain comes again.
+ */
+export function studyAllowed(d: { readonly ordersRunning: boolean; readonly gpuTempC: number | undefined; readonly now?: Date; readonly state?: BrainWebStudyState }): StudyDecision {
+  if (d.ordersRunning) return { run: false, extract: false, reason: "bir V3 siparişi çalışıyor ya da bekliyor; beyinler internet çalışmasını sipariş bitince yapar" };
+  if (d.state) {
+    const turn = nextStudyBrain(d.state, d.now);
+    if (!turn.due) return { run: false, extract: false, reason: `saatlik aralık dolmadı (${Math.ceil(turn.waitMs / 60_000)} dk kaldı)` };
+  }
+  if (d.gpuTempC === undefined || !Number.isFinite(d.gpuTempC)) return { run: false, extract: false, reason: "ekran kartının sıcaklığı okunamadı; bilgisayar sağlığı için bu saat atlandı" };
+  if (d.gpuTempC >= STUDY_SKIP_C) return { run: false, extract: false, reason: `ekran kartı ${d.gpuTempC} °C (sınır ${STUDY_SKIP_C}); bu saat atlandı` };
+  if (d.gpuTempC > STUDY_EXTRACT_MAX_C) return { run: true, extract: false, reason: `ekran kartı ${d.gpuTempC} °C (yerel model ${STUDY_EXTRACT_MAX_C} °C üstünde sorulmaz); fikirler sonraki saate kaldı` };
+  return { run: true, extract: true, reason: "" };
+}
+
+/**
+ * The watcher's hourly decision (pure): whether to start `gelisim.ts dongu --yalniz brainStudy` now. The study is switched
+ * off with `ATOLYE_V3_BEYIN_WEB=0`.
+ */
+export function brainStudyDue(d: { readonly state: BrainWebStudyState; readonly ordersRunning: boolean; readonly now?: Date; readonly env?: Readonly<Record<string, string | undefined>>; readonly lastFailureAt?: number; readonly retryMs?: number }): boolean {
+  const now = d.now ?? new Date();
+  if ((d.env ?? process.env).ATOLYE_V3_BEYIN_WEB === "0") return false;
+  if (d.ordersRunning) return false;
+  if (d.lastFailureAt !== undefined && now.getTime() - d.lastFailureAt < (d.retryMs ?? 5 * 60_000)) return false;
+  return nextStudyBrain(d.state, now).due;
+}
+
+/** The host of a URL without "www." (the site a source counts for), or undefined for a URL that cannot be read. */
+export function sourceDomain(url: string): string | undefined {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    return host.includes(".") ? host : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface StudyRecord {
+  readonly title: string;
+  readonly url: string;
+  readonly text: string;
+}
+
+export interface StudyIdea {
+  readonly title: string;
+  readonly reason: string;
+  /** URLs of the pages that back the idea (only ones the search returned count). */
+  readonly sources: readonly string[];
+}
+
+export type StudyResearch = (query: string) => Promise<{ readonly records: readonly StudyRecord[] }>;
+export type StudyExtract = (brain: StudyBrainId, records: readonly StudyRecord[]) => Promise<readonly StudyIdea[]>;
+
+export interface BrainWebStudyResult {
+  readonly ran: boolean;
+  readonly brain?: StudyBrainId;
+  readonly summary: string;
+  readonly proposals: number;
+  /** Ideas only one site backed: counted, never raised. */
+  readonly lessonOnly: number;
+  readonly failedQueries: number;
+  readonly skipped?: string;
+}
+
+/** Whether an idea is worth keeping: a real title and reason, and not just the search query said back. */
+export function usableIdea(idea: StudyIdea, queries: readonly string[]): boolean {
+  if (idea.title.trim().length < 12 || idea.reason.trim().length < 20) return false;
+  return !queries.some((q) => overlap(idea.title, q) >= 0.8);
+}
+
+/**
+ * One study run for the brain whose turn it is. A failed query never stops the run; the state moves on (next brain, next
+ * two queries) whatever the outcome, except when the card was too warm for the model: then the same brain comes again.
+ * A run that is refused by the health guard writes nothing except, for heat, the hour it used.
+ */
+export async function runBrainWebStudy(d: {
+  readonly workRoot: string;
+  readonly research: StudyResearch;
+  readonly extract: StudyExtract;
+  readonly ordersRunning?: boolean;
+  readonly gpuTempC?: number;
+  readonly now?: Date;
+}): Promise<BrainWebStudyResult> {
+  const now = d.now ?? new Date();
+  const state = await readStudyState(d.workRoot);
+  const turn = nextStudyBrain(state, now);
+  const decision = studyAllowed({ ordersRunning: d.ordersRunning ?? false, gpuTempC: d.gpuTempC, now, state });
+  const brain = turn.brain;
+  if (!decision.run) {
+    // An order or a due hour does not use the hour; heat or an unreadable card does, so the watcher does not ask every 30 s.
+    if (!d.ordersRunning && turn.due) await writeStudyState(d.workRoot, { ...state, lastRunAt: now.toISOString(), lastSummary: decision.reason.slice(0, 200) });
+    return { ran: false, brain, summary: decision.reason, proposals: 0, lessonOnly: 0, failedQueries: 0, skipped: decision.reason };
+  }
+  if (!decision.extract) {
+    await writeStudyState(d.workRoot, { ...state, lastRunAt: now.toISOString(), lastSummary: decision.reason.slice(0, 200) });
+    return { ran: false, brain, summary: decision.reason, proposals: 0, lessonOnly: 0, failedQueries: 0, skipped: decision.reason };
+  }
+
+  const topics = BRAIN_STUDY_TOPICS[brain];
+  const cursor = state.queryCursor[brain] ?? 0;
+  const queries = Array.from({ length: Math.min(QUERIES_PER_RUN, topics.length) }, (_, i) => topics[(cursor + i) % topics.length]!);
+  const records: StudyRecord[] = [];
+  const seen = new Set<string>();
+  let failedQueries = 0;
+  const failures: string[] = [];
+  for (const query of queries) {
+    try {
+      const found = await d.research(query);
+      for (const r of found.records) {
+        if (!sourceDomain(r.url) || seen.has(r.url)) continue;
+        seen.add(r.url);
+        records.push(r);
+      }
+    } catch (e) {
+      failedQueries++;
+      failures.push(`"${query.slice(0, 40)}": ${(e as Error).message.slice(0, 80)}`);
+    }
+  }
+
+  let proposals = 0;
+  let lessonOnly = 0;
+  let rejected = 0;
+  let extractError = "";
+  if (records.length) {
+    let ideas: readonly StudyIdea[] = [];
+    try {
+      ideas = await d.extract(brain, records);
+    } catch (e) {
+      extractError = (e as Error).message.slice(0, 120);
+    }
+    const day = now.toISOString().slice(0, 10);
+    for (const idea of ideas.slice(0, MAX_IDEAS_PER_RUN)) {
+      if (!usableIdea(idea, queries)) {
+        rejected++;
+        continue;
+      }
+      // Only pages the search itself returned back an idea; one site counts once however many pages it gave.
+      const domains = [...new Set(idea.sources.filter((u) => seen.has(u)).map((u) => sourceDomain(u)).filter((x): x is string => !!x))];
+      if (domains.length < MIN_SOURCE_DOMAINS) {
+        lessonOnly++;
+        continue;
+      }
+      for (const domain of domains) {
+        await proposeDevelopment(d.workRoot, { beyin: brain, baslik: idea.title.trim(), neden: idea.reason.trim(), kaynak: `web-${domain}-${day}`, kaynakTuru: "fikir" }, now);
+      }
+      proposals++;
+    }
+  }
+
+  const next: BrainWebStudyState = {
+    nextIndex: (state.nextIndex + 1) % STUDY_BRAIN_ORDER.length,
+    lastRunAt: now.toISOString(),
+    lastBrain: brain,
+    queryCursor: { ...state.queryCursor, [brain]: (cursor + QUERIES_PER_RUN) % topics.length },
+  };
+  const summary = [
+    `${brain}: ${queries.length} arama, ${records.length} kaynak sayfa`,
+    `${proposals} öneri (en az ${MIN_SOURCE_DOMAINS} ayrı siteden)`,
+    lessonOnly ? `${lessonOnly} fikir tek siteden: öneri açılmadı` : "",
+    rejected ? `${rejected} fikir elendi (kısa ya da aramayı tekrarlıyor)` : "",
+    failedQueries ? `${failedQueries} arama başarısız (${failures.join("; ")})` : "",
+    extractError ? `fikir çıkarma başarısız: ${extractError}` : "",
+  ].filter(Boolean).join("; ");
+  await writeStudyState(d.workRoot, { ...next, lastSummary: summary.slice(0, 400) });
+  return { ran: true, brain, summary, proposals, lessonOnly, failedQueries };
+}
+
+/** The prompt the local model reads (English, JSON out): ideas for this brain's own field, each tied to the pages that say it. */
+export function studyPrompt(brain: StudyBrainId, records: readonly StudyRecord[]): string {
+  const pages = records.slice(0, MAX_RECORDS_FOR_MODEL).map((r, i) => `[${i + 1}] ${r.title.slice(0, 120)}\nURL: ${r.url}\n${r.text.replace(/\s+/g, " ").trim().slice(0, RECORD_CHARS)}`).join("\n\n");
+  return [
+    `You are the "${brain}" brain of a studio that makes animated educational history videos and YouTube Shorts (stick-figure style, narrated, humorous).`,
+    "Below are web pages found by searching for new techniques in your own field.",
+    `Name at most ${MAX_IDEAS_PER_RUN} CONCRETE improvements the studio could build into its software or its prompts (a check, a rule, a data source, a setting, a tool). Each must be something the pages actually say, not general advice.`,
+    "For every idea list the URLs of the pages that back it, copied exactly from below; an idea backed by only one site is still allowed but must list its one URL.",
+    'Answer with JSON only: {"ideas":[{"title":"<at least 12 characters, imperative, specific>","reason":"<at least 20 characters: what the pages say and why it helps this studio>","sources":["<url>","<url>"]}]}. If nothing is concrete, answer {"ideas":[]}.',
+    "",
+    pages,
+  ].join("\n");
+}
+
+/** The model's answer as ideas: anything that is not a well-formed idea is dropped. */
+export function parseStudyIdeas(answer: unknown): StudyIdea[] {
+  const list = answer && typeof answer === "object" ? (answer as { ideas?: unknown }).ideas : undefined;
+  if (!Array.isArray(list)) return [];
+  const out: StudyIdea[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as { title?: unknown; reason?: unknown; sources?: unknown };
+    if (typeof o.title !== "string" || typeof o.reason !== "string" || !Array.isArray(o.sources)) continue;
+    out.push({ title: o.title.replace(/\s+/g, " ").trim().slice(0, 200), reason: o.reason.replace(/\s+/g, " ").trim().slice(0, 600), sources: o.sources.filter((s): s is string => typeof s === "string") });
+  }
+  return out;
+}
+
+/**
+ * The real `extract`: one call of the local model through `generate` (the idle cycle's `brainBudget` Ollama choice; free,
+ * and its provider waits for a cool card). The JSON is read with `readAnswer` (Council.readJsonAnswer).
+ */
+export function modelExtract(generate: (prompt: string) => Promise<string>, readAnswer: (text: string) => unknown): StudyExtract {
+  return async (brain, records) => parseStudyIdeas(readAnswer(await generate(studyPrompt(brain, records))));
+}
