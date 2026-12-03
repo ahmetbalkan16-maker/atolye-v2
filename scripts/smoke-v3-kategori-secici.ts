@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolveV3Paths } from "../src/lib/v3/V3Paths";
 import { CATEGORY_UNKNOWN, KATEGORI_GUVEN_ESIGI, secKategori, kategoriYukle, kategoriListesi } from "../src/lib/v3/research/CategorySelector";
 import { writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { recipeExtras } from "../src/lib/v3/research/CategoryRecipe";
 
 const paths = resolveV3Paths();
 const dir = `${paths.contentRoot}/kategoriler`;
@@ -79,8 +80,11 @@ scenario("all six category opening recipes reach long-video and Shorts writer pr
     const englishBase = { ...base, dil: "en" as const };
     const englishShort = writingPrompt({ ...englishBase, hedefSureSn: 90 }, []);
     const englishLong = writingPrompt({ ...englishBase, hedefSureSn: 600 }, []);
-    assert(englishShort.includes(tariff.acilis.shorts!), `${id}: English Shorts yönergesi prompta girmedi`);
-    assert(englishLong.includes(tariff.acilis.video!), `${id}: English video yönergesi prompta girmedi`);
+    // An English prompt reads the recipe's English twin (owner, 30 Nov 2026: no Turkish recipe text in English prompts); the war recipe has none and keeps its text.
+    const twin = recipeExtras(tariff).en?.opening;
+    assert(englishShort.includes(twin?.shorts ?? tariff.acilis.shorts!), `${id}: English Shorts yönergesi prompta girmedi`);
+    assert(englishLong.includes(twin?.video ?? tariff.acilis.video!), `${id}: English video yönergesi prompta girmedi`);
+    if (twin) assert(!englishShort.includes(tariff.acilis.shorts!) && !englishLong.includes(tariff.acilis.video!), `${id}: English prompta Türkçe tarif metni var`);
     assert(englishShort.includes("does not read or paraphrase it") && englishShort.includes("first meaningful visual event appears within 3 s"), `${id}: English Shorts hook rule missing`);
     assert(englishLong.includes("do not repeat the title as the first line"), `${id}: English long-video title-repeat rule missing`);
   }

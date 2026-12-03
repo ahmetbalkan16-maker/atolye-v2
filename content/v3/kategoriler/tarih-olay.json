@@ -20,12 +20,66 @@
     "video": "Kaynaklarla doğrulanmış en şaşırtıcı anı veya nesneyi ilk karede göster. Başlığı ilk cümlede tekrarlama; ilk cümle kimin ne kaybedebileceğini, kazanabileceğini ya da neden şaşıracağını kurar. Biyografi ve kronoloji sonra gelsin.",
     "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan kişinin, nesnenin ya da olayın ne kaybettirebileceğini veya neden beklenmedik olduğunu kurar. İlk karede tanınır kişi, nesne ya da olay görünür; ilk 3 saniyede kanıtlı bir ayrıntı açığa çıkar. Dönüm anının gerçek hamlesini en geç 8. saniyede göster; öncesinde biyografi ve arka plan verme. Harita yalnız yolculuk için."
   },
-  "sahneTarifi": "Konunun taninar goruntusuyla acilir. Harita yalnız yolculuk icin acilir; diger tum sahne sahne-agirli. Ilk hamle <= 8 sn kurali tarih-savas ozelidir, burada degil.",
+  "sahneTarifi": "Sahne ağırlıklı anlatım: sürenin ~%70'i karakterli sahnelerde (mekân, kostüm, diyalog), ~%20'si dönem resmi ya da fotoğrafı, ~%10'u bilgi kartı. Harita yalnız gerçek bir yolculuk anlatılırken ve en çok bir kısa sahne olarak açılır. Açılış konunun tanınır görüntüsüdür (nesne, bina, kişi, an); biyografi ve kronoloji kancadan sonra gelir. İlk hamle ≤ 8 sn kuralı (iki taraf, hücum, ok) savaşa özgüdür, burada aranmaz.",
+  "humorDose": "high",
+  "structures": [
+    {
+      "name": "moment-first",
+      "tr": "1) Kanca (8–12 sn): tanınır nesne ya da an, ilk satırda somut kazanç ya da kayıp; dönem resmi ilk anlatıcı satırında. 2) Kurulum sahnesi: kim kimden ne istiyor, iki üç replik. 3) Plan sahnesi: hile, keşif ya da karar adım adım; her adım ayrı anlatıcı satırı, karakter kısa tepki verir. 4) Dönüm sahnesi: işin tuttuğu ya da çöktüğü an; bir 'sayac' kartı bedeli gösterir. 5) Sonuç: ne oldu, dönem fotoğrafı ya da gravürü. 6) Kapanış: son espri ve abone daveti.",
+      "en": "1) Hook (8–12 s): the recognizable object or moment, a concrete gain or loss in the first line; the period picture on the first narrator line. 2) Setup scene: who wants what from whom, two or three lines. 3) Plan scene: the scheme, discovery or decision step by step; each step its own narrator line, a character reacts briefly. 4) Turning scene: the moment it works or collapses; one 'sayac' card shows the cost. 5) Aftermath: what happened, with a period photograph or engraving. 6) Close: the last quip and the subscribe line.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the famous object or moment…","gorseller":[{"satir":0,"en":"…"}]},
+        {"id":"s2-kurulum","sure_hedef":15,"mekan":"…where the deal begins…"},
+        {"id":"s3-plan","sure_hedef":25,"mekan":"…where the plan runs…","gorseller":[{"satir":2,"en":"…"}]},
+        {"id":"s4-donum","sure_hedef":20,"mekan":"…the turn…","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s5-sonuc","sure_hedef":15,"mekan":"…the aftermath…","gorseller":[{"satir":1,"en":"…"}]},
+        {"id":"s6-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "rewind-from-the-end",
+      "tr": "1) Kanca: sonuç ekranda (yakalanma, ünlü nesne, boşalan kasa) ve bir soru. 2) 'Altı ay önce' kartı, sonra sıradan bir insan sahnesi: hedefin ne istediği. 3) Birinci tırmanış sahnesi: plan ilk kez işler, sahne bir esprinin üstüne biter. 4) İkinci tırmanış sahnesi: bahis büyür, bir 'liste' kartı adımları sırayla dizer. 5) Maskenin düştüğü sahne: karşılaşma, kısa ve gergin. 6) Bedel: dönem fotoğrafı ve bir 'sayac'. 7) Kapanış.",
+      "en": "1) Hook: the outcome on screen (the arrest, the famous object, the emptied vault) and a question. 2) A 'six months earlier' title card, then an ordinary-person scene: what the target wants. 3) First escalation scene: the plan works for the first time and the scene ends on a joke. 4) Second escalation scene: the stakes grow, a 'liste' card lists the steps in order. 5) The unmasking scene: the confrontation, short and tense. 6) The cost: a period photograph and a 'sayac'. 7) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":8,"mekan":"…the outcome…","gorseller":[{"satir":0,"en":"…"}]},
+        {"id":"s2-once","sure_hedef":14,"mekan":"…the ordinary person's world…","yazi_karti":[{"metin":"Six months earlier","stil":"bilgi"}]},
+        {"id":"s3-ilk","sure_hedef":20,"mekan":"…the plan works…"},
+        {"id":"s4-buyur","sure_hedef":22,"mekan":"…the stakes grow…","bilgi_kartlari":[{"tur":"liste","satir":2}]},
+        {"id":"s5-maske","sure_hedef":15,"mekan":"…the unmasking…"},
+        {"id":"s6-bedel","sure_hedef":14,"mekan":"…the cost…","gorseller":[{"satir":1,"en":"…"}],"bilgi_kartlari":[{"tur":"sayac","satir":2}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "one-room-two-sides",
+      "tr": "Hikâye tek bir mekânda iki tarafın düellosu gibi anlatılır. 1) Kanca: nesne ya da an, somut bahis. 2) Mekân sahnesi: iki taraf karşılaşır; her satırda zıt beden dili ve karşılıklı espri. 3) Kamera dışı gerçeği anlatan bir fotoğraf sahnesi ('kip': 'fotograf', 'serit' başlıklarıyla). 4) İkinci raunt: baskı artar. 5) Üçüncü raunt: hata ya da hamle. 6) Sonuç: dönem fotoğrafı ve bir 'sayac'. 7) Kapanış. Haritaya gerek yok.",
+      "en": "The story is told like a duel between two sides in one place. 1) Hook: the object or moment, a concrete stake. 2) The room scene: the two sides meet; opposite body language and quips traded on every line. 3) A photo scene that tells the off-stage facts ('kip': 'fotograf', with 'serit' headlines). 4) Round two: the pressure rises. 5) Round three: the slip or the move. 6) The result: a period photograph and a 'sayac'. 7) Close. No map needed.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the object or moment…","gorseller":[{"satir":0,"en":"…"}]},
+        {"id":"s2-oda","sure_hedef":25,"mekan":"…the one room where it happens…"},
+        {"id":"s3-foto","sure_hedef":12,"mekan":"…what happened off stage…","kip":"fotograf"},
+        {"id":"s4-raunt2","sure_hedef":22,"mekan":"…the same room, the pressure rises…"},
+        {"id":"s5-raunt3","sure_hedef":18,"mekan":"…the slip or the move…"},
+        {"id":"s6-sonuc","sure_hedef":14,"mekan":"…the result…","gorseller":[{"satir":1,"en":"…"}],"bilgi_kartlari":[{"tur":"sayac","satir":2}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    }
+  ],
+  "en": {
+    "opening": {
+      "summary": "The person, object or turning point that identifies the event is in the first frame; a map only if the journey itself matters.",
+      "video": "Show the most surprising verified moment or object in the first frame. Do not repeat the title in the first sentence; the first sentence sets up who could lose, win or be amazed. Biography and chronology come after.",
+      "shorts": "The question stays on screen as the title from the first frame; the first spoken line, without repeating the question, sets up what the person, object or event could cost or why it is unexpected. A recognizable person, object or event is in the first frame; a verified detail is revealed within 3 seconds. Show the turning point's real action by 8 seconds at the latest, with no biography or background before it. A map only for a journey."
+    },
+    "sceneRecipe": "Scene-heavy telling: about 70% of the running time in character scenes (a set, costumes, dialogue), about 20% period pictures or photographs, about 10% info cards. A map opens only while a real journey is told, and then as one short scene at most. The opening is the topic's recognizable image (an object, a building, a person, a moment); biography and chronology come after the hook. The first-move rule (two sides, a charge, an arrow) belongs to war and is not asked here.",
+    "imageSourceNote": "Period photograph or designed moment; the recognizable object, building or person first.",
+    "toneNote": "The comedy is the scheme: the swindler's confidence, the mark's greed and the officials' red tape. Play it like a heist told by a deadpan narrator."
+  },
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "tasarlanan-an"], "taninirlik": true, "gorselKaynakNotu": "Tarih olay: donem fotografi, tasarlanmis an" },
-  "kartlar": ["sayac", "kesme"],
-  "gecisler": ["kesme"],
-  "muzikRuhHali": "dramatik",
+  "kartlar": ["sayac", "liste"],
+  "gecisler": ["kes", "kaydir"],
+  "muzikRuhHali": "dramatic",
   "kapakStili": "ikon-baslikli",
   "kaliteOlcutleri": {
     "ilkDonus": "konunun taninir an",

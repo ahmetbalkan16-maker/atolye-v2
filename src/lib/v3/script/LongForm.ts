@@ -9,6 +9,7 @@ import { addToldStrengths } from "./ToldNumbers";
 import { directBattleMaps, livenStillMaps, mapProblems, markOnePicture, shareProblems } from "./MapRules";
 import type { LandTest } from "../maps/LandUnits";
 import { factCheckPrompt, lengthPrompt, repairPrompt, type ScriptBrief, wordBudget, writingPrompt } from "./ScriptPrompts";
+import { briefMapMode, chapterMapAsk, styleRecipeOf } from "./CategoryPrompts";
 import { LONG_FORM_MIN_S, type V3Budget, type V3ModelChoice } from "./V3Budget";
 
 /**
@@ -118,7 +119,9 @@ export function chapterEnding(scenes: readonly Record<string, unknown>[], cast: 
 export function chapterBrief(brief: ScriptBrief, ch: Pick<ChapterPlan, "sure_sn">, openingChapter = false): ScriptBrief {
   return {
     ...brief,
-    ...(openingChapter ? {} : { kategoriTarifi: undefined }),
+    ...(openingChapter ? {} : { kategoriTarifi: undefined, categoryContinuation: styleRecipeOf(brief) }),
+    // The chapter keeps the category's map mode and, without the opening block, its tone, cards and picture sources.
+    mapMode: briefMapMode(brief),
     hedefSureSn: ch.sure_sn,
     butunSureSn: brief.butunSureSn ?? brief.hedefSureSn,
   };
@@ -145,6 +148,7 @@ export function withChapterCard(scenes: readonly Record<string, unknown>[], ch: 
 export function chapterPrompt(brief: ScriptBrief, catalog: readonly PackCatalogEntry[], outline: EpisodeOutline, index: number, previous?: ChapterEnding): string {
   const ch = outline.bolumler[index]!;
   const words = wordBudget(chapterBrief(brief, ch));
+  const chapterMode = briefMapMode(chapterBrief(brief, ch, index === 0));
   const before = outline.bolumler.slice(0, index).map((b, i) => `${i + 1}. ${b.baslik}: ${b.ozet}`);
   const next = outline.bolumler[index + 1];
   const cast = outline.header.oyuncu_kadrosu.map((c) => ({ id: c.id, ad: c.ad, rol: c.rol, gorunur: c.gorunur }));
@@ -165,11 +169,11 @@ ${JSON.stringify(cast)}
 FIXED SOURCES — cite only these ids: ${outline.header.kaynaklar.map((k: EpisodeSource) => k.id).join(", ") || "(none)"}
 Write ONLY this chapter's scenes, about ${words} spoken words, "sure_hedef" adding up to ${ch.sure_sn}. Scene ids start with
 "${ch.id}-". The first scene opens with the chapter card: "yazi_karti": [{"metin": "${ch.baslik}", "alt_metin": "${brief.dil === "tr" ? "Bölüm" : "Chapter"} ${index + 1}", "stil": "bolum"}]; that scene's first line is the narrator's (the card stands over the picture for its first three seconds).
-Tell what moves between places on the living map ("kamera", "rozetler" with "yol_satir", "savaslar" — MAP NARRATION) and
+${chapterMode === "war" ? `Tell what moves between places on the living map ("kamera", "rozetler" with "yol_satir", "savaslar" — MAP NARRATION) and
 what happens in one place as character scenes (SCENE KIND BY SCALE), as the chapter's plan says.
 SHARES: of this chapter's ${ch.sure_sn} seconds about ${Math.round(ch.sure_sn * 0.8)} on the map (wide or close) and about ${Math.max(10, Math.round(ch.sure_sn * 0.15))} in character
 scenes (one short scene: a council, a quarrel or a reaction, the figures loud and emotional); mark "ara_goruntu_satir" on
-one map scene for its period picture.
+one map scene for its period picture.` : chapterMapAsk(chapterMode, ch.sure_sn, brief.dil)}
 Return ONLY this JSON: {"sahneler": [ … ]}`;
 }
 
@@ -376,6 +380,7 @@ export async function writeLongScript(d: LongFormDeps): Promise<LongFormDraft> {
   for (let i = 0; i < outline.bolumler.length; i++) {
     const ch = outline.bolumler[i]!;
     const chBrief = chapterBrief(d.brief, ch);
+    const mapMode = briefMapMode(d.brief);
     const lastChapter = i === outline.bolumler.length - 1;
     const opts = { maxTokens: Math.min(16_000, Math.max(6_000, 5_000 + wordBudget(chBrief) * 22)) };
     const check = (text: string): LongFormCheck => {
@@ -388,7 +393,7 @@ export async function writeLongScript(d: LongFormDeps): Promise<LongFormDraft> {
       // The map rules (ScriptEngine.mapProblems) and the owner's shares are asked for in the same rounds, never worth
       // losing a valid chapter.
       const scenesOf = (value as { sahneler?: Record<string, unknown>[] }).sahneler ?? [];
-      return { value, problems, quality: problems.length ? [] : [...mapProblems(value, { ...(d.onLand ? { onLand: d.onLand } : {}) }), ...shareProblems(value as Episode), ...crowdProblems(value), ...slopProblems(value), ...chapterProblems(scenesOf, lastChapter), ...(d.chapterAsks?.(value) ?? [])] };
+      return { value, problems, quality: problems.length ? [] : [...mapProblems(value, { ...(d.onLand ? { onLand: d.onLand } : {}), mode: mapMode }), ...shareProblems(value as Episode, false, mapMode), ...crowdProblems(value), ...slopProblems(value), ...chapterProblems(scenesOf, lastChapter), ...(d.chapterAsks?.(value) ?? [])] };
     };
     let text = (await d.budget.generate(`bolum-${i + 1}`, writerUsed, chapterPrompt(d.brief, d.catalog, outline, i, previous), opts)).result.content;
     let state = check(text);

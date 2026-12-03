@@ -1,5 +1,6 @@
 import { splitDirections } from "../tts/StageDirections";
 import { CLOSE_MAP_MAX_KM } from "../episode/EpisodeTypes";
+import type { MapMode } from "../research/CategoryRecipe";
 
 /**
  * No backstory before the first action in a Short (owner, 23 Nov 2026, "90 sn olsun diğer önerileri de kabul ediyorum",
@@ -191,13 +192,17 @@ export function backstoryProblems(episode: OpeningEpisode): string[] {
  * question and a camera drift at 0 s, while the two armies first stood on screen at 16 s and a still relief covered the
  * stakes line. Two rows, measured on the finished timeline: when the first action is on screen (target
  * FIRST_ACTION_BY_S), and whether a real picture (`pictures`, absolute seconds) covers more than half a second of the
- * opening's first `floor` lines. `lineStart` gives a line's start in seconds.
+ * opening's first `floor` lines. `lineStart` gives a line's start in seconds. Both rows are war's (owner, 30 Nov 2026, after the
+ * Eiffel Short: the gate asked a hotel-room swindle for a map move and kept its period photograph off the first lines): a
+ * `mode` other than war asks only that something happens on screen by FIRST_ACTION_BY_S, and never keeps a real picture
+ * off the opening.
  */
 export function openingScreenChecks(
   episode: OpeningEpisode,
   lineStart: (scene: number, line: number) => number | undefined,
   pictures: readonly { readonly start: number; readonly end: number }[],
   floor: number,
+  mode: MapMode = "war",
 ): { ok: boolean; text: string }[] {
   const o = scanOpening(episode);
   const scenes = episode.sahneler ?? [];
@@ -205,6 +210,14 @@ export function openingScreenChecks(
   const at = o.action && si >= 0 ? lineStart(si, o.action.satir - 1) : undefined;
   const openEnd = lineStart(0, floor) ?? Infinity;
   const covered = pictures.filter((p) => Math.min(p.end, openEnd) - p.start > 0.5);
+  if (mode !== "war") {
+    return [
+      {
+        ok: at !== undefined && at <= FIRST_ACTION_BY_S,
+        text: `Açılışta ilk olay: ${at === undefined ? "ekranda olay YOK" : `${at.toFixed(1)} sn'de (${o.action!.sahne} ${o.action!.satir}. satır)`} (hedef ≤ ${FIRST_ACTION_BY_S} sn: kategorinin kendi görüntüsünde olayın kendisi; harita hamlesi ve iki taraf aranmaz)`,
+      },
+    ];
+  }
   return [
     {
       ok: at !== undefined && at <= FIRST_ACTION_BY_S,

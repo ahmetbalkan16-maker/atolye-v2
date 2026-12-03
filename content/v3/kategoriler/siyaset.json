@@ -21,12 +21,53 @@
     "video": "Kararı ya da sonuç doğuran arşiv görüntüsünü önce göster. Başlığı ilk cümlede tekrarlama; ilk cümle somut sonucu, çelişkiyi ya da tehlikedeki gücü kurar. Kişileri, tarihi ve siyasi bağlamı sonra aç; kronolojiyle başlama.",
     "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan kararın insanlara veya iktidar dengesine getirdiği somut sonucu ve riski kurar. İlk karede dönüm anının arşiv fotoğrafı ya da manşeti görünür; ilk 3 saniyede yakınlaşma, manşet/reveal ya da arşiv kesmesi olsun. Kararın veya sınır değişiminin gerçek sonucu en geç 8. saniyede görünür; coğrafya anlatılmıyorsa harita açma."
   },
-  "sahneTarifi": "Anın fotoğrafı veya manşetiyle açılır. Sahne + harita (sınır) + belge.",
+  "sahneTarifi": "Anın fotoğrafı ya da manşetiyle açılır; sahne + belge + şema. Sürenin ~%55'i karakterli sahneler (karar odası, meclis, sokak), ~%30'u arşiv fotoğrafı, manşet ve belge, ~%15'i bilgi kartı (kim kime şeması, tarihli liste). Harita yalnız sınır ya da coğrafya hikâyenin kendisiyse ve kısa bir sahne olarak. Taraf tutulmaz; iddialar kaynaklıdır.",
+  "humorDose": "high",
+  "structures": [
+    {
+      "name": "decision-document-who-vs-who",
+      "tr": "1) Kanca: anın arşiv fotoğrafı ya da manşeti ve somut sonuç. 2) 'sema' kartı: kim kime karşı (iki kamp, kimin kime bağlı olduğu). 3) Karar odası sahnesi: belge resmi ('gorseller') ve karakterler arasında sürtüşme. 4) 'liste' kartı: tarihli adımlar (3–5 madde). 5) Sınır ya da halk üzerindeki etki: sınır değiştiyse tek kısa harita sahnesi, değilse fotoğraf sahnesi ('kip': 'fotograf'). 6) Sonuç ve 'sayac' (etkilenen insan sayısı). 7) Kapanış.",
+      "en": "1) Hook: the archive photograph or headline of the moment, and the concrete result. 2) A 'sema' card: who against whom (the two camps, who answers to whom). 3) The decision-room scene: a picture of the document ('gorseller') and friction between the characters. 4) A 'liste' card: the dated steps (3–5 items). 5) The effect on the border or the people: one short map scene if a border moved, otherwise a photo scene ('kip': 'fotograf'). 6) The result and a 'sayac' (people affected). 7) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the archive moment…","gorseller":[{"satir":0,"en":"…photograph or headline…"}]},
+        {"id":"s2-taraflar","sure_hedef":16,"mekan":"…the two camps…","bilgi_kartlari":[{"tur":"sema","satir":1}]},
+        {"id":"s3-karar","sure_hedef":25,"mekan":"…the decision room…","gorseller":[{"satir":2,"en":"…the document…"}]},
+        {"id":"s4-adimlar","sure_hedef":18,"mekan":"…the dated steps…","bilgi_kartlari":[{"tur":"liste","satir":1}]},
+        {"id":"s5-etki","sure_hedef":18,"mekan":"…the effect on people or the border…","kip":"fotograf"},
+        {"id":"s6-sonuc","sure_hedef":12,"mekan":"…the result…","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "countdown-by-the-day",
+      "tr": "Hikâye gün gün ya da saat saat ilerler. 1) Kanca: sonucun manşeti. 2) Her gün kendi sahnesi ve 'yer_tarih' kartı ('Day 1', 'Day 2'…); her sahne bir manşet ya da arşiv resmiyle ('gorseller') biter ve bahis büyür. 3) Ortada bir 'sema' kartı: kimin kime güvendiği. 4) Son gün: karar anı, karakterlerin kısa sahnesi. 5) Sonuç: fotoğraf ve 'sayac'. 6) Kapanış. Mizah kişilerin kibrinden ve bürokrasinin absürtlüğünden gelir.",
+      "en": "The story runs day by day or hour by hour. 1) Hook: the headline of the outcome. 2) Each day has its own scene and a 'yer_tarih' card ('Day 1', 'Day 2'…); each scene ends on a headline or archive picture ('gorseller') as the stakes grow. 3) In the middle a 'sema' card: who trusts whom. 4) The last day: the moment of decision, a short scene of the characters. 5) The result: a photograph and a 'sayac'. 6) Close. The humour comes from the people's arrogance and the absurdity of the bureaucracy.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":8,"mekan":"…the outcome's headline…","gorseller":[{"satir":0,"en":"…headline…"}]},
+        {"id":"s2-gun1","sure_hedef":16,"mekan":"…day one…","yazi_karti":[{"metin":"Day 1","stil":"yer_tarih"}],"gorseller":[{"satir":2,"en":"…"}]},
+        {"id":"s3-gun2","sure_hedef":16,"mekan":"…day two…","yazi_karti":[{"metin":"Day 2","stil":"yer_tarih"}],"gorseller":[{"satir":2,"en":"…"}]},
+        {"id":"s4-guven","sure_hedef":14,"mekan":"…who trusts whom…","bilgi_kartlari":[{"tur":"sema","satir":1}]},
+        {"id":"s5-sonGun","sure_hedef":20,"mekan":"…the last day, the decision…","yazi_karti":[{"metin":"Day 3","stil":"yer_tarih"}]},
+        {"id":"s6-sonuc","sure_hedef":14,"mekan":"…the result…","kip":"fotograf","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s7-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    }
+  ],
+  "en": {
+    "opening": {
+      "summary": "The archive photograph or headline of the turning point is in the first frame; the decision, the person or the changed border can be chosen. A map only where geography is the point.",
+      "video": "Show the decision or the archive image of its result first. Do not repeat the title in the first sentence; the first sentence sets up the concrete result, the contradiction or the power at risk. People, dates and political context come after; do not start with the chronology.",
+      "shorts": "The question stays on screen as the title from the first frame; the first spoken line, without repeating the question, sets up the concrete result and risk the decision brought to people or to the balance of power. The archive photograph or headline of the turning point is in the first frame; within 3 seconds a push-in, a headline reveal or an archive cut happens. The real result of the decision or border change shows by 8 seconds at the latest; open no map unless geography is being told."
+    },
+    "sceneRecipe": "Opens on the photograph or headline of the moment; scenes plus documents plus charts. About 55% character scenes (a decision room, a parliament, a street), about 30% archive photographs, headlines and documents, about 15% info cards (a who-against-whom chart, a dated list). A map only where a border or geography is the story itself, and then one short scene. Take no side; every claim is sourced.",
+    "imageSourceNote": "Archive photograph, newspaper front page or document; a designed moment only where no real picture exists.",
+    "toneNote": "Dry wit about pomp, bureaucracy and posturing in historical politics; fair to every side, no modern party politics, no unverified accusations."
+  },
   "harita": { "kullan": "cografya-gerekirse", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
-  "gorsel": { "kaynakOnceligi": ["arşiv foto", "gazete"], "taninirlik": true, "gorselKaynakNotu": "Siyaset: arşiv foto, gazete" },
-  "kartlar": ["şema", "zaman çizelgesi"],
-  "gecisler": ["kesme"],
-  "muzikRuhHali": "ciddi",
+  "gorsel": { "kaynakOnceligi": ["arsiv-foto", "gazete"], "taninirlik": true, "gorselKaynakNotu": "Siyaset: arşiv foto, gazete" },
+  "kartlar": ["sema", "liste", "sayac"],
+  "gecisler": ["kes", "beyaz"],
+  "muzikRuhHali": "dramatic",
   "kapakStili": "manşet-baslikli",
   "kaliteOlcutleri": {
     "ilkDonus": "anın fotoğrafı",

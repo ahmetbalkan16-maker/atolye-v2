@@ -94,7 +94,8 @@ import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { fetchArticle, researchTopic, resolveTopic, type TopicResolution } from "../src/lib/v3/research/SourceResearch";
-import { CategoryUnsure, kategoriListesi, kategoriYukle, secKategori } from "../src/lib/v3/research/CategorySelector";
+import { CategoryUnsure, secKategori } from "../src/lib/v3/research/CategorySelector";
+import { loadRecipeIfAny, mapModeOf } from "../src/lib/v3/research/CategoryRecipe";
 import { adGate, adRisk } from "../src/lib/v3/orders/AdRisk";
 import { EXIT_CATEGORY_PENDING } from "../src/lib/v3/orders/ProductionOrders";
 import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
@@ -843,7 +844,8 @@ async function main() {
           log(`CATEGORY_PENDING: ${kategoriSecimi.gerekce} öneri: ${kategoriSecimi.onerilenKategori ?? "yok"}${kategoriSecimi.runnerUp ? `, ikinci aday: ${kategoriSecimi.runnerUp}` : ""}`);
           throw new CategoryUnsure(kategoriSecimi);
         }
-        const kategoriTarifi = kategoriYukle(paths.contentRoot, kategoriId);
+        // The loader checks the recipe (id equals the file name, tokens, the English twin of a non-war one) and refuses an unsound one.
+        const kategoriTarifi = loadRecipeIfAny(paths.contentRoot, kategoriId);
         // The owner's own period wins; the resolved one stands in only for a period without a year.
         const period = periodEndYear(donem) === undefined && topic?.donem ? topic.donem : donem;
         if (!bank && !process.argv.includes("--arastirma-yok")) {
@@ -1460,12 +1462,13 @@ async function main() {
     // fault (owner, 23 Nov 2026): a missing piece of the delivery and a retouch round that puts them in (OpeningRetouch).
     const openingPlan = shorts ? openingPlanCheck(episode.sahneler, studioMade(plan, episode, timeline)) : undefined;
     const openingFixList = openingPlan && !openingPlan.ok ? openingFixes(episode, timeline, openingPlan.eksik) : [];
-    const openingCategoryId = !shorts && existsSync(f("kategori-cozumu.json"))
+    // The resolved category (kategori-cozumu.json, written by the script step) decides which opening checks apply: a Short's
+    // first-move and opening-picture rows are war's (owner, 30 Nov 2026, the Eiffel Short); a missing file is war, as before.
+    const openingCategoryId = existsSync(f("kategori-cozumu.json"))
       ? (await readJson<{ kategori?: string }>(f("kategori-cozumu.json"))).kategori
       : undefined;
-    const openingRecipe = openingCategoryId && kategoriListesi(paths.contentRoot).includes(openingCategoryId)
-      ? kategoriYukle(paths.contentRoot, openingCategoryId)
-      : undefined;
+    const openingRecipe = loadRecipeIfAny(paths.contentRoot, openingCategoryId);
+    const openingMapMode = mapModeOf(openingRecipe);
     const longOpeningRows = shorts ? [] : openingRecipe
       ? longOpeningChecks(episode, timeline, openingRecipe).map((c) => row(c.ok, c.text))
       : [row(false, "Uzun video açılışı: kategori tarifi okunamadı; kategoriye uygun görsel hamle doğrulanamadı")];
@@ -1483,7 +1486,7 @@ async function main() {
             ...((b) => (b ? { blank: b } : {}))(blankOpening(plan)),
           }),
           // The first action and the stakes line on the screen itself (owner, 27 Nov 2026, the Gaugamela Short's hook).
-          ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR),
+          ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode),
           scenePlanCheck(episode.sahneler),
           ...(openingPlan ? [openingPlan] : []),
         ].map((c) => row(c.ok, c.text))

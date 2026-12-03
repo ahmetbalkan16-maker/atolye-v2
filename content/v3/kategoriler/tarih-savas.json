@@ -22,10 +22,11 @@
     "shorts": "Soru başlığı ilk kareden ekranda kalır; ilk sesli satır soruyu tekrarlamadan karşı tarafların somut tehlikesini veya imkânsız görünen eşitsizliği kurar. İlk karede dikey, renkli ve okunaklı savaş haritasında iki taraf ile belirleyici arazi yakın ölçekte görünür. Kamera ilk 3 saniyede anlamlı bir yaklaşma/kaydırma yapar; birlik, cephe ya da kuşatma ilk sesli satırın altında ilerlemeye başlar, anlatılan birlik aynı satırda hareket eder ve gerçek ilk hücum en geç 8. saniyede görünür. Arka planı ilk hamleden sonra ver."
   },
   "sahneTarifi": "İlk hamle ≤ 8 sn: iki taraf karşı karşıya, bir hücum, bir ok. Risk satırı haritanın altında kalır. Savaşın arka planı ilk hamleden sonra anlatılır.",
+  "humorDose": "today",
   "harita": { "kullan": "her-zaman", "birliklerZorunlu": true, "ilkHamleMaxSn": 8 },
   "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim"], "taninirlik": true, "gorselKaynakNotu": "Savaş: dönem eseri + harita" },
-  "kartlar": ["guc", "ok", "sayac"],
-  "gecisler": ["kesme"],
+  "kartlar": ["guc", "sayac"],
+  "gecisler": ["kes"],
   "muzikRuhHali": "savas",
   "kapakStili": "harita-baslikli",
   "kaliteOlcutleri": {
