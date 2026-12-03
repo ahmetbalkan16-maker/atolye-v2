@@ -78,6 +78,29 @@
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"discovery-moment","maxSeconds":8,"cardKinds":["sema"],"pictureCounts":true,"cues":["discover","noticed","realiz","found","accident","mold","breakthrough","result","first time","kesfet","fark et","buldu","ilk kez","sonuc","tesaduf"] }
   },
+  "documentary": {
+    "structure": [
+      "Soğuk açılış: keşfin ya da felaketin gerçek anı — sonuç görüntüsü, cihaz, ölçüm — ve kaynaklı tek rakam.",
+      "Bağlam: kim, nerede, ne zaman; o gün bilinen neydi ve neyi bilmiyorlardı.",
+      "Dönüm noktaları zaman sırasıyla, her biri tarihli: hipotez, deney, sürpriz, kanıt; her adımda ölçüm ve kaynağı.",
+      "Sonuç: bu bilgi neyi değiştirdi, bugün nerede duruyor.",
+      "Kapanış sorusu: hâlâ cevapsız olan tek soru."
+    ],
+    "evidenceLines": "Dönem fotoğrafı, defter sayfası, deney çizimi ve yayımlanmış makale kanıt satırlarını taşır; her sayı birimi ve kaynağıyla (makale, kurum, yıl) söylenir, ölçek ve süreç kartları yalnız gerçek değerleri gösterir.",
+    "reenactment": "Çizili kadro laboratuvardaki, sahadaki ve ofisteki insani anları oynar: şaşkınlık, hata, ısrar; kaynakta olmayan konuşma sahnelenmiştir, bilim insanına ait gerçek söz gibi sunulmaz.",
+    "en": {
+      "structure": [
+        "Cold open on the real moment of the discovery or the disaster — the result, the instrument, the measurement — with one sourced number.",
+        "Context: who, where, when; what was known that day and what was not.",
+        "Turning points in time order, each dated: hypothesis, experiment, surprise, proof; every step with its measurement and source.",
+        "Consequence: what this knowledge changed and where it stands today.",
+        "Closing question: the one question still unanswered."
+      ],
+      "evidenceLines": "Period photographs, notebook pages, experiment drawings and published papers carry the evidence lines; every number is said with its unit and source (a paper, an institution, a year), and scale and process cards show only real values.",
+      "reenactment": "The drawn cast acts out the human moments in the lab, the field and the office: surprise, mistakes, stubbornness; speech no source records is staged and never presented as the scientist's real words."
+    }
+  },
+  "cardBackdrop": "notebook",
   "youtube": {
     "tagHints": ["history of science","scientific discoveries","science history explained","famous experiments","animated science history","inventions that changed the world","discoveries that changed the world","science explained"],
     "hashtags": ["#HistoryOfScience","#Science"],

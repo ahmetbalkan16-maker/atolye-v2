@@ -5,6 +5,7 @@ import type {
   V3Background,
   V3Bubble,
   V3CameraKey,
+  V3CardBackdrop,
   V3CaptionPage,
   V3CastMember,
   V3EffectEvent,
@@ -75,6 +76,11 @@ export interface DirectorInput {
   readonly language?: "tr" | "en";
   /** The transitions the video's category recipe allows (CategoryMedia.transitionsOf); absent: every one, as before. */
   readonly transitions?: readonly V3Transition[];
+  /**
+   * The ground the video's category recipe gives a card whose scene is a drawn set (CategoryMedia.cardBackdropOf);
+   * absent for war and for no recipe: every card then keeps the scene behind it, as before.
+   */
+  readonly cardBackdrop?: V3CardBackdrop;
   /** Natural Earth data for scenes with a geographic map (`harita.merkez`). */
   readonly mapData?: MapData;
   /** Per scene id: the terrain relief image cut for its map's world (public dir); absent, the flat drawn map. */
@@ -862,6 +868,45 @@ export function infoCardsOf(scene: Pick<EpisodeScene, "bilgi_kartlari">, lines: 
 }
 
 /**
+ * Whether a period picture of the topic (an archive photograph, painting or film cut in or standing as the whole scene) or
+ * the drawn map is what lies behind a card for the card's whole time. The plain dark and blue grounds the studio lays
+ * under photo and map scenes are no picture of the topic, as realPictureCount counts them.
+ */
+export function topicPictureBehind(shot: Pick<V3Shot, "background" | "geoMap" | "inserts">, card: Pick<V3InfoCard, "start" | "end">): boolean {
+  if (shot.geoMap) return true;
+  if (shot.background.kind === "archival" && !/(harita|fotograf)-zemin\.png$/.test(shot.background.src)) return true;
+  return (shot.inserts ?? []).some((w) => w.start < card.end && w.end > card.start);
+}
+
+/**
+ * The ground a card is drawn on (owner, 3 Dec 2026, a wheat-price chart over an Ottoman sultan's camp: "arkadaki resim de
+ * konuya uygun olması lazım"): a category recipe's `cardBackdrop` when the card would sit on a drawn set or a stage with
+ * no bearing on its topic, the scene dimmed ("scene") when a picture of the topic is behind it. War and no recipe pass no
+ * `wanted` and always get "scene", so their plans are unchanged. The quality gate's "Kart zemini konuya uygun" asks the
+ * same function.
+ */
+export function cardBackdropFor(shot: Pick<V3Shot, "background" | "geoMap" | "inserts">, card: Pick<V3InfoCard, "start" | "end">, wanted: V3CardBackdrop | undefined): V3CardBackdrop {
+  if (!wanted || wanted === "scene") return "scene";
+  return topicPictureBehind(shot, card) ? "scene" : wanted;
+}
+
+/**
+ * The quality gate's "Kart zemini konuya uygun" for a category that is not war (owner, 3 Dec 2026): a card fails when it is
+ * drawn over the scene itself (backdrop "scene") while that scene is a drawn set or a stage with no picture of the topic
+ * behind the card (the same predicate that chooses the backdrop). A plan with no cards passes.
+ */
+export function cardBackdropCheck(plan: Pick<V3RenderPlan, "shots" | "fps">): { readonly ok: boolean; readonly text: string } {
+  const cards = plan.shots.flatMap((s) => (s.infoCards ?? []).map((c) => ({ s, c })));
+  const bad = cards.filter(({ s, c }) => (c.backdrop ?? "scene") === "scene" && !topicPictureBehind(s, c));
+  const grounds = [...new Set(cards.map(({ c }) => c.backdrop ?? "scene"))].join(", ");
+  const where = bad.slice(0, 3).map(({ s, c }) => `${s.id} ${((s.start + c.start) / plan.fps).toFixed(1)}. sn (${c.kind})`).join("; ");
+  return {
+    ok: !bad.length,
+    text: `Kart zemini konuya uygun: ${cards.length ? `${cards.length} kart, zeminler: ${grounds}${bad.length ? ` — ${bad.length} kart konuyla ilgisiz sahne zemininin üstünde: ${where}` : ""}` : "kart yok"} (çizili set ya da sahne üstündeki kart kategorinin kendi zeminini ister; konunun dönem resmi ya da haritası üstündeki kart sahneyi korur)`,
+  };
+}
+
+/**
  * When (seconds, on the episode's clock) a scene's line says a word matching `word`: the first such word of line
  * `index`; when that line has none, of the scene's other lines, nearest to it first (the Zanzibar writer put the fleet's
  * fire on the line after the one that says "open fire"). Undefined when no line says it. Words are compared without
@@ -1448,6 +1493,11 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
           seenFrom,
         ), duration, fps, lines.map((l) => local(l.start)));
     const strips = stripsOf(scene, lines, local, duration, fps);
+    // A card on a drawn set gets its category's own ground; one over a picture of the topic keeps that picture (cardBackdropFor).
+    const cards = infoCards.map((c) => {
+      const backdrop = cardBackdropFor({ background: input.backgrounds[si]!, inserts, ...(geo ? { geoMap: geo } : {}) }, c, input.cardBackdrop);
+      return backdrop === "scene" ? c : { ...c, backdrop };
+    });
     shots.push({
       id: scene.id,
       sceneId: scene.id,
@@ -1472,7 +1522,7 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
       nameTags,
       inserts,
       extras,
-      ...(infoCards.length ? { infoCards } : {}),
+      ...(cards.length ? { infoCards: cards } : {}),
       ...(strips.length ? { strips } : {}),
       ...(geo ? { geoMap: talks.size ? { ...geo, badges: (geo.badges ?? []).map((b) => withTalk(b, talks.get(b.castId))) } : geo } : {}),
       // A native vertical Short's map is laid out on its own tall stage (ShotView fits it to the frame).

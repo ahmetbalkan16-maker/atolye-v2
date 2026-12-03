@@ -1,6 +1,7 @@
 import React from "react";
 import { Easing, interpolate } from "remotion";
 import type { V3InfoCard } from "../../../src/lib/v3/render/RenderPlanTypes";
+import { useCardPalette } from "./CardBackdrop";
 import { chartPlan, fitLabel, formatChartValue, orbitPlan, pointAlong, scalePlan, wobblyPath } from "./cardLayout";
 import { yer } from "./LayoutProbe";
 
@@ -20,8 +21,6 @@ const BLUE = "#3f6fb5";
 /** The longest any of these cards takes to come in (the brief: enter animation at most 0.6 s). */
 export const ENTER_S = 0.6;
 
-const HALO = "rgba(10,8,14,0.85)";
-
 /** 0..1 progress of an enter animation that starts `delayS` after the card and takes `lengthS`; ends by ENTER_S. */
 function enter(frame: number, card: V3InfoCard, fps: number, delayS: number, lengthS: number): number {
   const from = card.start + Math.round(fps * delayS);
@@ -36,10 +35,13 @@ interface CardProps {
   readonly H: number;
 }
 
-/** Lettering on a dark halo (the other cards' text). */
+/** Lettering on a halo (the other cards' text): light on dark over the scene, ink on a light halo over a paper ground. */
 function Text({ x, y, size, weight = 700, anchor = "middle", fill = "#ffffff", children, u, probe = true }: { x: number; y: number; size: number; weight?: number; anchor?: "start" | "middle" | "end"; fill?: string; children: string; u: number; probe?: boolean }) {
+  const pal = useCardPalette();
+  // On a paper ground the light lettering turns to ink: the secondary parchment to the lighter ink, every other fill to the main one.
+  const ink = pal.light ? (fill === PARCHMENT ? pal.soft : pal.ink) : fill;
   return (
-    <text {...(probe ? yer("kart", children) : {})} x={x} y={y} textAnchor={anchor} style={{ font: `${weight} ${size * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={fill} stroke={HALO} strokeWidth={size * u * 0.12} paintOrder="stroke fill">
+    <text {...(probe ? yer("kart", children) : {})} x={x} y={y} textAnchor={anchor} style={{ font: `${weight} ${size * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={ink} stroke={pal.halo} strokeWidth={size * u * 0.12} paintOrder="stroke fill">
       {children}
     </text>
   );
@@ -67,6 +69,7 @@ function ValueLabel({ mark, prev, next, style, unit, u }: { mark: { x: number; y
 
 /** A series as a hand-drawn line or bars with a few round ticks, the unit on the values, the source note under it. */
 export function ChartCard({ card, frame, fps, W, H }: CardProps) {
+  const pal = useCardPalette();
   const points = card.points ?? [];
   if (points.length < 2) return null;
   const u = Math.min(W, H) / 1080;
@@ -84,13 +87,13 @@ export function ChartCard({ card, frame, fps, W, H }: CardProps) {
       <g opacity={axisIn}>
         {plan.ticks.map((t, i) => (
           <g key={i}>
-            <path d={wobblyPath([{ x: box.x, y: t.y }, { x: box.x + box.w, y: t.y }], seed + i, 1.2 * u)} fill="none" stroke={PARCHMENT} strokeOpacity={0.28} strokeWidth={2 * u} strokeDasharray={`${10 * u} ${9 * u}`} />
+            <path d={wobblyPath([{ x: box.x, y: t.y }, { x: box.x + box.w, y: t.y }], seed + i, 1.2 * u)} fill="none" stroke={pal.line} strokeOpacity={pal.light ? 0.3 : 0.28} strokeWidth={2 * u} strokeDasharray={`${10 * u} ${9 * u}`} />
             <Text x={box.x - 16 * u} y={t.y + 8 * u} size={24} weight={600} anchor="end" fill={PARCHMENT} u={u} probe={false}>
               {formatChartValue(t.value)}
             </Text>
           </g>
         ))}
-        <path d={wobblyPath([{ x: box.x, y: box.y }, { x: box.x, y: plan.floorY }, { x: box.x + box.w, y: plan.floorY }], seed + 40, 1.4 * u)} fill="none" stroke={PARCHMENT} strokeWidth={5 * u} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={wobblyPath([{ x: box.x, y: box.y }, { x: box.x, y: plan.floorY }, { x: box.x + box.w, y: plan.floorY }], seed + 40, 1.4 * u)} fill="none" stroke={pal.line} strokeWidth={5 * u} strokeLinecap="round" strokeLinejoin="round" />
       </g>
       {style === "bar"
         ? plan.marks.map((m, i) => {
@@ -103,10 +106,10 @@ export function ChartCard({ card, frame, fps, W, H }: CardProps) {
           })
         : (
           <g>
-            <path d={wobblyPath(line, seed, 1.1 * u)} fill="none" stroke={PARCHMENT} strokeWidth={7 * u} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - drawn} />
+            <path d={wobblyPath(line, seed, 1.1 * u)} fill="none" stroke={pal.line} strokeWidth={7 * u} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - drawn} />
             {plan.marks.map((m, i) => {
               const reached = drawn >= i / Math.max(1, points.length - 1) - 1e-6;
-              return reached ? <circle key={i} cx={m.x} cy={m.y} r={11 * u} fill={i === plan.marks.length - 1 ? RED : PARCHMENT} stroke={SEPIA} strokeWidth={4 * u} /> : null;
+              return reached ? <circle key={i} cx={m.x} cy={m.y} r={11 * u} fill={i === plan.marks.length - 1 ? RED : pal.light ? pal.line : PARCHMENT} stroke={SEPIA} strokeWidth={4 * u} /> : null;
             })}
           </g>
         )}
@@ -185,6 +188,7 @@ function OutwardText({ from, at, gap, size, fill, u, children }: { from: { x: nu
 
 /** A drawn orbit: rings for the bodies' orbits, the path (an ellipse or a transfer arc) drawn on, the craft riding it. */
 export function OrbitCard({ card, frame, fps, W, H }: CardProps) {
+  const pal = useCardPalette();
   const spec = card.orbit;
   if (!spec) return null;
   const u = Math.min(W, H) / 1080;
@@ -201,7 +205,7 @@ export function OrbitCard({ card, frame, fps, W, H }: CardProps) {
     <g>
       <g opacity={ringIn}>
         {plan.rings.map((r, i) => (
-          <circle key={i} cx={centre.x} cy={centre.y} r={r.r} fill="none" stroke={PARCHMENT} strokeOpacity={0.45} strokeWidth={3 * u} strokeDasharray={`${12 * u} ${10 * u}`} />
+          <circle key={i} cx={centre.x} cy={centre.y} r={r.r} fill="none" stroke={pal.line} strokeOpacity={pal.light ? 0.5 : 0.45} strokeWidth={3 * u} strokeDasharray={`${12 * u} ${10 * u}`} />
         ))}
         <circle cx={centre.x} cy={centre.y} r={30 * u} fill={BLUE} stroke={SEPIA} strokeWidth={5 * u} />
         <ellipse cx={centre.x - 9 * u} cy={centre.y - 10 * u} rx={11 * u} ry={7 * u} fill="#ffffff" opacity={0.22} />

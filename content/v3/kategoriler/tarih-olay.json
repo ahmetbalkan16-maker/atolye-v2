@@ -88,6 +88,29 @@
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"recognizable-moment","maxSeconds":8,"cardKinds":["sayac"],"pictureCounts":true,"cues":["stole","stolen","sold","heist","caught","arrest","escap","robb","forg","swindl","kidnap","captur","calindi","calin","sattı","satti","yakalan","kacti","dolandir","kacir"] }
   },
+  "documentary": {
+    "structure": [
+      "Soğuk açılış: olayın gerçek anı — tanınır nesne, bina, kişi ya da belge — ve kaynaklı tek olgu.",
+      "Bağlam: kim, nerede, ne zaman; o gün dünya neye benziyordu.",
+      "Dönüm noktaları zaman sırasıyla, her biri tarihli: plan, hamle, ters giden şey, yakalanma ya da başarı; her adımda belge ya da tanık, adıyla.",
+      "Sonuç: ne oldu, kime neye mal oldu, bugüne ne kaldı.",
+      "Kapanış sorusu: olay hakkında hâlâ düşündüren tek soru."
+    ],
+    "evidenceLines": "Dönem fotoğrafı, gravür, gazete, mahkeme ya da arşiv belgesi kanıt satırlarını taşır; her tarih ve rakam kaynağıyla söylenir, alıntı yalnız kayıtlı sözdür ve sahibi anılır.",
+    "reenactment": "Çizili kadro olayın insani anlarını yeniden oynar: plan kurulurken, bir şey ters giderken, sonucu öğrenirken; kayıtlı olmayan konuşma sahnelenmiştir, gerçek alıntı gibi sunulmaz.",
+    "en": {
+      "structure": [
+        "Cold open on the real moment of the event — a recognisable object, building, person or document — with one sourced fact.",
+        "Context: who, where, when; what the world looked like that day.",
+        "Turning points in time order, each dated: the plan, the move, what went wrong, the capture or the success; every step with its document or witness, named.",
+        "Consequence: what happened, what it cost whom, and what is left today.",
+        "Closing question: the one question the event still leaves."
+      ],
+      "evidenceLines": "Period photographs, engravings, newspapers, court or archive documents carry the evidence lines; every date and number is said with its source, and a quote is only a recorded one, credited to its speaker.",
+      "reenactment": "The drawn cast re-enacts the human moments of the event: the plan being made, something going wrong, the news arriving; unrecorded speech is staged and never presented as a real quote."
+    }
+  },
+  "cardBackdrop": "paper",
   "youtube": {
     "tagHints": ["famous heists","historical hoaxes","true history stories","turning points in history","history mysteries","animated history stories","history explained"],
     "hashtags": ["#HistoryStories","#TrueStories"],

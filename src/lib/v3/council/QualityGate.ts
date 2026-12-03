@@ -262,6 +262,8 @@ const ROW_RULES: readonly RowRule[] = [
   { test: /^En uzun olaysız aralık/, stage: "kurgu", area: "tutma" },
   { test: /^Karaktersiz en uzun süre/, stage: "sahneler", area: "tempo", weight: 1 },
   { test: /^Kısa çekim/, stage: "kurgu", area: "tempo", weight: 1 },
+  // What lies behind a card (owner, 3 Dec 2026: a wheat-price chart over a sultan's camp): non-war only, filed under cut and pace.
+  { test: /^Kart zemini konuya uygun:/, stage: "kurgu", area: "tempo", weight: 2 },
   { test: /^Adlı karakterlerin kıyafeti:/, stage: "gorseller", area: "gorsel", weight: 1 },
   { test: /^\d+ görünür karakter, \d+ farklı ses/, stage: "ses", area: "ses", weight: 1 },
   { test: /^Diyaloglu sahne oranı/, stage: "senaryo", area: "hikaye", weight: 1 },

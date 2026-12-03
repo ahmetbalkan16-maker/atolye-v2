@@ -5,7 +5,7 @@
  * Pure: text in, text out; the recipe's data decides, no code forks on a category's name.
  */
 import type { KategoriTarifi } from "../research/CategorySelector";
-import { mapModeOf, pickStructure, recipeExtras, type MapMode } from "../research/CategoryRecipe";
+import { mapModeOf, pickStructure, recipeDocumentary, recipeExtras, type MapMode } from "../research/CategoryRecipe";
 import type { ScriptBrief } from "./ScriptPrompts";
 
 type Lang = ScriptBrief["dil"];
@@ -121,6 +121,33 @@ export const RED_LINE: Readonly<Record<Lang, string>> = {
 };
 
 /**
+ * The documentary paragraph of a category that is not war (owner, 3 Dec 2026: "her kategori videosu belgesel gibi olsun ama
+ * bizim sisteme uygun"): the order of the video, how real evidence carries the proof lines, what the drawn cast re-enacts, and
+ * the fixed rule that staged speech is never passed off as a quote. The recipe supplies the category's own words in the
+ * prompt's language; the frame around them is here, in both languages. Empty when the recipe has no documentary block.
+ */
+function documentaryLines(brief: ScriptBrief, recipe: KategoriTarifi): string[] {
+  const doc = recipeDocumentary(recipe);
+  if (!doc) return [];
+  const en = brief.dil === "en";
+  const text = en ? doc.en : doc;
+  const short = brief.butunSureSn === undefined ? brief.hedefSureSn <= 180 : brief.butunSureSn <= 180;
+  const order = text.structure.map((b, i) => `${i + 1}) ${b}`).join(" ");
+  if (en) {
+    return [
+      `- DOCUMENTARY TELLING: tell this video like a documentary, in the studio's own way — a narrator who explains, names the sources he quotes and dates every turning point; the drawn cast re-enacts the human moments; maps only where geography matters; real archive pictures and cards carry the evidence. Order of the video: ${order}${short ? " A Short compresses this: the cold open on the real moment, one or two dated turning points, the consequence and the closing question." : " In a chapter-by-chapter video each chapter takes its own part of this order."}`,
+      `  Evidence lines: ${text.evidenceLines}`,
+      `  Re-enactment: ${text.reenactment} A line put in a character's mouth that no source records is staged: never present invented dialogue as a real quote.`,
+    ];
+  }
+  return [
+    `- BELGESEL ANLATIMI: bu videoyu stüdyonun kendi biçiminde belgesel gibi anlat — açıklayan, alıntı yaptığı kaynakları adıyla söyleyen ve her dönüm noktasını tarihleyen bir anlatıcı; çizilmiş kadro insani anları yeniden oynar; harita yalnız coğrafya önemliyse; gerçek arşiv görselleri ve kartlar kanıtı taşır. Videonun sırası: ${order}${short ? " Short bunu sıkıştırır: gerçek ana soğuk açılış, bir iki tarihli dönüm noktası, sonuç ve kapanış sorusu." : " Bölüm bölüm yazılan videoda her bölüm bu sıranın kendi payını alır."}`,
+    `  Kanıt satırları: ${text.evidenceLines}`,
+    `  Yeniden canlandırma: ${text.reenactment} Bir karakterin ağzına konan ve hiçbir kaynakta kayıtlı olmayan söz sahnelenmiştir: uydurma diyaloğu asla gerçek alıntı gibi sunma.`,
+  ];
+}
+
+/**
  * How the recipe shapes the rest of the writer prompt: the scene mix and, on the opening chapter, the structure picked for
  * this topic; the picture sources; the info cards, transitions and music mood to lean on; the humour dose and the red
  * line. Empty for war and for a brief with no recipe (their prompt stays as it was).
@@ -145,6 +172,7 @@ export function categoryStyleRules(brief: ScriptBrief): string {
         : `- BU videonun yapısı: "${s.name}" (${picked.total} yapıdan ${picked.index + 1}.; bu kategorinin başka bir videosu başka yapıyla kurulur — bu yapının sırasını izle, genel bir kalıba dönme): ${s.tr}\n  Sahne iskeleti (gerçek sahne alanlarıyla kompakt JSON; sırayı ve sahne türlerini koru, içeriği bu konu için yaz; süreler göreli — hedef süreye sığmak için komşu sahneleri birleştir, Short'ta sahne sayısı azdır): ${JSON.stringify(s.example)}`,
     );
   }
+  lines.push(...documentaryLines(brief, recipe));
   const sourceNote = en ? twin?.imageSourceNote : recipe.gorsel?.gorselKaynakNotu;
   const order = (recipe.gorsel?.kaynakOnceligi ?? []).map((k) => SOURCE_NAMES[lang][k] ?? k).join(" > ");
   if (sourceNote) lines.push(en ? `- Image sources: ${sourceNote}${order ? ` (search order: ${order})` : ""}` : `- Görsel kaynakları: ${sourceNote}${order ? ` (arama sırası: ${order})` : ""}`);

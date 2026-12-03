@@ -230,12 +230,23 @@ export interface V3TitleCard {
 }
 
 /**
+ * What is drawn full-frame behind an info card (owner, 3 Dec 2026: a wheat-price chart over an Ottoman sultan's camp —
+ * "arkadaki resim konuya uygun olması lazım"): `scene` is the scene itself dimmed (war, no recipe, a period picture);
+ * the others are code-drawn grounds that a category recipe's `cardBackdrop` picks for a card that would otherwise sit on
+ * a drawn set with no bearing on its topic.
+ */
+export const CARD_BACKDROPS = ["scene", "paper", "stars", "notebook", "newsprint"] as const;
+export type V3CardBackdrop = (typeof CARD_BACKDROPS)[number];
+
+/**
  * An info card over the darkened picture (DFT Tarih): a chart of boxes hanging from their parent (`parent`: index of an
  * earlier node) with portraits under them, a list whose items come in one by one, or a number counting from `from` to
  * `value`. Each node and item comes in at its own frame.
  */
 export interface V3InfoCard {
   readonly kind: "sema" | "liste" | "sayac" | "guc" | "chart" | "scale" | "orbit";
+  /** The ground behind the card; absent means "scene" (the picture dimmed, as before), so a war plan is unchanged. */
+  readonly backdrop?: V3CardBackdrop;
   /** `guc`: the two sides, as on the map's strength bar. */
   readonly sides?: readonly [V3StrengthSide, V3StrengthSide];
   readonly start: number;

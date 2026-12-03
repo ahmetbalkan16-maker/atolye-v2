@@ -103,6 +103,69 @@
         }
       }
     },
+    "documentary": {
+      "type": "object",
+      "required": [
+        "structure",
+        "evidenceLines",
+        "reenactment",
+        "en"
+      ],
+      "properties": {
+        "structure": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 7,
+          "items": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "description": "Order of the video in beats: cold open on the real moment, context (who, where, when), turning points in time order with dates, consequence, closing question"
+        },
+        "evidenceLines": {
+          "type": "string",
+          "maxLength": 700,
+          "description": "How real period pictures, footage, headlines and sources carry the evidence lines; every number and quote sourced"
+        },
+        "reenactment": {
+          "type": "string",
+          "maxLength": 700,
+          "description": "What the drawn cast acts out between the evidence; invented dialogue is never presented as a real quote"
+        },
+        "en": {
+          "type": "object",
+          "required": [
+            "structure",
+            "evidenceLines",
+            "reenactment"
+          ],
+          "properties": {
+            "structure": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 7,
+              "items": {
+                "type": "string",
+                "maxLength": 320
+              },
+              "description": "Order of the video in beats: cold open on the real moment, context (who, where, when), turning points in time order with dates, consequence, closing question"
+            },
+            "evidenceLines": {
+              "type": "string",
+              "maxLength": 700,
+              "description": "How real period pictures, footage, headlines and sources carry the evidence lines; every number and quote sourced"
+            },
+            "reenactment": {
+              "type": "string",
+              "maxLength": 700,
+              "description": "What the drawn cast acts out between the evidence; invented dialogue is never presented as a real quote"
+            }
+          }
+        }
+      },
+      "description": "Required unless the category is war (its writer prompt stays as the studio always wrote it): the documentary telling of a category video (owner, 3 Dec 2026). The recipe's own language at the top, the English twin in en (CategoryPrompts.documentaryLines reads it)."
+    },
+    "cardBackdrop": { "type": "string", "enum": ["paper", "stars", "notebook", "newsprint"], "description": "Required unless the category is war: the code-drawn ground an info card gets when its scene is a drawn set or a stage with cast; a card over a period picture of the topic or a map keeps the scene (Director.cardBackdropFor). War and no recipe: absent, cards keep the scene." },
     "youtube": {
       "type": "object",
       "description": "Required unless the category is war (tarih-savas has none: its package stays as the studio always wrote it). What the YouTube package says for this category (thumbnail/YoutubePackage): tagHints are 6-10 evergreen English search terms mixed into the tags, hashtags are exactly two English hashtags, descriptionLine is one English sentence about this kind of episode, playlist is the channel playlist title (docs/v3/08_YOUTUBE_KANALI.md).",
