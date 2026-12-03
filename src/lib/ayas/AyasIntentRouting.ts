@@ -2,7 +2,8 @@ import { detectAyasReportIntent, type AyasReportIntent } from "@/lib/brain/selfh
 import { detectAyasResearchStatusIntent, type AyasResearchStatusIntent } from "@/lib/brain/autonomy/AyasResearchStatusIntent";
 import { isAyasDevelopmentStatusQuery } from "./model/AyasComplexityRouter";
 import { detectAyasLiveInfoIntent, type AyasLiveInfoIntent, type AyasLiveInfoTurn } from "./liveinfo/AyasLiveInfoIntent";
-import { detectAyasVideoIntent, developmentRequestOf, type AyasVideoIntent } from "./AyasVideoOrder";
+import type { CategoryAnswerContext } from "@/lib/v3/orders/CategoryAnswer";
+import { categoryAnswerContext, detectAyasVideoIntent, developmentRequestOf, type AyasVideoIntent } from "./AyasVideoOrder";
 
 const GUIDED_REPAIR_TOKENS = new Set([
   "hata",
@@ -71,11 +72,15 @@ export type AyasPreReasoningIntent =
  * conversation's earlier turns, optional) is read only for a short weather
  * follow-up such as "Peki yarın?".
  */
-export function resolveAyasPreReasoningIntent(text: string, history: readonly AyasLiveInfoTurn[] = []): AyasPreReasoningIntent {
+export function resolveAyasPreReasoningIntent(text: string, history: readonly AyasLiveInfoTurn[] = [], categoryContext?: CategoryAnswerContext): AyasPreReasoningIntent {
   // An explicit development request ("Geliştirme isteği: …", owner decision 2026-11-10) goes first: its own words often
   // carry "kendini", "öneri", "onay" or "hata", which the status, report and repair intents below would take.
   const request = developmentRequestOf(text);
   if (request !== undefined) return { kind: "video", video: { kind: "develop", metin: request } };
+  // The owner's short answer to a waiting category question ("ekonomi", "evet önerdiğin olsun") also goes before the
+  // status and report intents: "onay", "öneri" and "kategori" are their words too. Only read while an order waits.
+  const categoryAnswer = categoryContext ? detectAyasVideoIntent(text, categoryContext) : null;
+  if (categoryAnswer?.kind === "category") return { kind: "video", video: categoryAnswer };
   if (isAyasDevelopmentStatusQuery(text)) return { kind: "development-status" };
   // Atölye's brains ("kurul raporu ver") and a video to study name their own subject, so they go before the self-healing
   // report center's general "rapor ver"; every other video intent keeps its place below.
@@ -92,4 +97,19 @@ export function resolveAyasPreReasoningIntent(text: string, history: readonly Ay
   const liveInfo = detectAyasLiveInfoIntent(text, history);
   if (liveInfo) return { kind: "live-info", liveInfo };
   return { kind: "reasoning" };
+}
+
+/**
+ * The same resolution with the waiting category question looked up first (the chat routes call this one): while an
+ * order waits for its category, a short answer in the chat is taken as the answer; otherwise nothing changes.
+ * A lookup failure is logged and the chat goes on without the category reading (a chat turn must not fail on it).
+ */
+export async function resolveAyasPreReasoningIntentWithOrders(text: string, history: readonly AyasLiveInfoTurn[] = [], workRoot?: string, contentRoot?: string): Promise<AyasPreReasoningIntent> {
+  let context: CategoryAnswerContext | undefined;
+  try {
+    context = await categoryAnswerContext(text, history, workRoot, contentRoot);
+  } catch (e) {
+    console.error(`AYAS category question lookup failed: ${(e as Error).message}`);
+  }
+  return resolveAyasPreReasoningIntent(text, history, context);
 }
