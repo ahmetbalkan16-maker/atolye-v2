@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, promises as fs, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { resolveAyasPreReasoningIntent } from "../src/lib/ayas/AyasIntentRouting";
@@ -63,6 +63,19 @@ async function main() {
     assert.deepEqual([orders[0]!.order.durum, orders[0]!.order.kaynak, orders[0]!.order.dil], ["bekliyor", "ayas", "en"], "assert.deepEqual([orders[0]!.order.durum, orders[0]!.order.kaynak, orders[0]!.order.dil], [\"bekliyor\", \"ayas\", \"en\"])");
     assert.equal(readdirSync(path.join(root, "_kutuphane", "siparisler")).filter((n) => n.endsWith(".json")).length, 1, "assert.equal(readdirSync(path.join(root, \"_kutuphane\", \"siparisler\")).filter((n) => n.endsWith(\".json\")).length, 1)");
     assert.match(await answerAyasVideoIntent({ kind: "status" }, root), /"Rubicon" \(20 dk\) sırada/);
+  });
+
+  await scenario("D2 a topic the studio already has an order for says so at the door, and the order is still placed (3 Dec 2026)", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "ayas-video-"));
+    const first = await answerAyasVideoIntent(detectAyasVideoIntent("Rubicon hakkında video yap")!, root);
+    assert.doesNotMatch(first, /daha önce yapılmış/);
+    // Order ids carry the second: move the first order's id back so the repeat is not refused as the same file.
+    const [earlier] = await listOrders(root);
+    await fs.rename(earlier!.file, path.join(path.dirname(earlier!.file), "20260101T000000-rubicon.json"));
+    const again = await answerAyasVideoIntent(detectAyasVideoIntent("Rubicon hakkında video yap")!, root);
+    assert.match(again, /Siparişi aldım: "Rubicon"/);
+    assert.match(again, /Bu konu daha önce yapılmış: "Rubicon"/);
+    assert.equal((await listOrders(root)).length, 2);
   });
 
   await scenario("E an order a gone watcher left running resumes after its last finished step, then is reported as stopped", () => {

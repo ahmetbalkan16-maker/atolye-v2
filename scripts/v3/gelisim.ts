@@ -3,7 +3,7 @@
  * watcher (`yapim.ts izle`) runs a cycle by itself when no order waits and the pause since the last one is over; a cycle
  * stops at the next task when an order comes in.
  *
- *   npx tsx scripts/v3/gelisim.ts dongu [--zorla] [--yalniz istekler,karsilastir,oneriler,benzer,pekistir,sinav,ayar,ogren,beceri,arastir,gelistir]
+ *   npx tsx scripts/v3/gelisim.ts dongu [--zorla] [--yalniz istekler,karsilastir,oneriler,benzer,pekistir,sinav,ayar,ogren,beceri,arastir,policyWatch,brainStudy,gelistir]
  *   npx tsx scripts/v3/gelisim.ts birlestir                # the same want in other words → counted on the earlier one
  *   npx tsx scripts/v3/gelisim.ts durum                    # last cycles, exams, the brains' own changes
  *   npx tsx scripts/v3/gelisim.ts oneriler                 # code proposals for the owner (Gelişim Merkezi)
@@ -32,6 +32,7 @@ import { developerWindow, nextJob } from "../../src/lib/v3/council/DevQueue";
 import { ingestDepo } from "../../src/lib/v3/depo/DepoIngest";
 import { learnAyasCode, learnCommitLessons, learnRefs } from "../../src/lib/v3/council/CommitLessons";
 import { learnFromCommits, researchQueue, runDevJob } from "../../src/lib/v3/council/DevResearch";
+import { modelExtract, runBrainWebStudy } from "../../src/lib/v3/council/BrainWebStudy";
 import { runPolicyWatch } from "../../src/lib/v3/council/PolicyWatch";
 import { runSkillCycle, syncSkillDecisions } from "../../src/lib/v3/skills/SkillCycle";
 import { allLessons, forgetSource, forgetWhere, remember } from "../../src/lib/v3/council/ExperienceMemory";
@@ -45,7 +46,7 @@ import { channelAnalystTick } from "../../src/lib/v3/publish/ChannelAnalystRun";
 import { loadChannelGoals } from "../../src/lib/v3/publish/ChannelGoals";
 import { youtubeAnalyticsTick } from "../../src/lib/v3/publish/YoutubeAnalytics";
 import { youtubeSettings } from "../../src/lib/v3/publish/YoutubeAuth";
-import { unloadOllama } from "../../src/lib/v3/util/Gpu";
+import { gpuTemperature, unloadOllama } from "../../src/lib/v3/util/Gpu";
 import { healthDirs, healthLine, type PcHealth, waitForPcHealth } from "../../src/lib/v3/util/PcHealth";
 import { runProcess } from "../../src/lib/v3/util/Proc";
 import { loadV3Settings, resolveV3Paths, type V3Paths } from "../../src/lib/v3/V3Paths";
@@ -319,6 +320,24 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     // zaman kontrol edilecek"). A page that cannot be read makes the task an error, so the next cycle tries again.
     const watched = await runPolicyWatch({ workRoot: paths.workRoot, fetchText: safeFetchText });
     return watched.failed ? { gorev: task, sonuc: "hata", ayrinti: watched.summary.slice(0, 300) } : ok(watched.summary);
+  }
+  if (task === "brainStudy") {
+    // Every brain studies its own field on the web, one brain an hour in turn (owner, 3 Dec 2026): two searches, the local
+    // model names at most two ideas, an idea two different sites back is raised as a proposal (BrainWebStudy). It never
+    // runs while an order runs or waits or when the card is warm; `ATOLYE_V3_BEYIN_WEB=0` stops it.
+    if (process.env.ATOLYE_V3_BEYIN_WEB === "0") return skip("kapalı (ATOLYE_V3_BEYIN_WEB=0)");
+    const result = await runBrainWebStudy({
+      workRoot: paths.workRoot,
+      ordersRunning: orders.some((o) => o.durum === "bekliyor" || o.durum === "calisiyor"),
+      gpuTempC: await gpuTemperature(),
+      research: async (query) => {
+        const found = await researchTopic(query);
+        return { records: found.records.map((r) => ({ title: r.baslik, url: r.url, text: `${r.ozet} ${r.alintilar.join(" ")}`.trim() })) };
+      },
+      // The free local model (Ollama), whose provider waits for a cool card; never the paid one.
+      extract: modelExtract(async (prompt) => (await budget.budget.generate("beyin-web-fikir", { provider: "ollama" }, prompt, { maxTokens: 700 })).result.content, (text) => readJsonAnswer(text)),
+    });
+    return result.ran ? ok(result.summary) : skip(result.summary);
   }
   if (task === "gelistir") {
     // The development queue: one approved proposal per cycle, only while the developer is switched on and in its hours.
@@ -627,7 +646,9 @@ async function cycle(paths: V3Paths): Promise<CycleRecord> {
     const record: CycleRecord = { basla, bitis: new Date().toISOString(), gorevler, ...(durdu ? { durdu } : {}), maliyetUsd: Math.round((budget.budget.spentUsd + dev.budget.spentUsd + writerSpent) * 1e6) / 1e6 };
     await recordCycle(paths.workRoot, record);
     // AYAS reads its inbox: the cycle's summary goes there like a production's report.
-    if (gorevler.some((t) => t.sonuc !== "atlandi")) await fs.appendFile(path.join(paths.workRoot, "_kutuphane", "ayas-gelen-kutusu.jsonl"), `${JSON.stringify({ tarih: record.bitis, kaynak: "atolye-v3-gelisim", ozet: cycleLine(record), maliyetUsd: record.maliyetUsd })}\n`);
+    // The hourly brain study (its own cycle record) is not a cycle summary for AYAS's inbox: its proposals reach the Gelişim Merkezi.
+    const onlyBrainStudy = gorevler.length > 0 && gorevler.every((t) => t.gorev === "brainStudy");
+    if (!onlyBrainStudy && gorevler.some((t) => t.sonuc !== "atlandi")) await fs.appendFile(path.join(paths.workRoot, "_kutuphane", "ayas-gelen-kutusu.jsonl"), `${JSON.stringify({ tarih: record.bitis, kaynak: "atolye-v3-gelisim", ozet: cycleLine(record), maliyetUsd: record.maliyetUsd })}\n`);
     await fs.rm(lock, { force: true });
   }
   return (await listCycles(paths.workRoot)).at(-1)!;

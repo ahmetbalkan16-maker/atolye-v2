@@ -20,7 +20,7 @@ export function improvementDir(workRoot: string): string {
 }
 
 /** The idle loop's tasks, in the order a cycle runs them. */
-export const CYCLE_TASKS = ["istekler", "karsilastir", "oneriler", "benzer", "pekistir", "sinav", "ayar", "ogren", "beceri", "arastir", "policyWatch", "gelistir"] as const;
+export const CYCLE_TASKS = ["istekler", "karsilastir", "oneriler", "benzer", "pekistir", "sinav", "ayar", "ogren", "beceri", "arastir", "policyWatch", "brainStudy", "gelistir"] as const;
 export type CycleTask = (typeof CYCLE_TASKS)[number];
 
 export const TASK_NAMES: Readonly<Record<CycleTask, string>> = {
@@ -35,6 +35,7 @@ export const TASK_NAMES: Readonly<Record<CycleTask, string>> = {
   beceri: "beceri ajanı: tekrar eden vakalardan beceri taslağı, deneme ölçümü",
   arastir: "geliştirici beyni: kuyruktaki işleri araştırma",
   policyWatch: "YouTube para kazanma politika sayfalarını haftalık okuma (değişirse öneri)",
+  brainStudy: "beyinlerin kendi alanında internetten öğrenmesi",
   gelistir: "onaylanan bir öneriyi geliştirme (kuyruk)",
 };
 
@@ -42,7 +43,7 @@ export const TASK_NAMES: Readonly<Record<CycleTask, string>> = {
  * How often a task may run (hours). The search runs every cycle (owner, 2 Nov 2026: "don't wait for my links — study
  * related videos on the internet by yourself"); the exam and the tuning use the GPU for minutes, so once a day.
  */
-export const TASK_EVERY_H: Readonly<Record<CycleTask, number>> = { istekler: 0, karsilastir: 0, oneriler: 0, benzer: 0, pekistir: 24, sinav: 24, ayar: 24, ogren: 0, beceri: 24, arastir: 0, policyWatch: 168, gelistir: 0 };
+export const TASK_EVERY_H: Readonly<Record<CycleTask, number>> = { istekler: 0, karsilastir: 0, oneriler: 0, benzer: 0, pekistir: 24, sinav: 24, ayar: 24, ogren: 0, beceri: 24, arastir: 0, policyWatch: 168, brainStudy: 0, gelistir: 0 };
 
 /** The pause between two full cycles of the idle loop (owner, 2 Nov 2026: "4 hours"; `ATOLYE_V3_GELISIM_ARALIK_SA` overrides). */
 export const CYCLE_EVERY_H = 4;
@@ -155,7 +156,8 @@ export function taskDue(cycles: readonly CycleRecord[], task: CycleTask, now = D
 /** Whether the idle loop should run a cycle now: the pause since the last one is over, or a study request waits. */
 export function cycleDue(cycles: readonly CycleRecord[], opts: { readonly everyH?: number; readonly requestsWaiting?: boolean; readonly now?: number } = {}): boolean {
   if (opts.requestsWaiting) return true;
-  const last = cycles.at(-1);
+  // The hourly brain study records cycles of its own (owner, 3 Dec 2026); they must not push the full cycle's pause back.
+  const last = cycles.filter((c) => !(c.gorevler.length > 0 && c.gorevler.every((t) => t.gorev === "brainStudy"))).at(-1);
   return !last || (opts.now ?? Date.now()) - Date.parse(last.bitis) >= (opts.everyH ?? CYCLE_EVERY_H) * 3_600_000;
 }
 
