@@ -46,7 +46,7 @@ import { HISTORICAL_BASEMAPS_CREDIT, loadSnapshot, nearestSnapshots, snapshotNam
 import { withRouteZoom } from "../src/lib/v3/maps/RouteZoom";
 import { canvaCoverFor } from "../src/lib/v3/thumbnail/CanvaClient";
 import { designThumbnail, type ThumbnailResult } from "../src/lib/v3/thumbnail/ThumbnailDesigner";
-import { chapterScenes, chapters, chapterText, descriptionLead, packagePrompt, packageQuestion, readPackage, uploadFileName, type YoutubePackage } from "../src/lib/v3/thumbnail/YoutubePackage";
+import { categoryDescriptionBlock, chapterScenes, chapters, chapterText, descriptionLead, packagePrompt, packageQuestion, readPackage, uploadFileName, type YoutubePackage } from "../src/lib/v3/thumbnail/YoutubePackage";
 import { BRAIN_NAMES, chiefReview, CouncilLog, councilMarkdown, isMeasureBrain, writeCouncilReport } from "../src/lib/v3/council/Council";
 import { brainBudget, brainVision, steadyJudge } from "../src/lib/v3/council/BrainModels";
 import { activeAdditions, harvestReport, tunedSetting } from "../src/lib/v3/council/SelfImprovement";
@@ -1285,14 +1285,19 @@ async function main() {
       const before = existsSync(f("maliyet.json")) ? await readJson<{ toplamUsd: number; adimlar: unknown[] }>(f("maliyet.json")) : { toplamUsd: 0, adimlar: [] };
       const { budget, providerName } = scriptBudget(paths, Math.max(0, capUsd - before.toplamUsd));
       let paket: YoutubePackage;
+      // The package follows the video's category (tags, hashtags, description lines: owner, 3 Dec 2026) and is kept clear of
+      // the advertiser-unfriendly words the Video Quality Gate knows; war and no recipe keep the studio's old package.
+      const packageRecipe = await productionRecipe(paths, work, log);
       try {
-        const out = await budget.generate("youtube-paketi", providerName === "openai" ? { provider: "openai", model: process.env.ATOLYE_V3_CRITIC_MODEL ?? "gpt-4.1-mini" } : { provider: "ollama" }, packagePrompt(episode, shorts), { maxTokens: 900 });
-        paket = readPackage(out.result.content, episode, shorts);
+        const out = await budget.generate("youtube-paketi", providerName === "openai" ? { provider: "openai", model: process.env.ATOLYE_V3_CRITIC_MODEL ?? "gpt-4.1-mini" } : { provider: "ollama" }, packagePrompt(episode, shorts, packageRecipe), { maxTokens: 900 });
+        paket = readPackage(out.result.content, episode, shorts, { ...(packageRecipe ? { recipe: packageRecipe } : {}), adRules: loadAdRules(paths.contentRoot) });
       } finally {
         await writeJson(f("maliyet.json"), { tavanUsd: capUsd, toplamUsd: before.toplamUsd + budget.spentUsd, adimlar: [...before.adimlar, ...budget.ledger] });
       }
       if (paket.denetim) log(`Paket denetimi: "${paket.denetim.baslik}" + "${paket.denetim.kapak}"${paket.denetim.yenidenSiralandi ? " (modelin ilk seçimi yerine)" : ""} — ${paket.denetim.sorunlar.length ? paket.denetim.sorunlar.map((s) => s.metin).join("; ") : "sorun yok"}`);
       if (paket.aciklamaDenetim?.length) log(`Açıklama girişi: ${paket.aciklamaDenetim.map((s) => s.metin).join("; ")}`);
+      if (paket.reklamDenetim?.length) log(`⚠ Paket reklam uygunluğu: ${paket.reklamDenetim.map((s) => s.metin).join("; ")}`);
+      if (paket.oynatmaListesi) log(`  kategori: oynatma listesi "${paket.oynatmaListesi}"`);
       const coverStyle = thumbnailStyleOf(await productionRecipe(paths, work, log));
       if (coverStyle) log(`  kapak: kategori stili "${coverStyle}"`);
       const kapak = await designThumbnail({ paths, episode, cast: plan.cast, accessories: plan.accessories, sets: backgrounds.map((b) => ({ src: b.src, kind: b.kind, ...(b.drawn ? { drawn: b.drawn } : {}) })), publicDir: path.join(work, "public"), headlines: paket.kapakBasliklari, judge: visionJudge(), workDir: work, log, ...(coverStyle ? { style: coverStyle } : {}) });
@@ -1441,6 +1446,8 @@ async function main() {
     if (subscribe.sabitYorum) log(`  sabitlenecek yorum (youtube.json → paket.sabitYorum): ${subscribe.sabitYorum}`);
     const hook = descriptionLead(youtube?.paket.aciklamaGiris, subscribe.aciklama);
     const chapterBlock = chs.length ? `${en ? "Chapters" : "Bölümler"}:\n${chapterText(chs)}\n\n` : "";
+    // The category's sentence and playlist line sit before the credits (a package from before this has none).
+    const categoryBlock = categoryDescriptionBlock(youtube?.paket);
     const hashtags = youtube?.paket.hashtagler.length ? `\n${youtube.paket.hashtagler.join(" ")}\n` : "";
     // One line per music credit (its three attribution lines joined, as in CREDITS.md), so no cut can split one.
     const musicLines = mix.credits.map((c) => c.replace(/\n/g, " · "));
@@ -1451,8 +1458,8 @@ async function main() {
       const imageLines = imageCredits(compact).lines;
       const credits = `${H.sources}:\n${episode.kaynaklar.map((k) => `• ${k.kunye}`).join("\n")}\n\n${H.music}:\n${musicLines.join("\n")}\n${imageLines.length ? `\n${H.images}:\n${imageLines.join("\n")}\n` : ""}\n${H.voices}: ${voiceLine}\n\n${H.note}\n`;
       return question
-        ? `${youtube?.paket.basliklar[0] ?? episode.baslik}\n\n${question}\n${hook}${hashtags.trim() ? `${hashtags.trim()}\n\n` : ""}${en ? "Sources & credits" : "Kaynaklar ve jenerik"}\n\n${credits}`
-        : `${youtube?.paket.basliklar[0] ?? episode.baslik}\n\n${hook}${chapterBlock}${credits}${hashtags}`;
+        ? `${youtube?.paket.basliklar[0] ?? episode.baslik}\n\n${question}\n${hook}${categoryBlock}${hashtags.trim() ? `${hashtags.trim()}\n\n` : ""}${en ? "Sources & credits" : "Kaynaklar ve jenerik"}\n\n${credits}`
+        : `${youtube?.paket.basliklar[0] ?? episode.baslik}\n\n${hook}${chapterBlock}${categoryBlock}${credits}${hashtags}`;
     };
     // What uploadMeta sends: everything after the title line.
     const bodyOf = (t: string) => t.split("\n").slice(1).join("\n");

@@ -77,5 +77,11 @@
     "savasKontrolleri": false,
     "acilisHaritaZorunlu": false,
     "firstTurn": { "kind":"discovery-moment","maxSeconds":8,"cardKinds":["sema"],"pictureCounts":true,"cues":["discover","noticed","realiz","found","accident","mold","breakthrough","result","first time","kesfet","fark et","buldu","ilk kez","sonuc","tesaduf"] }
+  },
+  "youtube": {
+    "tagHints": ["history of science","scientific discoveries","science history explained","famous experiments","animated science history","inventions that changed the world","discoveries that changed the world","science explained"],
+    "hashtags": ["#HistoryOfScience","#Science"],
+    "descriptionLine": "An animated documentary on the experiments, accidents and rivalries behind the discoveries that changed our lives.",
+    "playlist": "Discoveries — Animated History of Science"
   }
 }
