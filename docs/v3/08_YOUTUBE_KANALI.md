@@ -95,6 +95,52 @@ Gelir notu: YouTube'un "özgün olmayan / seri üretim içerik" kuralı (Temmuz 
 videoları para kazanmadan çıkarır. Owner onayı, kaynaklı araştırma, her bölüme özgü çizim ve haftada 3 videoluk tempo
 bu riski düşürür; tempoyu kaliteden önce artırma.
 
+## Çok kategorili kanal — Studio'ya girilecekler (3 Aralık 2026)
+
+Kanal artık altı kategoride video yapıyor (savaş tarihi, tarihî olaylar, ekonomi, siyaset, bilim, uzay). Aşağıdakiler
+**Studio'da elle** girilir (YouTube API bağlantısı yalnız yükleme + okuma; kanal ayarlarını değiştirme izni yok). Yukarıdaki
+2 Kasım tablosundaki açıklama taslağı ve anahtar kelimeler **bunlarla değişti**.
+
+**Kanal açıklaması** (Studio → Özelleştirme → Temel bilgiler → Açıklama):
+
+> Crowns & Doodles turns the big stories of the world into hand-drawn animated documentaries. Emperors and battles,
+> famous heists and hoaxes, market crashes and money manias, revolutions and cold-war standoffs, the discoveries that
+> changed science and the race to space — all told by our own stick-figure cast, with real maps, archive pictures and
+> sources for every fact.
+>
+> New Shorts every Tuesday, Thursday and Saturday, and a longer documentary every week.
+> Every episode is researched from real sources (listed in the description) and told with a sense of humor — never at the
+> expense of real victims.
+>
+> Subscribe and see how history, money, science and space really happened.
+
+**Kanal anahtar kelimeleri** (Studio → Ayarlar → Kanal → Anahtar kelimeler; virgülle):
+`animated documentary, animated history, history explained, stick figure animation, world history, military history,
+economic history, financial history, political history, cold war, history of science, space history, space race,
+famous heists, history shorts, Crowns and Doodles`
+
+**Oynatma listeleri** (Studio → İçerik → Oynatma listeleri → Yeni; görünürlük Herkese açık; her video kategorisinin
+listesine eklenir — AYAS paketi açıklamaya "Playlist:" satırını yazar):
+
+| Kategori | Liste adı | Liste açıklaması |
+|---|---|---|
+| tarih-savas | Battles & Empires — Animated War History | The battles, sieges and generals that decided empires, told with maps and our stick-figure armies. |
+| tarih-olay | Heists, Hoaxes & Turning Points | Unbelievable true events: cons, heists, expeditions and the moments that changed everything. |
+| ekonomi | Money & Markets — Animated Economic History | How money, markets, bubbles and crashes shaped the world. |
+| siyaset | Power & Politics — Animated Political History | Revolutions, coups, treaties and standoffs: who wanted what, and how it played out. |
+| bilim | Discoveries — Animated History of Science | The experiments, accidents and rivalries behind the discoveries that changed our lives. |
+| uzay | Space Race & Beyond — Animated Space History | Rockets, missions and close calls on the road to the Moon and beyond. |
+
+**Kanal sayfası düzeni** (Studio → Özelleştirme → Düzen → Bölüm ekle): en üstte "Short videolar", sonra her oynatma listesi
+ayrı bir bölüm (önce en çok izlenen kategori). Abone olmayanlar için tanıtım videosu: en iyi performanslı Short.
+
+**Görseller** (Studio → Özelleştirme → Marka): banner 2560×1440 (önemli her şey ortadaki 1546×423 alanda) ve profil
+resmi 800×800; ikisi de kendi çöp adam karakterlerimizle çizilir (`scripts/v3/kanal-gorselleri.ts`, owner 3 Ara 2026:
+"ana konumuz çöp adam, bize özgü tasarım"). Video filigranı: profil resmi, "Videonun sonunda".
+
+**Eski videolar:** başlık/açıklama değiştirilmez (izlenme geçmişi korunur); yalnız her biri kendi kategorisinin oynatma
+listesine eklenir.
+
 ## Kanal performansı — YouTube Analytics (19 Kasım 2026)
 
 ### Bağlantı (owner, bir kez; Google hesabına yalnız sen girebilirsin)
