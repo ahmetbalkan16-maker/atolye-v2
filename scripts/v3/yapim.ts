@@ -5,7 +5,9 @@
  * (`<workRoot>/_kutuphane/siparisler/`); the live server only writes them, this separate process makes them.
  *
  *   npx tsx scripts/v3/yapim.ts siparis --konu "…" --donem "…" [--sure 120sn] [--dil en] [--ton mizahi] [--kaynak ayas]
- *        [--dizi "<dizi adı>" --dizi-no <n>]
+ *        [--dizi "<dizi adı>" --dizi-no <n>] [--kategori <tarih-savas|tarih-olay|ekonomi|siyaset|bilim|uzay>]
+ *                                               # a topic the monetization gate forbids is never ordered, whoever asks
+ *   npx tsx scripts/v3/yapim.ts category <order id> <category>   # answers an order waiting for its category; it goes back to the queue
  *   npx tsx scripts/v3/yapim.ts kuyruk          # makes every waiting order once, one after another
  *   npx tsx scripts/v3/yapim.ts izle            # keeps watching for orders (started at logon, one instance); idle:
  *                                                 the brains' self-improvement cycle (scripts/v3/gelisim.ts), and
@@ -22,7 +24,7 @@ import { openEvolutionJobs } from "../../src/lib/v3/council/EvolutionJobs";
 import { listStudyRequests } from "../../src/lib/v3/council/ReferenceStore";
 import { listLinkRequests, listSearchRequests } from "../../src/lib/ayas/research/AyasLinkRequests";
 import { categoryStudyIsDue, CYCLE_EVERY_H, cycleDue, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
-import { listOrders, orderDir, ordersSummary, placeOrder, productionCommand, type ProductionOrder, publishLine, recoverInterrupted, saveOrder } from "../../src/lib/v3/orders/ProductionOrders";
+import { answerCategory, type CategoryResolution, categoryChoices, EXIT_CATEGORY_PENDING, listOrders, orderDir, ordersSummary, placeOrder, productionCommand, type ProductionOrder, publishLine, recoverInterrupted, saveOrder, waitForCategory } from "../../src/lib/v3/orders/ProductionOrders";
 import type { GateSummary } from "../../src/lib/v3/council/QualityGate";
 import { approvePublish } from "../../src/lib/v3/publish/PublishApproval";
 import { publishApproved } from "../../src/lib/v3/publish/PublishOrder";
@@ -50,6 +52,17 @@ async function makeOrder(paths: V3Paths, file: string, order: ProductionOrder): 
     child.on("error", () => resolve(1));
   });
   logFile.end();
+  // The production stopped before its script step: the category is unsure. The order waits for the owner's answer, it did not fail.
+  const resolutionFile = path.join(out, "kategori-cozumu.json");
+  if (code === EXIT_CATEGORY_PENDING && existsSync(resolutionFile)) {
+    const resolution = JSON.parse(await fs.readFile(resolutionFile, "utf8")) as CategoryResolution;
+    if (resolution.status === "unknown") {
+      waitForCategory(order, resolution);
+      await saveOrder(file, order);
+      console.log(`category-pending: ${order.id} — ${order.ozet}`);
+      return;
+    }
+  }
   const video = path.join(out, "final.mp4");
   const qc = existsSync(path.join(out, "QC.md")) ? await fs.readFile(path.join(out, "QC.md"), "utf8") : "";
   const delivery = /Teslim: (.+)/.exec(qc)?.[1] ?? "";
@@ -197,8 +210,22 @@ async function main() {
     const konu = arg("--konu");
     const donem = arg("--donem");
     if (!konu || !donem) throw new Error('Kullanım: yapim.ts siparis --konu "…" --donem "…"');
-    const order = await placeOrder(paths.workRoot, { konu, donem, ...(arg("--sure") ? { sure: arg("--sure")! } : {}), ...(arg("--dil") ? { dil: arg("--dil") as "tr" | "en" } : {}), ...(arg("--ton") ? { ton: arg("--ton")! } : {}), ...(arg("--dizi") ? { dizi: { ad: arg("--dizi")!, no: Number(arg("--dizi-no") ?? 1) } } : {}), kaynak: arg("--kaynak") ?? "owner" });
-    console.log(`sipariş alındı: ${order.id}`);
+    const order = await placeOrder(paths.workRoot, { konu, donem, ...(arg("--sure") ? { sure: arg("--sure")! } : {}), ...(arg("--dil") ? { dil: arg("--dil") as "tr" | "en" } : {}), ...(arg("--ton") ? { ton: arg("--ton")! } : {}), ...(arg("--dizi") ? { dizi: { ad: arg("--dizi")!, no: Number(arg("--dizi-no") ?? 1) } } : {}), ...(arg("--kategori") ? { category: arg("--kategori")! } : {}), kaynak: arg("--kaynak") ?? "owner", contentRoot: paths.contentRoot });
+    console.log(`sipariş alındı: ${order.id}${order.category ? ` (kategori: ${order.category})` : order.categoryGuess?.ask === false ? ` (kategori tahmini: ${order.categoryGuess.category})` : " (kategori araştırmadan sonra belli olacak; emin olamazsam soracağım)"}${order.adRisk ? ` — UYARI: sınırlı reklam: ${order.adRisk.reason}` : ""}`);
+    return;
+  }
+  if (cmd === "category") {
+    const id = process.argv[3];
+    const kategori = process.argv[4];
+    const all = await listOrders(paths.workRoot);
+    const hit = all.find((x) => x.order.id === id);
+    if (!hit || !kategori) {
+      for (const { order: o } of all.filter((x) => x.order.durum === "category-pending")) console.log(`${o.id}: ${o.categoryQuestion?.reason ?? ""} (öneri: ${o.categoryQuestion?.suggested ?? "yok"})`);
+      throw new Error(`Kullanım: yapim.ts category <sipariş id> <kategori> — kategori şunlardan biri: ${categoryChoices(paths.contentRoot).join(", ")}${id && !hit ? `; "${id}" siparişi bulunamadı` : ""}`);
+    }
+    answerCategory(hit.order, kategori, paths.contentRoot);
+    await saveOrder(hit.file, hit.order);
+    console.log(`kategori verildi: ${hit.order.id} → ${hit.order.category}; sipariş sıraya döndü`);
     return;
   }
   if (cmd === "durum") {
@@ -257,7 +284,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 30_000));
     }
   }
-  throw new Error("Kullanım: yapim.ts siparis | kuyruk | izle | durum | onayla <id> [--hemen] | yayinla");
+  throw new Error("Kullanım: yapim.ts siparis | category <id> <kategori> | kuyruk | izle | durum | onayla <id> [--hemen] | yayinla");
 }
 
 main().catch((e) => {

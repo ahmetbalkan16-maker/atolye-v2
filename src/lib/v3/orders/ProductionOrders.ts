@@ -2,6 +2,9 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { slotText } from "../publish/PublishCalendar";
 import type { GateSummary } from "../council/QualityGate";
+import { CATEGORY_UNKNOWN, kategoriListesi, secKategori, validateCategory } from "../research/CategorySelector";
+import { type AdRiskLevel, adGate } from "./AdRisk";
+import { resolveV3Paths } from "../V3Paths";
 
 /**
  * Video production orders — the door between AYAS (the manager) and Atölye V3. An order is a JSON file in runtime
@@ -9,7 +12,34 @@ import type { GateSummary } from "../council/QualityGate";
  * process — the live server never starts a production) makes it and writes the delivery back. Append-only in spirit:
  * an order's file is only ever updated with its own progress.
  */
-export type OrderState = "bekliyor" | "calisiyor" | "teslim" | "uyariyla_teslim" | "hata";
+export type OrderState = "bekliyor" | "calisiyor" | "teslim" | "uyariyla_teslim" | "hata" | "category-pending";
+
+/**
+ * The exit code with which `atolye-v3.ts uret` stops before the script step when it cannot tell the topic's category
+ * (kategori-cozumu.json then reads `status: "unknown"`); the queue runner turns it into the order state
+ * "category-pending" instead of "hata" (owner decision, 30 Nov 2026: AYAS asks, the order waits).
+ */
+export const EXIT_CATEGORY_PENDING = 3;
+
+/** The question a waiting order carries: the suggestion, why, and the runner-up (machine-readable). */
+export interface CategoryQuestion {
+  readonly suggested?: string;
+  readonly runnerUp?: string;
+  readonly confidence: number;
+  readonly reason: string;
+  readonly at: string;
+}
+
+/** What `atolye-v3.ts` and `senaryo-yaz.ts` write to kategori-cozumu.json (a pre-3-Dec file has no `status`). */
+export interface CategoryResolution {
+  readonly status?: "known" | "unknown";
+  readonly kategori?: string;
+  readonly guven: number;
+  readonly gerekce: string;
+  readonly onerilen?: string;
+  readonly runnerUp?: string;
+  readonly adRisk?: AdRiskLevel;
+}
 
 /** The production steps in order (scripts/atolye-v3.ts runs them; a resumed order starts after the last one done). */
 export const PRODUCTION_STEPS = ["senaryo", "gardirop", "ses", "senkron", "gorsel", "render", "kapak", "miks", "birlestir"] as const;
@@ -32,6 +62,17 @@ export interface ProductionOrder {
   readonly kaynak: string;
   /** An episode of a series ("Fatih 06"): its writer is told what the series' earlier episodes told. */
   readonly dizi?: { readonly ad: string; readonly no: number };
+  /**
+   * The category the owner chose (--kategori, or the answer to a waiting order): the production gets it as `--kategori`
+   * and the selector is not asked. Absent: the selector decides from the topic and its research.
+   */
+  category?: string;
+  /** The selector's guess from the topic alone when the order was placed (informational; the production decides with its research). */
+  readonly categoryGuess?: { readonly category: string; readonly confidence: number; readonly ask: boolean; readonly reason: string };
+  /** Present while the state is "category-pending": what AYAS asks the owner. */
+  categoryQuestion?: CategoryQuestion;
+  /** A topic the monetization gate let through with limited ads (AdRisk "limited"): said to the owner, kept on the order. */
+  readonly adRisk?: { readonly level: AdRiskLevel; readonly reason: string };
   readonly olusturuldu: string;
   durum: OrderState;
   baslangic?: string;
@@ -146,6 +187,7 @@ export function productionCommand(repoRoot: string, order: ProductionOrder, out:
       path.join(repoRoot, "scripts", "atolye-v3.ts"),
       "uret", "--konu", order.konu, "--donem", order.donem, "--sure", order.sure, "--dil", order.dil, "--ton", order.ton, "--saglayici", provider, "--cikti", out,
       ...(order.dizi ? ["--dizi", order.dizi.ad, "--dizi-no", String(order.dizi.no)] : []),
+      ...(order.category ? ["--kategori", order.category] : []),
       // A retouch round always names its step: without --from-step every file of the round before counts as done.
       ...(order.devamAdimi && (order.devamAdimi !== "senaryo" || (order.rotusTuru ?? 0) > 0) ? ["--from-step", order.devamAdimi] : []),
       ...(order.rotusTuru && order.rotusTuru > 0 ? ["--rotus-turu", String(order.rotusTuru)] : []),
@@ -183,6 +225,7 @@ export function orderProgress(order: ProductionOrder, log: string, now = new Dat
   const repairs = [...log.matchAll(/^⚕ onarım beyni \[([a-z]+), deneme (\d+)\]: (.+)$/gm)];
   const name = (s: string) => STEP_NAMES[s as ProductionStep] ?? s;
   const head = `"${order.konu}" (${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")})`;
+  if (order.durum === "category-pending") return `${head} kategori cevabı bekliyor. ${categoryQuestionText(order)}`;
   if (order.durum === "bekliyor") return `${head} sırada${order.devamAdimi ? `; ${name(order.devamAdimi)} adımından devam edecek` : ""}`;
   if (order.durum === "calisiyor") {
     const current = PRODUCTION_STEPS[Math.min(done.length ? PRODUCTION_STEPS.indexOf(done[done.length - 1]!) + 1 : 0, PRODUCTION_STEPS.length - 1)]!;
@@ -227,13 +270,23 @@ function slug(text: string): string {
  */
 export const MAX_ORDER_TOPIC = 600;
 
-export async function placeOrder(workRoot: string, o: { konu: string; donem: string; sure?: string; dil?: "tr" | "en"; ton?: string; kaynak?: string; dizi?: { ad: string; no: number } }, now = new Date()): Promise<ProductionOrder> {
+/**
+ * Places an order. Two checks at the door (3 Dec 2026 audit): the monetization gate (a "forbidden" topic throws
+ * AdRiskRefused and no file is written, whoever asks), and the category — a `category` the owner gives must name a
+ * recipe (an unknown one throws), otherwise the selector's guess from the topic alone is kept on the order. The guess
+ * never blocks here: the production asks again with its research and stops there when it is still unsure.
+ */
+export async function placeOrder(workRoot: string, o: { konu: string; donem: string; sure?: string; dil?: "tr" | "en"; ton?: string; kaynak?: string; dizi?: { ad: string; no: number }; category?: string; contentRoot?: string }, now = new Date()): Promise<ProductionOrder> {
   const konu = o.konu.trim().replace(/\s+/g, " ");
   if (konu.length > MAX_ORDER_TOPIC) throw new Error(`V3_ORDER_TOPIC_TOO_LONG: konu ${konu.length} karakter, en çok ${MAX_ORDER_TOPIC} — kısaltıp yeniden ver (kesilirse sonu kaybolur)`);
+  const contentRoot = o.contentRoot ?? resolveV3Paths().contentRoot;
+  const risk = adGate(konu, undefined, contentRoot);
+  const category = o.category?.trim() ? validateCategory(contentRoot, o.category.trim()) : undefined;
+  const guess = category ? undefined : secKategori(konu, o.donem, undefined, contentRoot);
   const dir = orderDir(workRoot);
   await fs.mkdir(dir, { recursive: true });
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
-  const order: ProductionOrder = { id: `${stamp}-${slug(konu)}`, konu, donem: o.donem.trim().slice(0, 120), sure: o.sure ?? DEFAULT_ORDER_LENGTH, dil: o.dil ?? "en", ton: o.ton ?? "mizahi", kaynak: o.kaynak ?? "owner", ...(o.dizi?.ad.trim() ? { dizi: { ad: o.dizi.ad.trim().slice(0, 40), no: Math.max(1, Math.min(99, Math.round(o.dizi.no))) } } : {}), olusturuldu: now.toISOString(), durum: "bekliyor" };
+  const order: ProductionOrder = { id: `${stamp}-${slug(konu)}`, konu, donem: o.donem.trim().slice(0, 120), sure: o.sure ?? DEFAULT_ORDER_LENGTH, dil: o.dil ?? "en", ton: o.ton ?? "mizahi", kaynak: o.kaynak ?? "owner", ...(category ? { category } : {}), ...(guess ? { categoryGuess: { category: guess.kategori, confidence: guess.guven, ask: guess.ask, reason: guess.gerekce } } : {}), ...(risk.level === "limited" ? { adRisk: { level: risk.level, reason: risk.reason } } : {}), ...(o.dizi?.ad.trim() ? { dizi: { ad: o.dizi.ad.trim().slice(0, 40), no: Math.max(1, Math.min(99, Math.round(o.dizi.no))) } } : {}), olusturuldu: now.toISOString(), durum: "bekliyor" };
   const file = path.join(dir, `${order.id}.json`);
   if (existsSync(file)) throw new Error(`V3_ORDER_EXISTS: ${order.id}`);
   await fs.writeFile(file, `${JSON.stringify(order, null, 2)}\n`);
@@ -265,6 +318,47 @@ export async function saveOrder(file: string, order: ProductionOrder): Promise<v
 export function ordersSummary(orders: readonly ProductionOrder[]): string {
   if (!orders.length) return "Atölye'de bekleyen ya da yapılan video siparişi yok.";
   const recent = [...orders].sort((a, b) => b.olusturuldu.localeCompare(a.olusturuldu)).slice(0, 4);
-  const word: Readonly<Record<OrderState, string>> = { bekliyor: "sırada", calisiyor: "yapılıyor", teslim: "teslim edildi", uyariyla_teslim: "uyarıyla teslim edildi", hata: "durdu" };
+  const word: Readonly<Record<OrderState, string>> = { bekliyor: "sırada", calisiyor: "yapılıyor", teslim: "teslim edildi", uyariyla_teslim: "uyarıyla teslim edildi", hata: "durdu", "category-pending": "kategori cevabı bekliyor" };
   return recent.map((o) => `"${o.konu}" ${word[o.durum]}${o.video && (o.durum === "teslim" || o.durum === "uyariyla_teslim") ? ` (${o.video})` : ""}`).join("; ") + ".";
+}
+
+/** The order's category question in the owner's words, with the way to answer it. */
+export function categoryQuestionText(order: ProductionOrder, categories: readonly string[] = categoryChoices()): string {
+  const q = order.categoryQuestion;
+  if (!q) return "Kategori sorusu kayıtlı değil.";
+  const suggestion = q.suggested && q.suggested !== CATEGORY_UNKNOWN ? `Önerim: ${q.suggested}${q.runnerUp ? `, ikinci aday: ${q.runnerUp}` : ""}.` : "Hiçbir kategoriye uymadı, öneri yok.";
+  return `Konunun kategorisinden emin olamadım (${q.reason.slice(0, 220)}) ${suggestion} Cevap için: yapim.ts category ${order.id} <kategori>${categories.length ? ` (${categories.join(" | ")})` : ""}`;
+}
+
+/**
+ * The production stopped before its script step because the category is unsure (EXIT_CATEGORY_PENDING): the order
+ * waits for the owner's answer instead of being reported as a failure, and carries the question.
+ */
+export function waitForCategory(order: ProductionOrder, resolution: CategoryResolution, now = new Date()): void {
+  const question: CategoryQuestion = {
+    ...(resolution.onerilen ? { suggested: resolution.onerilen } : {}),
+    ...(resolution.runnerUp ? { runnerUp: resolution.runnerUp } : {}),
+    confidence: resolution.guven,
+    reason: resolution.gerekce,
+    at: now.toISOString(),
+  };
+  Object.assign(order, { durum: "category-pending", categoryQuestion: question, ozet: `kategori cevabı bekleniyor (öneri: ${resolution.onerilen ?? "yok"}); yapim.ts category ${order.id} <kategori>` });
+}
+
+/**
+ * The owner's answer: the category must name a recipe (an unknown one throws), and only an order that has not started
+ * (waiting for its category, or still queued) takes it. The order then waits in the queue again and the production
+ * is started with `--kategori`.
+ */
+export function answerCategory(order: ProductionOrder, category: string, contentRoot: string = resolveV3Paths().contentRoot): void {
+  const id = validateCategory(contentRoot, category.trim());
+  if (order.durum !== "category-pending" && order.durum !== "bekliyor") throw new Error(`V3_ORDER_CATEGORY_LOCKED: "${order.id}" siparişi ${order.durum} durumunda; kategori yalnız başlamamış sipariş için verilir`);
+  order.category = id;
+  delete order.categoryQuestion;
+  Object.assign(order, { durum: "bekliyor", ozet: `kategori ${id} olarak verildi; sırada` });
+}
+
+/** The categories an owner may answer with (the recipes' ids). */
+export function categoryChoices(contentRoot: string = resolveV3Paths().contentRoot): readonly string[] {
+  return kategoriListesi(contentRoot);
 }

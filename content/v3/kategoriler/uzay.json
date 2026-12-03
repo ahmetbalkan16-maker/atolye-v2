@@ -2,8 +2,17 @@
   "$schema": "../tarif.schema.json",
   "id": "uzay",
   "tanim": "Uzay tarihi: roket, gezegen, misyon. Gerçek uzay görüntüsüyle açılır.",
-  "ornekKonular": ["Apollo 13", "Voyager", "Ayassa ilk ayak izi"],
-  "tanimaIpuclari": ["uzay", "roket", "gezegen", "misyon", "NASA", "uydu", "astronaut"],
+  "ornekKonular": ["Apollo 13", "Voyager", "Ay'a ilk ayak izi"],
+  "tanimaIpuclari": [
+    "uzay", "roket", "gezegen", "misyon", "NASA", "uydu", "astronot", "kozmonot", "yörünge", "galaksi",
+    "teleskop", "apollo", "sputnik", "uzay mekiği", "ay'a iniş", "uzay yarışı"
+  ],
+  "keywordsEn": [
+    "space", "rocket", "planet", "planetary", "space mission", "NASA", "satellite", "astronaut",
+    "cosmonaut", "orbit", "galaxy", "telescope", "apollo", "sputnik", "moon landing", "space shuttle",
+    "challenger", "hubble", "spacecraft", "mars rover"
+  ],
+  "adRisk": {"default":"safe","caution":"Uzay tarihi tam reklam alır; mürettebat kayıpları istismarsız anlatılır."},
   "acilis": {
     "tur": "ikon-resim",
     "ilkSatirMin": 1,

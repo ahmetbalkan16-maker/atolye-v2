@@ -16,7 +16,7 @@ import { OpenAIProvider } from "../../src/lib/ai/providers/OpenAIProvider";
 import { costumesRoot, packCatalog } from "../../src/lib/v3/costumes/CostumePackLoader";
 import { EPISODE_TONES, type EpisodeTone } from "../../src/lib/v3/episode/EpisodeTypes";
 import { type ScriptOutcome, writeScript } from "../../src/lib/v3/script/ScriptEngine";
-import { secKategori, kategoriListesi, kategoriYukle, KATEGORI_GUVEN_ESIGI } from "../../src/lib/v3/research/CategorySelector";
+import { CategoryUnsure, kategoriYukle, secKategori } from "../../src/lib/v3/research/CategorySelector";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../../src/lib/v3/script/ScriptPrompts";
 import { V3Budget, type V3ModelChoice } from "../../src/lib/v3/script/V3Budget";
 import { coolGpuProvider, V3_OLLAMA_THERMAL } from "../../src/lib/v3/util/Gpu";
@@ -118,15 +118,12 @@ async function main() {
   // Kategori seçici (owner plan, 30 Kas 2026): --kategori verilmişse doğrudan, yoksa konu çözümü ile eşleştirilir.
   const kategoriSecim = arg("--kategori");
   const kategoriSecimi = secKategori(konu, donem, kategoriSecim, paths.contentRoot);
-  if (kategoriSecimi.guven < KATEGORI_GUVEN_ESIGI && !kategoriSecim) {
-    console.log(`Kategori güven düşük (${kategoriSecimi.guven.toFixed(2)}): ${kategoriSecimi.gerekce}; öneri: ${kategoriSecimi.onerilenKategori}`);
-  }
-  await fs.writeFile(path.join(outDir, "kategori-cozumu.json"), `${JSON.stringify({ kategori: kategoriSecimi.kategori, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori }, null, 2)}\n`);
+  await fs.writeFile(path.join(outDir, "kategori-cozumu.json"), `${JSON.stringify({ status: kategoriSecimi.ask ? "unknown" : "known", kategori: kategoriSecimi.kategori, guven: kategoriSecimi.guven, gerekce: kategoriSecimi.gerekce, onerilen: kategoriSecimi.onerilenKategori, runnerUp: kategoriSecimi.runnerUp }, null, 2)}\n`);
+  // Unsure: stop before a model is called; the owner gives --kategori (3 Dec 2026: this used to log and write a war script).
+  if (kategoriSecimi.ask) throw new CategoryUnsure(kategoriSecimi);
 
   const kategoriId = kategoriSecimi.kategori;
-  const kategoriTarifi = kategoriId !== "tarif.schema" && kategoriListesi(paths.contentRoot).includes(kategoriId)
-    ? kategoriYukle(paths.contentRoot, kategoriId)
-    : undefined;
+  const kategoriTarifi = kategoriYukle(paths.contentRoot, kategoriId);
   const brief: ScriptBrief = { konu, donem, hedefSureSn: seconds(arg("--sure") ?? "90"), ton, dil, ...(bank ? { kaynakBankasi: bank } : {}), kategori: kategoriId, ...(kategoriTarifi ? { kategoriTarifi } : {}) };
 
   const t0 = Date.now();

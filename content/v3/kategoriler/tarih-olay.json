@@ -2,8 +2,17 @@
   "$schema": "../tarif.schema.json",
   "id": "tarih-olay",
   "tanim": "Tek bir tarihsel an veya olay: kişi, soygun, dolandiricilik, keisf. Sahne odakli, harita sadece yolculuk icin kullanilir.",
-  "ornekKonular": ["Eyfel satisi", "Caesar korsanlar", "Zanzibar", "Taranto", "Katip Celebi keşfi"],
-  "tanimaIpuclari": ["tek an", "kişi", "soygun", "dolandiricilik", "keşif", "sahne", "an", "olay"],
+  "ornekKonular": ["Eyfel satisi", "Eyfel Kulesi satışı", "Caesar korsanlar", "Zanzibar", "Taranto", "Katip Çelebi keşfi"],
+  "tanimaIpuclari": [
+    "soygun", "dolandırıcılık", "dolandırıcı", "hırsızlık", "korsan*", "kaçış", "firar", "esir",
+    "gemi kazası", "titanik", "eyfel", "kâşif*", "kaşif*", "kayboluş", "isyan gemisi"
+  ],
+  "keywordsEn": [
+    "heist", "robbery", "scam", "swindl*", "con artist", "con man", "fraud", "hoax", "pirate*",
+    "kidnap*", "jailbreak", "shipwreck", "titanic", "eiffel", "expedition", "mutiny", "disappearance",
+    "explorer*"
+  ],
+  "adRisk": {"default":"safe","caution":"Suç belgeselleri (soygun, dolandırıcılık) ve felaketlerin istismarsız anlatımı tam reklam alır; kurban şakası ve grafik ölüm anlatımı sınırlıdır."},
   "acilis": {
     "tur": "ikon-resim",
     "ilkSatirMin": 1,

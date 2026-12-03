@@ -6,6 +6,8 @@ import { loadKnowledge, recallKnowledge } from "@/lib/ayas/research/AyasSharedKn
 import { ayasScopeEnabled } from "@/lib/v3/council/DevQueue";
 import { placeStudyRequest } from "@/lib/v3/council/ReferenceStore";
 import { MAX_OPEN_REQUESTS, requestDevelopment } from "@/lib/v3/council/SelfImprovement";
+import { AdRiskRefused } from "@/lib/v3/orders/AdRisk";
+import { CATEGORY_UNKNOWN } from "@/lib/v3/research/CategorySelector";
 import { listOrders, orderProgress, ordersSummary, placeOrder, type ProductionOrder, publishLine, saveOrder } from "@/lib/v3/orders/ProductionOrders";
 import { approvePublish, awaitingApproval } from "@/lib/v3/publish/PublishApproval";
 import { slotText, videoKind } from "@/lib/v3/publish/PublishCalendar";
@@ -307,7 +309,22 @@ export async function answerAyasVideoIntent(intent: AyasVideoIntent, workRoot = 
     for (const url of [...new Set(intent.urls)].slice(0, 5)) placed.push((await placeStudyRequest(workRoot, url, "ayas")).url);
     return `${placed.length > 1 ? `${placed.length} videoyu` : "Videoyu"} inceleme listesine aldım (${placed.join(", ")}). Atölye'de sipariş yokken beyinler altyazısını ve seçilmiş karelerini inceleyip temposunu ölçecek, derslerini kendi hafızalarına yazacak; videonun hiçbir parçası kullanılmaz, indirilen dosyalar ölçümden sonra silinir. Sonucu "beyinler ne öğrendi" diye sorabilir ya da Gelişim Merkezi'nde görebilirsin.`;
   }
-  const order = await placeOrder(workRoot, { konu: intent.konu, donem: intent.donem, dil: intent.dil, ...(intent.sure ? { sure: intent.sure } : {}), kaynak: "ayas" });
+  // The monetization gate (owner, 30 Nov 2026): a topic that cannot earn is not ordered, even at the owner's word; AYAS says why and offers two safe topics.
+  let order: ProductionOrder;
+  try {
+    order = await placeOrder(workRoot, { konu: intent.konu, donem: intent.donem, dil: intent.dil, ...(intent.sure ? { sure: intent.sure } : {}), kaynak: "ayas" });
+  } catch (e) {
+    if (e instanceof AdRiskRefused) return e.ownerText;
+    throw e;
+  }
   const waiting = (await listOrders(workRoot)).filter((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor").length;
-  return `Siparişi aldım: "${order.konu}" (${order.dil === "en" ? "İngilizce" : "Türkçe"}, ${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")}). Atölye stüdyosunda araştırma, kurgu, kostüm, ortam, ses ve kalite beyinleri sırayla çalışacak; video bitince kalite beyni teslim edecek.${waiting > 1 ? ` Sırada ${waiting - 1} sipariş daha var.` : ""} Durumunu "video durumu" diye sorabilirsin.`;
+  return `Siparişi aldım: "${order.konu}" (${order.dil === "en" ? "İngilizce" : "Türkçe"}, ${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")}). Atölye stüdyosunda araştırma, kurgu, kostüm, ortam, ses ve kalite beyinleri sırayla çalışacak; video bitince kalite beyni teslim edecek.${waiting > 1 ? ` Sırada ${waiting - 1} sipariş daha var.` : ""} Durumunu "video durumu" diye sorabilirsin.${categoryLine(order)}${order.adRisk ? ` Dikkat: bu konuda YouTube reklamı kısıtlayabilir (${order.adRisk.reason}); ton ciddi tutulur, grafik görüntü ve kanlı kapak olmaz.` : ""}`;
+}
+
+/** What AYAS says about the category at the door: the guess when sure, the promise to ask when not (the production asks again with its research). */
+function categoryLine(order: ProductionOrder): string {
+  if (order.category) return ` Kategori: ${order.category}.`;
+  const guess = order.categoryGuess;
+  if (guess && !guess.ask) return ` Kategori tahminim: ${guess.category} (güven ${guess.confidence.toFixed(2)}); yanlışsa araştırmadan önce söyle.`;
+  return ` Konunun kategorisinden emin değilim${guess && guess.category !== CATEGORY_UNKNOWN ? ` (öneri: ${guess.category})` : ""}; araştırmadan sonra hâlâ emin olamazsam üretimi başlatmadan önce sana soracağım.`;
 }

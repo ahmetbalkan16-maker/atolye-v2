@@ -160,3 +160,12 @@ Short başarısız sayılır). Her üretimin başında beyinlerin hafızasına y
    - **Kırmızı çizgi:** gerçek kurbanlarla (ölüler, felaket mağdurları, soykırım) şaka yapılmaz; mizah failin
      kibrine ya da durumun absürtlüğüne yönelir. Süren savaşlar ve güncel siyaset: ton ciddi, dağıtım riski uyarısı
      (bkz. Iran Short).
+
+## Durum notu — kategori seçici ve sipariş kapısı (3 Ara 2026)
+
+Yapıldı (`claude/kat-secici`): seçici tam kelime, Türkçe + İngilizce eşleşir (`tanimaIpuclari` + `keywordsEn`), eşleşme yoksa
+`unknown` (savaşa düşmez), geçersiz `--kategori` hata verir, güven eşiğin altındaysa üretim senaryodan önce çıkış koduyla
+(3) durur ve sipariş `category-pending` bekler (`yapim.ts category <id> <kategori>` ile cevaplanır). Para kazanma kapısı:
+`src/lib/v3/orders/AdRisk.ts` + `content/v3/ad-risk.json`; `forbidden` konu sipariş olarak açılmaz (geçersiz kılma yok),
+`limited` açılır ve sahibe söylenir. Kanıt: `scripts/smoke-v3-kategori-siparis.ts`. Kalan: Short uyum denetimi, YouTube
+kontrolü ve depo tekrarını önleme (yukarıdaki tablonun diğer satırları).

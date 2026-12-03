@@ -2,8 +2,18 @@
   "$schema": "../tarif.schema.json",
   "id": "bilim",
   "tanim": "Bilim tarihi: keşif, icat, felaket. Sonuç görüntüsü + soru ile açılır.",
-  "ornekKonular": ["penisilin", "Çernobil", "Ayrica geçmiş bilim"],
-  "tanimaIpuclari": ["bilim", "keşif", "icat", "laboratuvar", "şema", "deney", "araştırma"],
+  "ornekKonular": ["penisilin", "Çernobil", "çiçek aşısı"],
+  "tanimaIpuclari": [
+    "bilim", "bilimsel", "keşif", "icat", "laboratuvar", "deney", "nükleer", "atom", "radyasyon", "aşı",
+    "antibiyotik", "salgın", "fizik", "kimya", "biyoloji", "tıp", "bilimsel devrim", "reaktör", "manhattan projesi"
+  ],
+  "keywordsEn": [
+    "science", "scientific", "discovery", "invention", "experiment", "laboratory", "nuclear", "atomic",
+    "radiation", "vaccine", "vaccination", "antibiotic*", "epidemic", "pandemic", "physics", "chemistry",
+    "biology", "medicine", "scientist*", "reactor", "genetic*", "chernobyl", "manhattan project",
+    "scientific revolution"
+  ],
+  "adRisk": {"default":"safe","caution":"Bilim ve icat tam reklam alır; grafik hastalık/yara görüntüsü ve sağlık yanlış bilgisi kaçınılır."},
   "acilis": {
     "tur": "sahne",
     "ilkSatirMin": 1,
