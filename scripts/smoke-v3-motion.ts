@@ -1484,6 +1484,27 @@ async function main() {
     assert.ok(view.includes("...wordBoxes.filter(") && view.includes("underWords(text, size, cx, cy)") && view.includes("underWords(t.label, size, at.x, at.y)"), "labels avoid the words; names (nameShown, states) give way");
   });
 
+  await scenario("AC a cloak trails the walk (proposal 4 Dec 2026, loose clothing moves by inertia, not only by pose): still at rest, streams behind a walk, lags the start, swings on past the stop, smooth, a pure function of the frame, drawn skewed only while it moves", async () => {
+    const at = (f: number) => performerState(performer, f, FPS);
+    // The default performer walks 280–340 (right, 0.3 → 0.55); nothing moves before it.
+    assert.equal(at(100).capeSwing, undefined, "a standing figure's cloak hangs still");
+    assert.equal(performerState({ ...performer, moves: [] }, 320, FPS).capeSwing, undefined, "no move, no simulation");
+    assert.equal(performerState({ ...performer, seated: true }, 320, FPS).capeSwing, undefined, "a seated figure's cloak hangs still");
+    const swing = Array.from({ length: FRAMES }, (_, f) => at(f).capeSwing ?? 0);
+    assert.ok(swing[320]! < -3, `cloak does not stream behind the walk: ${swing[320]!.toFixed(2)}`);
+    assert.ok(Math.abs(swing[281]!) < Math.abs(swing[320]!), "cloak does not lag the start of the walk");
+    assert.ok(Math.max(...swing.slice(342, 380)) > 0.3, "cloak does not swing on past the stop (inertia)");
+    assert.ok(Math.abs(swing[415]!) < 0.5, `cloak does not settle after the walk: ${swing[415]!.toFixed(2)}`);
+    assert.ok(Math.min(...swing) >= -14.5, "cloak streams more than its limit");
+    assert.ok(metrics(swing).accel <= 2.5, `cloak jolts: acceleration ${metrics(swing).accel.toFixed(2)}`);
+    for (const f of [399, 7, 222, 321, 341]) assert.equal(at(f).capeSwing, states[f]!.capeSwing, `frame ${f} of the cloak depends on the order frames are rendered in`);
+    // Drawn: the cloak's back is skewed only while it has a swing.
+    const { CapeBack } = (await import("../remotion-v3/src/character/Garments")) as { CapeBack: (p: { color: string; seated: boolean; swing?: number }) => unknown };
+    const still = renderToStaticMarkup(createElement(CapeBack as never, { color: "#a02020", seated: false }));
+    const moving = renderToStaticMarkup(createElement(CapeBack as never, { color: "#a02020", seated: false, swing: -9 }));
+    assert.ok(!still.includes("skewX") && moving.includes("skewX(-9.00)"), "CapeBack skews by the swing and only by it");
+  });
+
   console.log(`V3 motion smoke: PASS (${scenarios} scenarios)`);
 }
 
