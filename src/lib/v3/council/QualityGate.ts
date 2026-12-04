@@ -252,6 +252,8 @@ const ROW_RULES: readonly RowRule[] = [
   // Told moves shown on their own line (owner, 27 Nov 2026: "anlatılanla senkronize; aynı anda değil, anlatılana göre").
   { test: /^Anlatım–harita senkronu:/, stage: "sahneler", area: "harita", weight: 3 },
   // Stock AI phrasing in the narration (owner goal 30 Nov 2026, SlopCheck): a small deduction in the story area, never a blocker.
+  // A counter card that says the opposite of its line (ScriptDataCheck.cardContradictions; tulip Short, 4 Dec 2026): a wrong number on screen.
+  { test: /^Kart–anlatım tutarlılığı:/, stage: "senaryo", area: "dogruluk", weight: 2 },
   { test: /^Yapay zekâ kalıpları:/, stage: "senaryo", area: "hikaye", weight: 1 },
   { test: /^Soru başlık:/, stage: "senaryo", area: "tutma" },
   { test: /^Uzun video açılışı:/, stage: "senaryo", area: "kanca", weight: 3 },
