@@ -2,6 +2,12 @@ import React from "react";
 import type { V3CharacterStyle, V3Costume, V3Garment } from "../../../src/lib/v3/render/RenderPlanTypes";
 import { HIP_X, HIP_Y, INK, INK_W, type Point, type Pose, SHIN, solveLimb, THIGH } from "./rig";
 
+/** Relative brightness 0..1 of a #rrggbb colour. */
+export function luminance(hex: string): number {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+}
+
 export function shade(hex: string, amount: number): string {
   const n = parseInt(hex.replace("#", ""), 16);
   const f = (c: number) => Math.max(0, Math.min(255, Math.round(amount < 0 ? c * (1 + amount) : c + (255 - c) * amount)));
@@ -245,7 +251,9 @@ export function GarmentBody({ costume, style, seated }: { costume: V3Costume; st
 export function Legs({ costume, pose, style, seated }: { costume: V3Costume; pose: Pose; style: V3CharacterStyle; seated: boolean }) {
   const robe = isRobe(costume.garment) && style === "kukla" && !seated;
   // Tailored garments have trousers of their own colour (second); older ones show hose or leggings (inner).
-  const trouser = ["ceket", "uniforma", "takim"].includes(costume.garment) ? costume.colors.second : costume.colors.inner;
+  // A near-white lining read as white sticks under a tunic (4 Dec 2026): light hose take a dark tone of the garment.
+  const hose = luminance(costume.colors.inner) > 0.72 ? shade(costume.colors.main, -0.5) : costume.colors.inner;
+  const trouser = ["ceket", "uniforma", "takim"].includes(costume.garment) ? costume.colors.second : style === "kukla" ? hose : costume.colors.inner;
   const limbs = ([[-1, pose.legBack, pose.liftBack], [1, pose.legFront, pose.liftFront]] as const).map(([side, angles, lift]) => {
     const j = solveLimb({ x: side * HIP_X, y: HIP_Y }, angles, [THIGH, SHIN], side);
     return { side, j, foot: { x: j.end.x, y: Math.min(0, j.end.y - lift) } };
