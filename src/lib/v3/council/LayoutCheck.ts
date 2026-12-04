@@ -25,6 +25,18 @@ export interface LayoutFault {
   readonly ayrinti: string;
 }
 
+/** The hook of a video: the first seconds a viewer decides in. */
+export const HOOK_S = 3;
+/** Text printed over text this long anywhere is unreadable, not a blink. */
+export const BLOCKING_OVERLAP_S = 1.5;
+/**
+ * The layout faults that keep a video off YouTube (owner, 4 Dec 2026, the tulip Short whose question title was drawn
+ * twice for its first 2.6 s and was delivered anyway: "böyle hatalar istemiyorum"): text over text in the hook, or text
+ * over text that lasts. A cut edge stays a score fault.
+ */
+export const blockingLayoutFaults = (faults: readonly LayoutFault[]): LayoutFault[] =>
+  faults.filter((x) => x.tur === "ustuste" && (x.from < HOOK_S || x.to - x.from >= BLOCKING_OVERLAP_S));
+
 /** A box sticking out of the frame by less than this (a stroke, a shadow, a spring's last wobble) is not cut. */
 export const EDGE_TOLERANCE_PX = 6;
 /** Two boxes overlapping by this share of the smaller one print one over the other. */
@@ -32,7 +44,7 @@ export const OVERLAP_SHARE = 0.12;
 /** A fault seen on fewer consecutive probes (half a second apart) is a passing move, not a fault. */
 export const MIN_PROBES = 2;
 
-/** Over the whole dimmed picture: while one is on screen, only it is judged. */
+/** Over the whole dimmed picture: while one is on screen, only it is judged (its boxes against the frame edge and against each other). */
 const COVERS: ReadonlySet<V3LayoutKind> = new Set(["kart", "kapak"]);
 
 const KIND_TR: Readonly<Record<V3LayoutKind, string>> = {
@@ -92,7 +104,8 @@ export function layoutFaults(file: LayoutFile, skip?: (frame: number) => boolean
       const sides = Object.entries(cutSides(b, file.width, file.height));
       if (sides.length) note(`kenar|${b.tur}|${b.ad}`, f.kare, "kenar", `${named(b)} ${sides.map(([s, px]) => `${SIDE_TR[s as keyof typeof SIDE_TR]} kenarda kesik (${Math.round(px!)} px dışarıda)`).join(", ")}`);
     }
-    if (covered) continue;
+    // Under a card only the card's own lettering is judged — but its boxes are still judged against each other: the tulip
+    // Short's "Semper Augustus, 1637" and "10,000 guilders" printed 86 px over each other and this check skipped the frame.
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
         const [a, b] = [boxes[i]!, boxes[j]!].sort((x, y) => `${x.tur}${x.ad}`.localeCompare(`${y.tur}${y.ad}`)) as [V3LayoutBox, V3LayoutBox];

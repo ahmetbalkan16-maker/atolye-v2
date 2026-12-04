@@ -96,7 +96,23 @@ function hillPath(W: number, H: number, top: number, bottom: number, bumps: numb
   return `${d} L${W * 1.1} ${H} Z`;
 }
 
-function Sky({ p, spec, W, H, frame, seed }: { p: Palette; spec: V3DrawnSet; W: number; H: number; frame: number; seed: number }) {
+/** How far a cloud's top bump stands above its centre line, as a share of its width (the highest ellipse: 0.13 + 0.2). */
+const CLOUD_RISE = 0.33;
+
+/** How far under the top of what the camera shows a sky thing fades in, px of the set (a cloud cut flat by the frame's edge never shows). */
+const SKY_EDGE_FADE = 60;
+
+/**
+ * 0..1: how much of a sky thing whose top edge is at `top` is kept when the camera's frame starts at `skyTop` (set px).
+ * The tulip Short's closing garden (4 Dec 2026): the camera, pushed in on a speaker, showed the sky only from 24 % of the
+ * set's height down, and every cloud and the sun above that line was cut flat at the frame's top — "half white ellipses".
+ * A thing is drawn whole or, near the edge, fading out; never cut. Pure and continuous in `skyTop` (a moving camera never pops).
+ */
+export function skyEdgeFade(top: number, skyTop: number): number {
+  return Math.min(1, Math.max(0, (top - skyTop) / SKY_EDGE_FADE));
+}
+
+function Sky({ p, spec, W, H, frame, seed, skyTop = 0 }: { p: Palette; spec: V3DrawnSet; W: number; H: number; frame: number; seed: number; skyTop?: number }) {
   const r = rng(seed + 11);
   const night = spec.zaman === "gece";
   const stars = night ? Array.from({ length: 70 }, () => ({ x: r() * W, y: r() * H * 0.5, s: 1 + r() * 2.4, ph: r() * 6.28 })) : [];
@@ -123,13 +139,15 @@ function Sky({ p, spec, W, H, frame, seed }: { p: Palette; spec: V3DrawnSet; W: 
       {night ? (
         <g>
           <circle cx={W * 0.8} cy={H * 0.16} r={150} fill="url(#ds-moon)" />
-          <circle cx={W * 0.8} cy={H * 0.16} r={52} fill="#fdf3cf" {...outline(4)} />
-          <circle cx={W * 0.8 + 16} cy={H * 0.16 - 10} r={10} fill="#ebddb0" />
-          <circle cx={W * 0.8 - 18} cy={H * 0.16 + 14} r={7} fill="#ebddb0" />
+          <g opacity={skyEdgeFade(H * 0.16 - 52, skyTop)}>
+            <circle cx={W * 0.8} cy={H * 0.16} r={52} fill="#fdf3cf" {...outline(4)} />
+            <circle cx={W * 0.8 + 16} cy={H * 0.16 - 10} r={10} fill="#ebddb0" />
+            <circle cx={W * 0.8 - 18} cy={H * 0.16 + 14} r={7} fill="#ebddb0" />
+          </g>
         </g>
       ) : spec.hava !== "yagmur" && spec.hava !== "bulutlu" ? (
         <g>
-          <circle cx={W * sunX} cy={H * (spec.zaman === "gun" ? 0.15 : 0.4)} r={spec.zaman === "gun" ? 70 : 95} fill={spec.zaman === "gun" ? "#fff3b0" : "#ffd27a"} opacity={0.95} />
+          <circle cx={W * sunX} cy={H * (spec.zaman === "gun" ? 0.15 : 0.4)} r={spec.zaman === "gun" ? 70 : 95} fill={spec.zaman === "gun" ? "#fff3b0" : "#ffd27a"} opacity={0.95 * skyEdgeFade(H * (spec.zaman === "gun" ? 0.15 : 0.4) - (spec.zaman === "gun" ? 70 : 95), skyTop)} />
         </g>
       ) : null}
       {Array.from({ length: clouds }, (_, i) => {
@@ -137,7 +155,7 @@ function Sky({ p, spec, W, H, frame, seed }: { p: Palette; spec: V3DrawnSet; W: 
         const w = 160 + r() * 220;
         const x = ((r() * W * 1.4 + frame * (0.25 + r() * 0.35)) % (W * 1.4)) - W * 0.2;
         return (
-          <g key={`c${i}`} opacity={night ? 0.55 : 0.92} transform={`translate(${x} ${y})`}>
+          <g key={`c${i}`} opacity={(night ? 0.55 : 0.92) * skyEdgeFade(y - w * CLOUD_RISE, skyTop)} transform={`translate(${x} ${y})`}>
             <ellipse cx={0} cy={0} rx={w * 0.5} ry={w * 0.16} fill={cloudColour} />
             <ellipse cx={-w * 0.16} cy={-w * 0.1} rx={w * 0.22} ry={w * 0.17} fill={cloudColour} />
             <ellipse cx={w * 0.12} cy={-w * 0.13} rx={w * 0.25} ry={w * 0.2} fill={cloudColour} />
@@ -886,7 +904,8 @@ function ShipCabin({ spec, p, W, H, frame }: { spec: V3DrawnSet; p: Palette; W: 
   );
 }
 
-export function DrawnSetBack({ spec, W, H, frame }: { spec: V3DrawnSet; W: number; H: number; frame: number }) {
+/** `skyTop`: the set's y at the top of what the camera shows (ShotView), so no cloud or sun is cut by the frame's edge. */
+export function DrawnSetBack({ spec, W, H, frame, skyTop = 0 }: { spec: V3DrawnSet; W: number; H: number; frame: number; skyTop?: number }) {
   const p = PALETTES[spec.zaman];
   const c0 = STYLES[spec.uslup];
   const c: StyleColours = { wall: mix(c0.wall, p.dimTo, p.dim), wallShade: mix(c0.wallShade, p.dimTo, p.dim), roof: mix(c0.roof, p.dimTo, p.dim), trim: mix(c0.trim, p.dimTo, p.dim) };
@@ -938,7 +957,7 @@ export function DrawnSetBack({ spec, W, H, frame }: { spec: V3DrawnSet; W: numbe
   const town = m === "sokak" || m === "meydan" || m === "sur_onu";
   return (
     <g>
-      <Sky p={p} spec={spec} W={W} H={H} frame={frame} seed={seed} />
+      <Sky p={p} spec={spec} W={W} H={H} frame={frame} seed={seed} skyTop={skyTop} />
       {sea ? null : <path d={farHills} fill={p.far} />}
       {!sea && m !== "ova" ? <path d={midHills} fill={p.mid} {...outline(4)} /> : null}
       {sea ? (

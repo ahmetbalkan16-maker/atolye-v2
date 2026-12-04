@@ -53,6 +53,7 @@ import { activeAdditions, harvestReport, tunedSetting } from "../src/lib/v3/coun
 import { applyEdits, councilCapUsd, type CouncilSession, editLine, holdCouncil, sessionDebate, sourcedNumberFacts } from "../src/lib/v3/council/DirectorCouncil";
 import { cutMeasures, detectCuts, gapLesson, isReferenceLesson, kindOf, listReferences, measureGaps, measuresLine, referenceTargets, speechMeasures, targetsLine, type VideoMeasures } from "../src/lib/v3/council/ReferenceStudy";
 import { designedWindows, frameKindAt, layoutReview, narratedSpans, pixelReview, qualityReview, qualityTimes, shortsUiReview } from "../src/lib/v3/council/QualityBrain";
+import { blockingLayoutFaults, type LayoutFault } from "../src/lib/v3/council/LayoutCheck";
 import { AREA_TR, BALANCE_MIN_LU, BED_CLOSE_LU, BED_CLOSE_MAX_SHARE, VOICE_OVER_BED_MIN_LU, type VoiceOverBed, closingHoldS, CUE_MAX_CHARS, CUE_MAX_CPS, FREEZE_MIN_S, FREEZE_NOISE, GATE_TARGET, type GateCheck, gateLine, gateMarkdown, gateSummary, longestGapIn, parseFreezes, parseMomentary, parseSrt, qcChecks, scoreGate, speechMusicBalance, subtitleFaults, tc } from "../src/lib/v3/council/QualityGate";
 import { decideRepair, describeRepair, type RepairAction } from "../src/lib/v3/council/RepairBrain";
 import { similarCaseLines } from "../src/lib/v3/council/DevBrain";
@@ -1660,7 +1661,8 @@ async function main() {
     // The render's own measures (owner, 2 Nov 2026; the exam's faults were 4 of 7 geometry, 2 of 7 pixels): boxes cut by
     // the frame or printed over each other, from what the render wrote, and dark bands and flashes, from every frame.
     // With both, the vision model is asked only what needs an eye (a puppet drawn wrong) and whether the told shows.
-    const layoutCount = await layoutReview({ file: f("yerlesim.json"), plan, council }).catch((e: Error) => (log(`  yerleşim denetimi yapılamadı: ${e.message.slice(0, 120)}`), undefined));
+    const layoutFaultList: LayoutFault[] = [];
+    const layoutCount = await layoutReview({ file: f("yerlesim.json"), plan, council, faultsOut: layoutFaultList }).catch((e: Error) => (log(`  yerleşim denetimi yapılamadı: ${e.message.slice(0, 120)}`), undefined));
     const pixelCount = await pixelReview({ paths, video: f(final), plan, council }).catch((e: Error) => (log(`  piksel denetimi yapılamadı: ${e.message.slice(0, 120)}`), undefined));
     const measured = layoutCount !== undefined && pixelCount !== undefined;
     log(`kalite ölçümü: yerleşim ${layoutCount === undefined ? "ölçülmedi" : `${layoutCount} kusur`}, piksel ${pixelCount === undefined ? "ölçülmedi" : `${pixelCount} kusur`}`);
@@ -1819,7 +1821,7 @@ async function main() {
       const extra: GateCheck[] = [
         { stage: "gorseller", area: "gorsel", ok: quality.checked > 0 && quality.averageScore >= 7 && quality.faulty <= Math.max(1, Math.round(quality.checked * 0.1)), weight: 2, unmeasured: !quality.checked, text: `Kalite beyni: ${quality.checked} kare, ${quality.faulty} karede sorun, ortalama ${quality.averageScore.toFixed(1)}/10 (hedef ≥ 7, sorunlu kare ≤ %10)` },
         ...(quality.showing !== undefined ? [{ stage: "gorseller" as const, area: "gorsel" as const, ok: quality.showing >= 7, weight: 1, text: `Anlatılanı gösterme ${quality.showing.toFixed(1)}/10 (her görsel anlatılan bilgiyle ilgili olmalı; hedef ≥ 7)` }] : []),
-        { stage: "kurgu", area: "gorsel", ok: layoutCount === 0, weight: Math.min(3, Math.max(1, layoutCount ?? 1)), unmeasured: layoutCount === undefined, text: `Yerleşim: ${layoutCount ?? "ölçülmedi"} kusur (kesik ya da üst üste yazı, kadraj dışı birlik)` },
+        { stage: "kurgu", area: "gorsel", ok: layoutCount === 0, weight: Math.min(3, Math.max(1, layoutCount ?? 1)), unmeasured: layoutCount === undefined, ...(blockingLayoutFaults(layoutFaultList).length ? { block: "teknik" as const } : {}), text: `Yerleşim: ${layoutCount ?? "ölçülmedi"} kusur (kesik ya da üst üste yazı, kadraj dışı birlik)${blockingLayoutFaults(layoutFaultList).length ? ` — açılışta ya da uzun süre üst üste yazı: ${blockingLayoutFaults(layoutFaultList).map((x) => `${x.from.toFixed(1)}–${x.to.toFixed(1)} sn`).join(", ")}` : ""}` },
         { stage: "export", area: "gorsel", ok: pixelCount === 0, weight: Math.min(3, Math.max(1, pixelCount ?? 1)), unmeasured: pixelCount === undefined, text: `Piksel: ${pixelCount ?? "ölçülmedi"} kusur (karanlık bant, flaş)` },
         ...(session ? [{ stage: "senaryo" as const, area: "hikaye" as const, ok: session.puan >= 7, weight: 2, text: `Yönetmen kurulu ${session.puan}/10 (${session.raporlar.map((r) => `${BRAIN_NAMES[r.beyin]} ${r.puan}`).join(", ")}; hedef ≥ 7)` }] : [{ stage: "senaryo" as const, area: "hikaye" as const, ok: false, unmeasured: true, text: "Yönetmen kurulu: oturum yok" }]),
         { stage: "senaryo", area: "dogruluk", ok: !history.length, weight: 4, block: "tarih", text: `Araştırma beyninin eksikleri: ${history.length ? history.map((x) => `${x.baslik} (${x.yer ?? "senaryo"})`).join("; ") : "yok"}` },

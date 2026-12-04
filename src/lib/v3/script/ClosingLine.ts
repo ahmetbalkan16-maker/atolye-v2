@@ -73,6 +73,20 @@ export function closingSpeaker(episode: Pick<Episode, "oyuncu_kadrosu" | "sahnel
   return present.has(main) || !present.size ? main : mainCharacter(episode, topic, present);
 }
 
+/** Places the closing speaker may stand at, centre first, then alternating sides: the first one clear of everyone already staged is taken. */
+const CLOSING_XS: readonly number[] = [0.5, 0.73, 0.27, 0.62, 0.38, 0.85, 0.15];
+/** Two characters closer than this share of the stage width stand on top of each other (Director.COINCIDENT_X is the renderer's half of the rule). */
+const STAGE_CLEARANCE = 0.12;
+
+/**
+ * Where a character put on stage late (the closing speaker) stands: the centre when it is free, else the nearest free
+ * place beside the others. The tulip Short (4 Dec 2026) put Adriaan at 0.5 over Maria, who the writer had already staged
+ * at 0.5: two bodies in one place, Maria's red skirt under his green coat, read as one figure changing costume.
+ */
+export function freeStageX(taken: readonly number[]): number {
+  return CLOSING_XS.find((x) => taken.every((t) => Math.abs(t - x) > STAGE_CLEARANCE)) ?? 0.5;
+}
+
 /**
  * The episode with its last line the main character's subscribe invitation, and what was done (for the log). A last
  * scene on the map gets no new speaker (a character without a badge cannot speak there): the line is added to the last
@@ -87,7 +101,7 @@ export function ensureClosingLine(episode: Episode, dil: "tr" | "en", channel: s
   const onMap = last.harita !== undefined;
   const staged = !onMap && onStage(last, new Set([main])).has(main);
   if (onMap) return { episode, fixes: [] };
-  const blocking = staged ? last.sahne_duzeni : [...(last.sahne_duzeni ?? []), { karakter: main, x: 0.5 }];
+  const blocking = staged ? last.sahne_duzeni : [...(last.sahne_duzeni ?? []), { karakter: main, x: freeStageX((last.sahne_duzeni ?? []).map((b) => b.x)) }];
   let satirlar: SceneLine[];
   let fix: string;
   if (SUBSCRIBE.test(end.metin)) {
