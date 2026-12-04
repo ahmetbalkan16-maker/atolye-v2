@@ -212,6 +212,21 @@ async function main() {
     assert.equal((await listOrders(root)).length, 1, "the refused one wrote nothing");
   });
 
+  await scenario("J \"bugün ne video yapalım\" is answered from the niche report (no model): first report note, then one line per category; orders keep their place", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "ayas-video-nis-"));
+    assert.deepEqual(detectAyasVideoIntent("bugün ne video yapalım"), { kind: "niche" });
+    assert.equal(resolveAyasPreReasoningIntent("niş raporu").kind, "video", "the report center's \"rapor\" does not take it");
+    assert.match(await answerAyasVideoIntent({ kind: "niche" }, root), /ilk rapor yarın sabah 07:00/);
+    mkdirSync(path.join(root, "_kutuphane", "nis"), { recursive: true });
+    const report = { date: "2026-12-03", generatedAt: "2026-12-03T07:30:00.000Z", categories: [{ categoryId: "bilim", top: [{ id: "abc", title: "t", channel: "c", publishedAt: "2026-12-03T00:00:00.000Z", views: 10, durationS: 60, isShort: true, viewsPerHour: 5 }], patterns: { sample: 1, shorts: 1, longs: 0, questionTitles: 0, questionWords: { why: 0, how: 0, what: 0 }, medianViewsPerHour: 5, numberTitles: 0, commonNumbers: [], commonWords: [] }, ideas: [{ topic: "How tides work", why: "Short explainers lead here", format: "short", titleExample: "Tides in 60 seconds" }] }] };
+    writeFileSync(path.join(root, "_kutuphane", "nis", "rapor-2026-12-03.json"), JSON.stringify(report));
+    const said = await answerAyasVideoIntent({ kind: "niche" }, root);
+    assert.match(said, /Bilim: "How tides work" — Short; Short explainers lead here/);
+    assert.match(said, /Günlük Niş Raporu'ndan sipariş verebilirsin/);
+    assert.equal((await listOrders(root)).length, 0, "answering the question orders nothing");
+    assert.equal(detectAyasVideoIntent("Rubicon hakkında video yap")?.kind, "order");
+  });
+
   console.log(`AYAS video order smoke: PASS (${scenarios} scenarios)`);
 }
 
