@@ -168,7 +168,7 @@
     "cardBackdrop": { "type": "string", "enum": ["paper", "stars", "notebook", "newsprint"], "description": "Required unless the category is war: the code-drawn ground an info card gets when its scene is a drawn set or a stage with cast; a card over a period picture of the topic or a map keeps the scene (Director.cardBackdropFor). War and no recipe: absent, cards keep the scene." },
     "youtube": {
       "type": "object",
-      "description": "Required unless the category is war (tarih-savas has none: its package stays as the studio always wrote it). What the YouTube package says for this category (thumbnail/YoutubePackage): tagHints are 6-10 evergreen English search terms mixed into the tags, hashtags are exactly two English hashtags, descriptionLine is one English sentence about this kind of episode, playlist is the channel playlist title (docs/v3/08_YOUTUBE_KANALI.md).",
+      "description": "Required for every category; tarih-savas carries it since the owner's 4 Dec 2026 decision (Battles & Empires playlist). What the YouTube package says for this category (thumbnail/YoutubePackage): tagHints are 6-10 evergreen English search terms mixed into the tags, hashtags are exactly two English hashtags, descriptionLine is one English sentence about this kind of episode, playlist is the channel playlist title (docs/v3/08_YOUTUBE_KANALI.md).",
       "required": ["tagHints", "hashtags", "descriptionLine", "playlist"],
       "properties": {
         "tagHints": { "type": "array", "items": { "type": "string" }, "minItems": 6, "maxItems": 10 },
