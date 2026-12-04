@@ -1,3 +1,11 @@
+## 4 Aralık 2026 (4) — Gelişim kuyruğu işlendi, geliştirici Sonnet + gün boyu, mizah tona bağlı (canlı 22ea55c8)
+
+- Kuyruk: 151/155 kapatıldı (zaten var: verifyFacts + tarih kapısı; 12 jest + SILENT_ACTS); 152 (kurul notu HELPFUL/DISPUTED) zaten pushlanmıştı, smoke'ları elle koşuldu; 154 (espri öncesi ≥0,55 sn duyulan duraklama, Timeline.punchlineGap) uygulandı; 156 (kötü karakter hem korkutucu hem gülünç, yalnız ton mizahi) Sonnet yaptı.
+- 048fa79e: akşam geliştiricisi `claude -p --model sonnet` (DEVELOPER_MODEL; `ATOLYE_V3_CLAUDE_MODEL` değiştirir).
+- 86dfad93: DEVELOPER_HOURS "0-24" — onaylı iş, sipariş yokken hemen yapılır; Claude sınırında bekler (waitingForLimit); geçen iş 5 dk grace → kod hattı → otomatik canlı. Panel/rapor/AYAS metinleri güncellendi.
+- e2000f3a (Sonnet): senaryo mizahı tona bağlı — mizahi aynen; epik seyrek/hafif; ciddi hiç espri yok (İran Short'u ciddi tonda şaka yapmıştı). Kimlik satırı, quip, görsel gag, sfx, balon, kelime kartı, Short kanca, kapanış daveti, uzunluk turu, kategori mizah dozu kapılandı. Kalan: kategori SHARES metnindeki "jokes landing on screen" ifadesi tona bakmıyor.
+- Canlı: ayas-live-22ea55c8 (geri dönüş ayas-live-9a9dc27f), dış erişim healthy; Graphify 22ea55c8 CURRENT; V3 izleyici 22:57 yeniden başladı (pid 10472), pencere 0:00–24:00.
+
 ## 4 Aralık 2026 (3) — Node 26.14, YouTube yeniden bağlandı, Knowledgia kuralı geri, 7. kategori İcatlar, Niş Analisti, ofis 10 sütun (toplu canlıya alındı)
 
 - Owner: "kalan bütün görevleri bitir, canlıya al"; ek istekler: niş yapay zekâ (günlük rapor; en çok izlenenler, nasıl/hangi konuda video; tıklayınca detay; "Sipariş et" düğmesi ve sohbet cevabı onaylı), ofiste niş analistine oda+yatak, ofisi büyüt, boştaki yapay zekâlar toplantı yapsın/dinlensin/uyusun; yeni kategori "icatlar".
