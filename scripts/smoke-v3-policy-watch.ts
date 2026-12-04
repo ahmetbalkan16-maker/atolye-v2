@@ -40,31 +40,31 @@ async function main(): Promise<void> {
     const a = normalizePolicyText(page(SENTENCES, "n0nc3one0123456789abcdef0123"));
     const b = normalizePolicyText(page(SENTENCES, "n0nc3two9876543210fedcba9876"));
     assert.equal(a, b, "a page that rewrites its nonce on every load is the same page");
-    assert.equal(policyHash(a), policyHash(b));
-    assert.ok(!a.includes("var nonce") && !a.includes("color:red") && !a.includes("<p>"));
+    assert.equal(policyHash(a), policyHash(b), "assert.equal(policyHash(a), policyHash(b))");
+    assert.ok(!a.includes("var nonce") && !a.includes("color:red") && !a.includes("<p>"), "assert.ok(!a.includes(\"var nonce\") && !a.includes(\"color:red\") && !a.includes(\"<p>\"))");
     assert.match(a, /rule number 1 says that content showing graphic violence/);
     assert.equal(normalizePolicyText("<p>Fish &amp; chips&nbsp;and&#33;</p>"), "fish & chips and!.".replace(/\.$/, "."), "entities are decoded");
     assert.notEqual(policyHash(normalizePolicyText(page([...SENTENCES, "A new rule was added about repetitive content."]))), policyHash(a));
     const d = policyDiff(a, normalizePolicyText(page([...SENTENCES.slice(1), "A new rule was added about repetitive content."])));
-    assert.equal(d.added.length, 1);
-    assert.equal(d.removed.length, 1);
+    assert.equal(d.added.length, 1, "assert.equal(d.added.length, 1)");
+    assert.equal(d.removed.length, 1, "assert.equal(d.removed.length, 1)");
   });
 
   await scenario("the first run stores every page and writes nothing; the same text again does nothing", async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "v3-policy-"));
     const web = fake(allPages(page(SENTENCES)));
     const first = await runPolicyWatch({ workRoot: root, fetchText: web.fetchText, now: new Date("2026-12-01T10:00:00Z") });
-    assert.deepEqual(first.pages.map((p) => p.status), ["stored", "stored", "stored"]);
-    assert.equal(first.proposals, 0);
-    assert.equal(first.failed, false);
-    assert.equal((await listProposals(root)).length, 0);
-    for (const p of POLICY_PAGES) assert.ok(existsSync(path.join(policyDir(root), `${p.id}.json`)) && existsSync(path.join(policyDir(root), `${p.id}.txt`)));
+    assert.deepEqual(first.pages.map((p) => p.status), ["stored", "stored", "stored"], "assert.deepEqual(first.pages.map((p) => p.status), [\"stored\", \"stored\", \"stored\"])");
+    assert.equal(first.proposals, 0, "assert.equal(first.proposals, 0)");
+    assert.equal(first.failed, false, "assert.equal(first.failed, false)");
+    assert.equal((await listProposals(root)).length, 0, "assert.equal((await listProposals(root)).length, 0)");
+    for (const p of POLICY_PAGES) assert.ok(existsSync(path.join(policyDir(root), `${p.id}.json`)) && existsSync(path.join(policyDir(root), `${p.id}.txt`)), "assert.ok(existsSync(path.join(policyDir(root), `${p.id}.json`)) && existsSync(path.join(policyDir(root), `${p.id}.txt`)))");
     const second = await runPolicyWatch({ workRoot: root, fetchText: web.fetchText, now: new Date("2026-12-08T10:00:00Z") });
-    assert.deepEqual(second.pages.map((p) => p.status), ["unchanged", "unchanged", "unchanged"]);
-    assert.equal((await listProposals(root)).length, 0);
+    assert.deepEqual(second.pages.map((p) => p.status), ["unchanged", "unchanged", "unchanged"], "assert.deepEqual(second.pages.map((p) => p.status), [\"unchanged\", \"unchanged\", \"unchanged\"])");
+    assert.equal((await listProposals(root)).length, 0, "assert.equal((await listProposals(root)).length, 0)");
     const state = (await readPolicyState(root, "advertiser-friendly"))!.state;
-    assert.equal(state.checkedAt, "2026-12-08T10:00:00.000Z");
-    assert.equal(state.changedAt, undefined);
+    assert.equal(state.checkedAt, "2026-12-08T10:00:00.000Z", "assert.equal(state.checkedAt, \"2026-12-08T10:00:00.000Z\")");
+    assert.equal(state.changedAt, undefined, "assert.equal(state.changedAt, undefined)");
     assert.equal(web.urls.length, 6, "each page is fetched once a pass");
   });
 
@@ -75,22 +75,22 @@ async function main(): Promise<void> {
     const NEW_RULE = "Channels that upload many near identical videos in a row may lose monetization as inauthentic content.";
     bodies[POLICY_PAGES[0]!.url] = page([...SENTENCES, NEW_RULE]);
     const changed = await runPolicyWatch({ workRoot: root, fetchText: fake(bodies).fetchText, now: new Date("2026-12-08T10:00:00Z") });
-    assert.deepEqual(changed.pages.map((p) => p.status), ["changed", "unchanged", "unchanged"]);
-    assert.equal(changed.proposals, 1);
+    assert.deepEqual(changed.pages.map((p) => p.status), ["changed", "unchanged", "unchanged"], "assert.deepEqual(changed.pages.map((p) => p.status), [\"changed\", \"unchanged\", \"unchanged\"])");
+    assert.equal(changed.proposals, 1, "assert.equal(changed.proposals, 1)");
     const list = await listProposals(root);
     assert.equal(list.length, 1, "exactly one proposal");
     const p = list[0]!.proposal;
-    assert.equal(p.beyin, "arastirma");
-    assert.equal(p.kaynakTuru, "olcum");
+    assert.equal(p.beyin, "arastirma", "assert.equal(p.beyin, \"arastirma\")");
+    assert.equal(p.kaynakTuru, "olcum", "assert.equal(p.kaynakTuru, \"olcum\")");
     assert.match(p.baslik, /YouTube politika sayfası değişti \(Advertiser-friendly content guidelines\)/);
     assert.match(p.baslik, /inauthentic content/);
     assert.match(p.neden, /1 cümle eklendi, 0 cümle kalktı/);
     assert.match(p.neden, /ad-suitability\.json/);
     assert.ok(p.ayasOneriyor, "a measured finding passes the evidence gate and reaches AYAS ÖNERİYOR");
     const again = await runPolicyWatch({ workRoot: root, fetchText: fake(bodies).fetchText, now: new Date("2026-12-15T10:00:00Z") });
-    assert.deepEqual(again.pages.map((x) => x.status), ["unchanged", "unchanged", "unchanged"]);
+    assert.deepEqual(again.pages.map((x) => x.status), ["unchanged", "unchanged", "unchanged"], "assert.deepEqual(again.pages.map((x) => x.status), [\"unchanged\", \"unchanged\", \"unchanged\"])");
     assert.equal((await listProposals(root)).length, 1, "the same changed text does not write a second proposal");
-    assert.equal((await readPolicyState(root, "advertiser-friendly"))!.state.changedAt, "2026-12-08T10:00:00.000Z");
+    assert.equal((await readPolicyState(root, "advertiser-friendly"))!.state.changedAt, "2026-12-08T10:00:00.000Z", "assert.equal((await readPolicyState(root, \"advertiser-friendly\"))!.state.changedAt, \"2026-12-08T10:00:00.000Z\")");
   });
 
   await scenario("a page that cannot be read fails the task (retried next cycle); an optional one is only told; a shell is not a policy", async () => {
@@ -98,21 +98,21 @@ async function main(): Promise<void> {
     const bodies = allPages(page(SENTENCES));
     delete bodies[POLICY_PAGES[1]!.url];
     const a = await runPolicyWatch({ workRoot: root, fetchText: fake(bodies).fetchText });
-    assert.equal(a.failed, true);
-    assert.deepEqual(a.pages.map((p) => p.status), ["stored", "failed", "stored"]);
+    assert.equal(a.failed, true, "assert.equal(a.failed, true)");
+    assert.deepEqual(a.pages.map((p) => p.status), ["stored", "failed", "stored"], "assert.deepEqual(a.pages.map((p) => p.status), [\"stored\", \"failed\", \"stored\"])");
     const optionalOnly = allPages(page(SENTENCES));
     delete optionalOnly[POLICY_PAGES[2]!.url];
     const b = await runPolicyWatch({ workRoot: mkdtempSync(path.join(os.tmpdir(), "v3-policy-")), fetchText: fake(optionalOnly).fetchText });
     assert.equal(b.failed, false, "the Shorts page is optional");
-    assert.equal(b.pages[2]!.status, "failed");
+    assert.equal(b.pages[2]!.status, "failed", "assert.equal(b.pages[2]!.status, \"failed\")");
     const shell = await runPolicyWatch({ workRoot: mkdtempSync(path.join(os.tmpdir(), "v3-policy-")), fetchText: fake(allPages("<html><body>Loading…</body></html>")).fetchText });
-    assert.equal(shell.failed, true);
+    assert.equal(shell.failed, true, "assert.equal(shell.failed, true)");
     assert.match(shell.pages[0]!.note, new RegExp(`only \\d+ characters`));
-    assert.ok(POLICY_MIN_CHARS > 100);
+    assert.ok(POLICY_MIN_CHARS > 100, "assert.ok(POLICY_MIN_CHARS > 100)");
     const refused = await runPolicyWatch({ workRoot: mkdtempSync(path.join(os.tmpdir(), "v3-policy-")), fetchText: fake(Object.fromEntries(POLICY_PAGES.map((p) => [p.url, { code: "AYAS_FETCH_RATE_LIMITED" }]))).fetchText });
-    assert.equal(refused.failed, true);
+    assert.equal(refused.failed, true, "assert.equal(refused.failed, true)");
     assert.match(refused.summary, /AYAS_FETCH_RATE_LIMITED/);
-    assert.equal(await readPolicyState(mkdtempSync(path.join(os.tmpdir(), "v3-policy-")), "advertiser-friendly"), undefined);
+    assert.equal(await readPolicyState(mkdtempSync(path.join(os.tmpdir(), "v3-policy-")), "advertiser-friendly"), undefined, "assert.equal(await readPolicyState(mkdtempSync(path.join(os.tmpdir(), \"v3-policy-\")), \"advertiser-friendly\"), undefined)");
   });
 
   await scenario("a proposal that cannot be written leaves the old text, so the change is found again", async () => {
@@ -127,25 +127,25 @@ async function main(): Promise<void> {
     mkdirSync(path.dirname(proposals), { recursive: true });
     writeFileSync(proposals, "blocked");
     const r = await runPolicyWatch({ workRoot: root, fetchText: fake(bodies).fetchText, now: new Date("2026-12-08T10:00:00Z") });
-    assert.equal(r.pages[0]!.status, "failed");
-    assert.equal(r.failed, true);
-    assert.equal(r.proposals, 0);
+    assert.equal(r.pages[0]!.status, "failed", "assert.equal(r.pages[0]!.status, \"failed\")");
+    assert.equal(r.failed, true, "assert.equal(r.failed, true)");
+    assert.equal(r.proposals, 0, "assert.equal(r.proposals, 0)");
     assert.equal(readFileSync(path.join(policyDir(root), "advertiser-friendly.txt"), "utf8").includes("another new rule"), false, "the stored text is still the old one");
     rmSync(proposals, { force: true });
     const retry = await runPolicyWatch({ workRoot: root, fetchText: fake(bodies).fetchText, now: new Date("2026-12-08T14:00:00Z") });
-    assert.equal(retry.pages[0]!.status, "changed");
-    assert.equal(retry.proposals, 1);
+    assert.equal(retry.pages[0]!.status, "changed", "assert.equal(retry.pages[0]!.status, \"changed\")");
+    assert.equal(retry.proposals, 1, "assert.equal(retry.proposals, 1)");
   });
 
   await scenario("the task is weekly and wired: a cycle task, a Turkish name, a brain, the idle loop's own branch with the safe fetch", () => {
-    assert.ok((CYCLE_TASKS as readonly string[]).includes("policyWatch"));
-    assert.equal(TASK_EVERY_H.policyWatch, 168);
-    assert.ok(TASK_NAMES.policyWatch.length > 10);
-    assert.equal(TASK_BRAIN.policyWatch, "arastirma");
+    assert.ok((CYCLE_TASKS as readonly string[]).includes("policyWatch"), "assert.ok((CYCLE_TASKS as readonly string[]).includes(\"policyWatch\"))");
+    assert.equal(TASK_EVERY_H.policyWatch, 168, "assert.equal(TASK_EVERY_H.policyWatch, 168)");
+    assert.ok(TASK_NAMES.policyWatch.length > 10, "assert.ok(TASK_NAMES.policyWatch.length > 10)");
+    assert.equal(TASK_BRAIN.policyWatch, "arastirma", "assert.equal(TASK_BRAIN.policyWatch, \"arastirma\")");
     const done = (day: number): CycleRecord[] => [{ basla: "x", bitis: new Date(Date.UTC(2026, 11, day)).toISOString(), maliyetUsd: 0, gorevler: [{ gorev: "policyWatch", sonuc: "tamam", ayrinti: "x", bitis: new Date(Date.UTC(2026, 11, day)).toISOString() }] }];
     assert.equal(taskDue(done(1), "policyWatch", Date.UTC(2026, 11, 4)), false, "not within the week");
     assert.equal(taskDue(done(1), "policyWatch", Date.UTC(2026, 11, 9)), true, "after the week");
-    assert.equal(taskDue([], "policyWatch"), true);
+    assert.equal(taskDue([], "policyWatch"), true, "assert.equal(taskDue([], \"policyWatch\"), true)");
     const failed: CycleRecord[] = [{ basla: "x", bitis: "2026-12-01T00:00:00Z", maliyetUsd: 0, gorevler: [{ gorev: "policyWatch", sonuc: "hata", ayrinti: "x", bitis: "2026-12-01T00:00:00Z" }] }];
     assert.equal(taskDue(failed, "policyWatch", Date.UTC(2026, 11, 2)), true, "an error is retried next cycle");
     const loop = readFileSync(path.join(process.cwd(), "scripts", "v3", "gelisim.ts"), "utf8");
