@@ -19,7 +19,7 @@ assert.equal(inOutline(29.2, 41.2, fallback.land), false, "the patch does not ma
 const base: MapData = { land: [], lakes: [], rivers: [], countries: new Map() };
 const patched = withCoast(base, fallback);
 assert.equal(patched.closeWater, false, "synthetic fallback never makes ship/coast logic treat water as verified");
-assert.equal(inOutline(28.9802, 41.0086, patched.land), true);
+assert.equal(inOutline(28.9802, 41.0086, patched.land), true, "assert.equal(inOutline(28.9802, 41.0086, patched.land), true)");
 
 const mapWithOffshore = {
   ...map,
