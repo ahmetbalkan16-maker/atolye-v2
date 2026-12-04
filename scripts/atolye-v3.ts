@@ -86,6 +86,8 @@ import { addDepthMaps, depthDeps } from "../src/lib/v3/render/DepthMaps";
 import { isShorts, lengthOk, lengthTopS, mapStageFor, outputFrame, rotatedShortArgs, SHORTS_SIZE, shortsLayout, shortsMinS, SHORTS_MAX_S, STAGE_SIZE } from "../src/lib/v3/render/Format";
 import { channelGoalNote, loadChannelGoals, openingChecks, openingPlanCheck, scenePlanCheck, shortBeatRule, subscribeTexts } from "../src/lib/v3/publish/ChannelGoals";
 import { applyOpeningFixes, openingFixes, openingFixLine, studioMade } from "../src/lib/v3/council/OpeningRetouch";
+import { applyShowFixes, planShowTold, showFixLine } from "../src/lib/v3/council/ShowTold";
+import { reviewScriptData } from "../src/lib/v3/council/ScriptDataCheck";
 import { DESCRIPTION_MAX_BYTES, fitDescriptionReport, REQUIRED_CREDIT } from "../src/lib/v3/publish/YoutubeUpload";
 import { PREVIEW_SCALE } from "../src/lib/v3/render/RemotionRunner";
 import { checkFacts, dialogueSceneRatio, ScriptError, writeScript } from "../src/lib/v3/script/ScriptEngine";
@@ -1558,6 +1560,9 @@ async function main() {
           ...(openingPlan ? [openingPlan] : []),
         ].map((c) => row(c.ok, c.text))
       : [];
+    // Script-data checks (owner, 4 Dec 2026): a counter card that says the opposite of its line, two characters on one spot,
+    // a closing line given to someone the scene does not name; the first one is also fixed by the retouch round below.
+    const scriptData = reviewScriptData(episode, council);
     const qc = [
       shorts && episode.soru
         ? row(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S, `Açılış sorusu: ${opensWithQuestion(episode) ? `${timeline.lines[0]!.start.toFixed(1)} sn'de anlatıcı "${episode.soru}" diye soruyor` : `ilk söz başlıktaki soru değil ("${episode.soru}")`} (Short: ilk ${HOOK_S} sn içinde başlıktaki soru)`)
@@ -1603,6 +1608,7 @@ async function main() {
       // Told moves the map does not show (owner, 27 Nov 2026: "anlatılanla senkronize"), in every video.
       // Stock AI phrasing in the narration (SlopCheck): scored as a small deduction in the story area, never a blocker.
       ((h) => row(!h.length, `Yapay zekâ kalıpları: ${h.length ? `${h.length} kalıp satırda — ${h.slice(0, 3).map((x) => `${x.sahne} ${x.satir + 1}. satır (${x.label}: "${x.phrase.slice(0, 40)}")`).join("; ")}` : "anlatımda hazır yapay zekâ kalıbı yok"}`, false))(slopHits(episode)),
+      row(!scriptData.contradictions.length, `Kart–anlatım tutarlılığı: ${scriptData.contradictions.length ? `${scriptData.contradictions.length} sayaç anlatımla çelişiyor — ${scriptData.contradictions.slice(0, 3).map((x) => `${x.sahne}#${x.kart.satir} "${x.kart.etiket}" ${x.kart.deger} / "${x.cumle.slice(0, 40)}"`).join("; ")}` : "sayaç kartları anlatımla çelişmiyor"}`),
       ((t) => row(!t.length, `Anlatım–harita senkronu: ${t.length ? `${t.length} anlatılan hamle haritada görünmüyor — ${t.slice(0, 3).map((x) => `${x.sahne} ${x.satir + 1}. satır ("${x.metin.slice(0, 50)}")`).join("; ")}` : "anlatılan her hamle kendi satırında haritada"} (hücum, bozgun, ateş, batış, gedik anlatıldığı satırda görünür)`))(toldNotShown(episode)),
       ...(shorts && target >= SHORT_SHARES_FROM_S ? [((n: number) => row(n >= SHORT_MIN_PICTURES, `Gerçek görseller: ${n} farklı gerçek fotoğraf/tablo/arşiv filmi ekranda (Short'ta en az ${SHORT_MIN_PICTURES}; tasarlanmış görsel ve harita sayılmaz)`))(realPictureCount(plan))] : []),
       // Both views over the maps, straight down and the 2.5D tilt (owner, 13 Nov 2026: "bu iki görünüşü de kullansın";
@@ -1669,7 +1675,8 @@ async function main() {
     // The judge runs steady (temperature 0, fixed seed) when the quality brain's exam chose it (SelfImprovement "sabit").
     const steady = steadyJudge(await tunedSetting(paths.workRoot, "kalite", "sabit").catch(() => undefined));
     if (steady) log("  kalite beyni: sabit hakem (sıcaklık 0, sabit tohum)");
-    const quality = await qualityReview({ paths, video: f(final), durationS, maxFrames: qualityFrames, everyS: Math.max(6, (durationS - 4) / qualityFrames), ...(process.env.ATOLYE_V3_QUALITY_TIMES !== "0" ? { times: qualityTimes(plan, durationS, qualityFrames, Math.max(6, (durationS - 4) / qualityFrames)) } : {}), donem: episode.donem, judge: visionJudge(steady), council, log, rules: qualityRules, designed: designedWindows(plan), said, kindAt: (t) => frameKindAt(plan, t), edges: process.env.ATOLYE_V3_QUALITY_EDGES !== "0", examples: qualityExamples, measured });
+    const unshown: { t: number; said: string; score: number }[] = [];
+    const quality = await qualityReview({ paths, video: f(final), durationS, maxFrames: qualityFrames, everyS: Math.max(6, (durationS - 4) / qualityFrames), ...(process.env.ATOLYE_V3_QUALITY_TIMES !== "0" ? { times: qualityTimes(plan, durationS, qualityFrames, Math.max(6, (durationS - 4) / qualityFrames)) } : {}), donem: episode.donem, judge: visionJudge(steady), council, log, rules: qualityRules, designed: designedWindows(plan), said, kindAt: (t) => frameKindAt(plan, t), edges: process.env.ATOLYE_V3_QUALITY_EDGES !== "0", examples: qualityExamples, measured, unshownOut: unshown });
     log(`kalite beyni: ${quality.checked} kare incelendi, ${quality.faulty} karede sorun, ortalama ${quality.averageScore.toFixed(1)}/10${quality.showing !== undefined ? `; anlatılanı gösterme ${quality.showing.toFixed(1)}/10` : ""}`);
 
     // Our own pace, measured like the studied references (ReferenceStudy): the same cut filter on the final video, the
@@ -1787,7 +1794,10 @@ async function main() {
       log(`↺ rötuş beyni: ${why}`);
       council.debate("sef", "rötuş kararı", [{ rol: "Rötuş beyni", metin: why }]);
     }
-    let nextRound = process.argv.includes("--rotus-yok") || !improved ? undefined : planRetouch({ round: rotusTuru, ...scored, plateau, acilis: openingFixList });
+    // The told-but-unshown narrator lines (worst first) and the contradicting cards: the retouch round puts a period picture or a
+    // one-word card on the line and takes the card off (ShowTold; owner, 4 Dec 2026: the brains that see a fault fix it).
+    const showFixList = [...scriptData.fixes, ...planShowTold(episode, [...unshown].sort((a, b) => a.score - b.score).flatMap((u) => { const l = timeline.lines.find((x) => u.t >= x.start && u.t <= x.end); return l ? [{ sceneIndex: l.sceneIndex, lineIndex: l.lineIndex }] : []; }), { short: shorts })];
+    let nextRound = process.argv.includes("--rotus-yok") || !improved ? undefined : planRetouch({ round: rotusTuru, ...scored, plateau, acilis: openingFixList, gosterme: showFixList });
     // AYAS's fixes ride in the same round as the likeness and set retouch, from the earlier of their steps.
     if (canRevise && improved && session?.karar?.duzeltmeler.length) nextRound = withDirector(nextRound, rotusTuru, session.karar);
     if (nextRound) {
@@ -1930,6 +1940,18 @@ async function main() {
         }
       }
       log(`Short açılışı: ${retouchPlan.acilis.map(openingFixLine).join(" · ")}`);
+    }
+    // The pictures and cards for lines told but not shown, and the counter cards taken off (ShowTold): the same way into both scripts.
+    if (retouchPlan.gosterme?.length) {
+      for (const name of ["episode.json", "episode-siparisli.json"]) {
+        if (!existsSync(f(name))) continue;
+        try {
+          await writeJson(f(name), assertEpisode(applyShowFixes(assertEpisode(await readJson<unknown>(f(name))), retouchPlan.gosterme)));
+        } catch (e) {
+          log(`  gösterme düzeltmeleri ${name} dosyasına işlenemedi: ${(e as Error).message.slice(0, 160)}`);
+        }
+      }
+      log(`Anlatılanı gösterme: ${retouchPlan.gosterme.map(showFixLine).join(" · ")}`);
     }
     const keep = process.argv.slice(2).filter((a, i, all) => !["--from-step", "--rotus-turu"].includes(a) && !["--from-step", "--rotus-turu"].includes(all[i - 1] ?? ""));
     const args = [...process.execArgv, process.argv[1]!, ...keep, ...(keep.includes("--cikti") ? [] : ["--cikti", work]), "--from-step", retouchPlan.adim, "--rotus-turu", String(retouchPlan.tur)];

@@ -424,6 +424,11 @@ export async function qualityReview(input: {
   readonly examples?: boolean;
   /** The render's layout and pixel checks ran (layoutReview, pixelReview): the frames are asked only what needs an eye. */
   readonly measured?: boolean;
+  /**
+   * The told-but-unshown moments (a narrator line scored under SHOWING_BAR) as {t, said, score}, for the retouch round to act
+   * on (ShowTold): until 4 Dec 2026 they were only findings, and nothing in the production read them.
+   */
+  readonly unshownOut?: { t: number; said: string; score: number }[];
 }): Promise<{ checked: number; faulty: number; averageScore: number; showing?: number }> {
   const { paths, council } = input;
   const every = input.everyS ?? 6;
@@ -459,6 +464,7 @@ export async function qualityReview(input: {
       if (said && v.anlati !== undefined) {
         const shown = v.anlati;
         showing.push(shown);
+        if (shown < SHOWING_BAR) input.unshownOut?.push({ t, said, score: shown });
         if (shown < SHOWING_BAR) council.find({ beyin: "kurgu", onem: "uyari", baslik: "anlatılan ekranda görünmüyor", ayrinti: `"${said.slice(0, 120)}" söylenirken ekranda bu olmuyor`, oneri: "o satıra hareket ver: kalabalık/ordu yürüsün, karakter girsin/koşsun, haritada ordu yürüsün ya da fetih yayılsın", tur: "veri", yer: `${t.toFixed(0)}. sn (anlatım ${shown}/10)` });
       }
       const faults = v.sorunlar;
