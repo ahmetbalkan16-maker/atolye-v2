@@ -56,7 +56,7 @@ export const REFERENCE_TEXT: Readonly<Record<TtsLanguage, string>> = {
  * the voice can be cloned (the owner's recording) or designed (a description); else the voice's own engine.
  */
 export function chooseEngine(voice: VoiceProfile, language: TtsLanguage, prefer: ReadonlySet<TtsLanguage>, voxcpmOff: boolean): TtsProviderId {
-  if (!prefer.has(language) || voxcpmOff) return voice.saglayici;
+  if (!prefer.has(language) || voxcpmOff || voice.sabit_motor) return voice.saglayici;
   return voice.referans || voxcpmDescription(voice) ? "voxcpm" : voice.saglayici;
 }
 

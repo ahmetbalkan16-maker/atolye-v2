@@ -801,6 +801,10 @@ async function main() {
     assert.equal(chooseEngine(general, "en", new Set(), false), "kokoro", "not turned on: the voice's own engine");
     assert.equal(chooseEngine(general, "en", on, true), "kokoro", "after a failure: the voice's own engine for the whole run");
     assert.equal(chooseEngine({ ...general, tarif: undefined }, "en", on, false), "kokoro", "nothing to clone or design from");
+    // The English narrator is the owner's own voice through Chatterbox, even with VoxCPM on for English (4 Dec 2026).
+    assert.equal(chooseEngine({ ...owner, referans: "owner-uzun", dil: "en", sabit_motor: true }, "en", on, false), "chatterbox", "a pinned engine stays");
+    const map = JSON.parse(readFileSync("content/v3/voices.json", "utf8")) as { sesler: Record<string, { saglayici: string; referans?: string; sabit_motor?: boolean }> };
+    assert.deepEqual([map.sesler["en-anlatici"]!.saglayici, map.sesler["en-anlatici"]!.referans, map.sesler["en-anlatici"]!.sabit_motor], ["chatterbox", "owner-uzun", true], "the Shorts narrator is the owner's 31 s clone");
     assert.ok(REFERENCE_TEXT.en.length > 40 && REFERENCE_TEXT.tr.length > 40);
     // The credits name the engines that voiced the lines, not the language's old default.
     assert.equal(voiceCredit(["voxcpm", "voxcpm"], "en"), "VoxCPM2 (OpenBMB, Apache-2.0), synthesized locally");
