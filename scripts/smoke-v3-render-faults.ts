@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { placeScene } from "../src/lib/v3/director/Director";
 import type { EpisodeScene } from "../src/lib/v3/episode/EpisodeTypes";
-import { cutSides, layoutFaults } from "../src/lib/v3/council/LayoutCheck";
+import { blockingLayoutFaults, cutSides, layoutFaults } from "../src/lib/v3/council/LayoutCheck";
 import type { V3LayoutBox, V3RenderPlan } from "../src/lib/v3/render/RenderPlanTypes";
 import { freeStageX } from "../src/lib/v3/script/ClosingLine";
 import { CARD_DIM_MIN_ALPHA, sceneDimGround } from "../remotion-v3/src/scene/CardBackdrop";
@@ -126,6 +126,16 @@ scenario("5 two characters never share a spot: the closing speaker's place and t
   // A mount's rider and a seated figure legitimately share a spot with another: left alone.
   const ride = { id: "r", sahne_duzeni: [{ karakter: "madam", x: 0.5 }, { karakter: "hortulanus", x: 0.5, oturuyor: true }], satirlar: [] } as unknown as EpisodeScene;
   assert.equal(placeScene(ride, new Set(["madam", "hortulanus"])).get("hortulanus")!.x, 0.5);
+});
+
+scenario("6 text over text in the hook, or lasting, keeps the video off YouTube; a cut edge or a blink does not", () => {
+  // The tulip Short (4 Dec 2026): the question title drawn twice from 0 to 2.6 s was a measured fault, but delivered.
+  const hook = { tur: "ustuste" as const, from: 0.5, to: 2.6, ayrinti: "soru / acilis-soru" };
+  const lasting = { tur: "ustuste" as const, from: 20, to: 22, ayrinti: "card name / number" };
+  const blink = { tur: "ustuste" as const, from: 30, to: 30.8, ayrinti: "blink" };
+  const edge = { tur: "kenar" as const, from: 0, to: 5, ayrinti: "cut box" };
+  assert.deepEqual(blockingLayoutFaults([hook, lasting, blink, edge]), [hook, lasting]);
+  assert.deepEqual(blockingLayoutFaults([blink, edge]), []);
 });
 
 console.log(`PASS (${scenarios} scenarios)`);

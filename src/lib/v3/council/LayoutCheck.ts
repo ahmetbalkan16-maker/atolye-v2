@@ -25,6 +25,18 @@ export interface LayoutFault {
   readonly ayrinti: string;
 }
 
+/** The hook of a video: the first seconds a viewer decides in. */
+export const HOOK_S = 3;
+/** Text printed over text this long anywhere is unreadable, not a blink. */
+export const BLOCKING_OVERLAP_S = 1.5;
+/**
+ * The layout faults that keep a video off YouTube (owner, 4 Dec 2026, the tulip Short whose question title was drawn
+ * twice for its first 2.6 s and was delivered anyway: "böyle hatalar istemiyorum"): text over text in the hook, or text
+ * over text that lasts. A cut edge stays a score fault.
+ */
+export const blockingLayoutFaults = (faults: readonly LayoutFault[]): LayoutFault[] =>
+  faults.filter((x) => x.tur === "ustuste" && (x.from < HOOK_S || x.to - x.from >= BLOCKING_OVERLAP_S));
+
 /** A box sticking out of the frame by less than this (a stroke, a shadow, a spring's last wobble) is not cut. */
 export const EDGE_TOLERANCE_PX = 6;
 /** Two boxes overlapping by this share of the smaller one print one over the other. */

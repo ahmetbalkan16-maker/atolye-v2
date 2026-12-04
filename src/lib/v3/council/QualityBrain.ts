@@ -277,13 +277,14 @@ const FRAMING_TITLE = { baslik: "harita kadrajı: etkin birlik kadraj dışında
  * boxes: the framing faults are still reported, but a count without the boxes is no layout measure — it made the frames
  * "measured" (the vision model then no longer looks at cut edges) and the retouch round's fault count short.
  */
-export async function layoutReview(input: { readonly file: string; readonly plan: Pick<V3RenderPlan, "fps" | "shots"> & Partial<Pick<V3RenderPlan, "width" | "height" | "stage">>; readonly council: CouncilLog }): Promise<number | undefined> {
+export async function layoutReview(input: { readonly file: string; readonly plan: Pick<V3RenderPlan, "fps" | "shots"> & Partial<Pick<V3RenderPlan, "width" | "height" | "stage">>; readonly council: CouncilLog; readonly faultsOut?: LayoutFault[] }): Promise<number | undefined> {
   const plan = input.plan;
   const framing = plan.width !== undefined && plan.height !== undefined ? mapFramingFaults({ ...plan, width: plan.width, height: plan.height }) : [];
   for (const x of framing) input.council.find({ beyin: "kalite", onem: "eksik", baslik: FRAMING_TITLE.baslik, ayrinti: `${x.shot}: ${x.ayrinti}`, oneri: FRAMING_TITLE.oneri, tur: "kod", yer: span(x.at, x.at) });
   const data = existsSync(input.file) ? (JSON.parse(await fs.readFile(input.file, "utf8")) as LayoutFile) : undefined;
   if (!data?.kareler.length) return undefined;
   const faults = layoutFaults(data, layoutSkip(input.plan));
+  input.faultsOut?.push(...faults);
   for (const x of faults) input.council.find({ beyin: "kalite", onem: x.to - x.from >= MEASURED_FAULT_S ? "eksik" : "uyari", baslik: LAYOUT_TITLES[x.tur].baslik, ayrinti: x.ayrinti, oneri: LAYOUT_TITLES[x.tur].oneri, tur: "kod", yer: span(x.from, x.to) });
   return faults.length + framing.length;
 }
