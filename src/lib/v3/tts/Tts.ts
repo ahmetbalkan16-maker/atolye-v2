@@ -34,6 +34,11 @@ export interface VoiceProfile {
   readonly kokoro_ses?: string;
   /** Narration language this voice is for; voices without it are Turkish. */
   readonly dil?: TtsLanguage;
+  /**
+   * Keep `saglayici` even where VoxCPM is turned on for the language: the owner's own voice narrates the English
+   * Shorts through Chatterbox, the engine compared against his recording (4 Dec 2026).
+   */
+  readonly sabit_motor?: boolean;
   /** What the voice sounds like (the script writer picks English voices by it). */
   readonly tarif?: string;
   /** VoxCPM2 voice design description (English); default: `tarif` with the voice's accent (see voxcpmDescription). */
@@ -593,12 +598,17 @@ async function fileHash(file: string): Promise<string> {
   return createHash("sha256").update(await fs.readFile(file)).digest("hex").slice(0, 16);
 }
 
-/** Cuts the owner's recording into the two reference clips the voice map uses. */
+/**
+ * Cuts the owner's recording into the reference clips the voice map uses: two short ones for the Turkish characters
+ * and `owner-uzun` (31 s) for the narrator, whose English came out word-perfect where the 11 s clip slurred a word.
+ */
 export async function prepareOwnerReferences(paths: V3Paths, source: string): Promise<string[]> {
   await fs.mkdir(paths.voiceRefRoot, { recursive: true });
   const clips: [string, number, number][] = [
     ["owner-a", 0.9, 12.4],
     ["owner-b", 13.1, 22.1],
+
+    ["owner-uzun", 0.9, 31.7],
   ];
   const out: string[] = [];
   for (const [id, from, to] of clips) {
