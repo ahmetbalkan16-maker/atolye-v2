@@ -15,6 +15,8 @@ import { overlap } from "./TextOverlap";
  * SITE, so the existing evidence gate (`proposeDevelopment`) sees two sources and shows it as AYAS ÖNERİYOR. An idea one
  * site backs waits as a one-source proposal (4 Dec 2026), so a later run that finds it on another site completes it. The developer brain studies too (owner, 3 Dec 2026: "geliştirici beyin için de yapalım"):
  * its field is the studio's own TypeScript/Node code and Remotion renderer, and its proposals are V3-scope code changes.
+ * Since 4 Dec 2026 an idea is filed only when it fits the studio (`studyFitRefusal`: a named studio part, a fault it
+ * fixes, no new model/3D/style/outside tool); refused ideas go to `elenen-fikirler.jsonl`.
  * Search and model are injected: this module has no network of its own, and it is imported only
  * by the watcher's processes (it reads the GPU), never by the live server.
  *
@@ -240,6 +242,88 @@ export interface StudyIdea {
   readonly reason: string;
   /** URLs of the pages that back the idea (only ones the search returned count). */
   readonly sources: readonly string[];
+  /** The studio part the idea changes, one of STUDIO_PARTS (studio fit filter, 4 Dec 2026). */
+  readonly part?: string;
+  /** What goes wrong in our videos or pipeline today that the idea fixes. */
+  readonly fault?: string;
+}
+
+/**
+ * The studio fit filter (owner, 4 Dec 2026: "bize yaramayanlar düşmesin, sadece yarayanlar düşsün, filtrelensin
+ * araştırmalar"). That day all 23 filed web-study ideas were useless — new models, a retro style, cloth simulation, USGS
+ * maps, outside editing/music services, a compiler swap, or checks the studio already had — and the developer spent its
+ * Claude session on them. The model now has to name the studio part an idea changes and the fault it fixes, sees what
+ * the studio already has and its fixed limits, and `studyFitRefusal` drops what still does not fit.
+ */
+export const STUDIO_PARTS = [
+  "script writer",
+  "research and fact check",
+  "humour",
+  "director and shot plan",
+  "map and battle animation",
+  "character and costume drawing",
+  "period pictures and backgrounds",
+  "music composer",
+  "sound effects and mix",
+  "narration voice",
+  "quality checks",
+  "title, cover and description",
+  "renderer",
+  "development tooling",
+] as const;
+
+/** What the studio already has, shown to the model so it does not propose it again. */
+export const STUDIO_ALREADY_HAS: readonly string[] = [
+  "a storyboard/shot plan made from the script (Director) and checked by a director council before render",
+  "fact check: every fact's quote is found verbatim in the page it came from, and a history gate stops unsupported claims",
+  "safe-area, cut-off and text-overlap checks on rendered frames (LayoutCheck), including the Shorts player's controls",
+  "a title rule against clickbait and a 10-area quality gate for cover, title and description",
+  "running gags and callbacks in the writer's rules",
+  "local royalty-free music composition (ACE-Step) and a sound effect library",
+  "a short-shot rule (no shot under 1.5 s) and narrated actions acted on stage",
+  "maps from OpenStreetMap, a map library and a period atlas, for any place in the world",
+];
+
+/** The studio's fixed limits, shown to the model. */
+export const STUDIO_LIMITS: readonly string[] = [
+  "the 2D stick-figure cartoon look is fixed: no new visual style, no 3D, no simulation, no raytracing",
+  "no new AI model downloads and no fine-tuning",
+  "no outside paid or online editing, music or analysis services",
+  "topics are history from the whole world, so no single-country data sets",
+  "everything runs on one Windows PC with one 12 GB GPU",
+  "an idea must fix something visible or audible in our videos, or a real fault in our pipeline",
+];
+
+const OUTSIDE_TOOL_WORDS = /\b(tool|tools|app|apps|plugin|plugins|platform|service|services|saas|extension|framework)\b/i;
+const FIT_RULES: readonly (readonly [RegExp, string])[] = [
+  [/\b(gguf|fine-?tun\w*|lora|train(ing)? (a |our )?model|new model)\b/i, "yeni model indirme/eğitim"],
+  [/\b(3d|three-dimensional|simulat\w*|ray-?trac\w*|avatar\w*|physics|garment)\b/i, "3B/simülasyon stilimize uymaz"],
+  [/\b(visual style|style preset|retro|art style)\b/i, "görünüm değişikliği sahibin kararı"],
+  [/\b(dau|recommend(er|ation)s?|user retention)\b/i, "platform öneri sistemi konusu"],
+  [/\busgs\b/i, "tek ülkeye özel veri"],
+  [/\b(compiler|bundler|rust-based|deepkit|tsz)\b/i, "derleyici değişimi videoyu iyileştirmez"],
+];
+
+/** Why an idea does not fit this studio (Turkish, for the log), or undefined when it does. Pure. */
+export function studyFitRefusal(idea: StudyIdea): string | undefined {
+  const part = (idea.part ?? "").trim().toLowerCase();
+  if (!part || !(STUDIO_PARTS as readonly string[]).includes(part)) return "stüdyonun bir parçasına bağlı değil";
+  if ((idea.fault ?? "").trim().length < 15) return "bizde ölçülmüş/görünen bir sorunu çözmüyor";
+  const text = `${idea.title} ${idea.reason}`;
+  for (const [rule, why] of FIT_RULES) if (rule.test(text)) return why;
+  if (/^\s*(integrate|use|adopt)\b/i.test(idea.title) && OUTSIDE_TOOL_WORDS.test(idea.title)) return "dış araç/servis ekleme";
+  return undefined;
+}
+
+/** Appends a refused idea to `elenen-fikirler.jsonl` so the owner can see what was dropped; never throws. */
+async function logUnfitIdea(workRoot: string, line: { readonly tarih: string; readonly beyin: StudyBrainId; readonly baslik: string; readonly neden: string; readonly sebep: string }): Promise<void> {
+  try {
+    const dir = improvementDir(workRoot);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.appendFile(path.join(dir, "elenen-fikirler.jsonl"), `${JSON.stringify(line)}\n`, "utf8");
+  } catch {
+    // The log is for reading only; a failed write must not stop the study run.
+  }
 }
 
 /** One query's pages; `brain` lets the search ask that brain's own communities too (StudySources). */
@@ -254,6 +338,8 @@ export interface BrainWebStudyResult {
   /** Ideas only one site backed: counted, never raised. */
   readonly lessonOnly: number;
   readonly failedQueries: number;
+  /** Ideas dropped by the studio fit filter (`studyFitRefusal`). */
+  readonly unfit?: number;
   readonly skipped?: string;
 }
 
@@ -315,6 +401,7 @@ export async function runBrainWebStudy(d: {
   let proposals = 0;
   let lessonOnly = 0;
   let rejected = 0;
+  let unfit = 0;
   let extractError = "";
   if (records.length) {
     let ideas: readonly StudyIdea[] = [];
@@ -327,6 +414,12 @@ export async function runBrainWebStudy(d: {
     for (const idea of ideas.slice(0, MAX_IDEAS_PER_RUN)) {
       if (!usableIdea(idea, queries)) {
         rejected++;
+        continue;
+      }
+      const unfitWhy = studyFitRefusal(idea);
+      if (unfitWhy) {
+        unfit++;
+        await logUnfitIdea(d.workRoot, { tarih: now.toISOString(), beyin: brain, baslik: idea.title.trim(), neden: idea.reason.trim(), sebep: unfitWhy });
         continue;
       }
       // Only pages the search itself returned back an idea; one site counts once however many pages it gave.
@@ -357,11 +450,12 @@ export async function runBrainWebStudy(d: {
     `${proposals} öneri (en az ${MIN_SOURCE_DOMAINS} ayrı siteden)`,
     lessonOnly ? `${lessonOnly} fikir tek siteden: tek kaynaklı öneri olarak bekliyor` : "",
     rejected ? `${rejected} fikir elendi (kısa ya da aramayı tekrarlıyor)` : "",
+    unfit ? `${unfit} fikir bize uymadığı için elendi` : "",
     failedQueries ? `${failedQueries} arama başarısız (${failures.join("; ")})` : "",
     extractError ? `fikir çıkarma başarısız: ${extractError}` : "",
   ].filter(Boolean).join("; ");
   await writeStudyState(d.workRoot, { ...next, lastSummary: summary.slice(0, 400) });
-  return { ran: true, brain, summary, proposals, lessonOnly, failedQueries };
+  return { ran: true, brain, summary, proposals, lessonOnly, failedQueries, unfit };
 }
 
 /** The prompt the local model reads (English, JSON out): ideas for this brain's own field, each tied to the pages that say it. */
@@ -376,7 +470,12 @@ export function studyPrompt(brain: StudyBrainId, records: readonly StudyRecord[]
     "Below are web pages found by searching for new techniques in your own field.",
     `Name at most ${MAX_IDEAS_PER_RUN} CONCRETE improvements the studio could build into its software or its prompts (a check, a rule, a data source, a setting, a tool). Each must be something the pages actually say, not general advice.`,
     "For every idea list the URLs of the pages that back it, copied exactly from below. Prefer ideas that pages of two or more different SITEs agree on, and then list a URL of each; an idea backed by only one site is still allowed but must list its one URL.",
-    'Answer with JSON only: {"ideas":[{"title":"<at least 12 characters, imperative, specific>","reason":"<at least 20 characters: what the pages say and why it helps this studio>","sources":["<url>","<url>"]}]}. If nothing is concrete, answer {"ideas":[]}.',
+    `Every idea must change one of the studio's parts, copied exactly into "part": ${STUDIO_PARTS.join("; ")}.`,
+    `In "fault" say what goes wrong in the studio's videos or pipeline today that the idea fixes.`,
+    `The studio already has: ${STUDIO_ALREADY_HAS.join("; ")}.`,
+    `The studio's limits: ${STUDIO_LIMITS.join("; ")}.`,
+    "Leave out every idea that fits none of the parts, breaks a limit, repeats what the studio already has, or only adds an outside tool or model. Few good ideas beat many weak ones; an empty list is a good answer.",
+    'Answer with JSON only: {"ideas":[{"title":"<at least 12 characters, imperative, specific>","reason":"<at least 20 characters: what the pages say and why it helps this studio>","part":"<one part from the list>","fault":"<the concrete fault in our videos it fixes>","sources":["<url>","<url>"]}]}. If nothing is concrete, answer {"ideas":[]}.',
     "",
     pages,
   ].join("\n");
@@ -389,9 +488,12 @@ export function parseStudyIdeas(answer: unknown): StudyIdea[] {
   const out: StudyIdea[] = [];
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
-    const o = item as { title?: unknown; reason?: unknown; sources?: unknown };
+    const o = item as { title?: unknown; reason?: unknown; sources?: unknown; part?: unknown; fault?: unknown };
     if (typeof o.title !== "string" || typeof o.reason !== "string" || !Array.isArray(o.sources)) continue;
-    out.push({ title: o.title.replace(/\s+/g, " ").trim().slice(0, 200), reason: o.reason.replace(/\s+/g, " ").trim().slice(0, 600), sources: o.sources.filter((s): s is string => typeof s === "string") });
+    const short = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 200) : undefined);
+    const part = short(o.part);
+    const fault = short(o.fault);
+    out.push({ title: o.title.replace(/\s+/g, " ").trim().slice(0, 200), reason: o.reason.replace(/\s+/g, " ").trim().slice(0, 600), sources: o.sources.filter((s): s is string => typeof s === "string"), ...(part ? { part } : {}), ...(fault ? { fault } : {}) });
   }
   return out;
 }

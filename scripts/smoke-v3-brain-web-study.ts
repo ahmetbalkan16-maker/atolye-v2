@@ -25,6 +25,9 @@ import {
   QUERIES_PER_RUN,
   type StudyIdea,
   type StudyRecord,
+  STUDIO_PARTS,
+  studyFitRefusal,
+  studyPrompt,
   usableIdea,
 } from "../src/lib/v3/council/BrainWebStudy";
 import { MEMBER_NAMES } from "../src/lib/v3/council/Council";
@@ -53,8 +56,8 @@ const twoIdeas = (seen: { brain?: string; count?: number } = {}) => async (brain
   seen.brain = brain;
   seen.count = (seen.count ?? 0) + 1;
   return [
-    { title: "Open every Short with the payoff question first", reason: "Both pages say a payoff-first hook keeps more viewers past the first three seconds.", sources: [records[0]!.url, records[1]!.url] },
-    { title: "Show a progress bar under long explainer scenes", reason: "One page claims a progress bar lowers drop-off in long scenes.", sources: [records[0]!.url] },
+    { title: "Open every Short with the payoff question first", reason: "Both pages say a payoff-first hook keeps more viewers past the first three seconds.", part: "director and shot plan", fault: "viewers leave in the first seconds", sources: [records[0]!.url, records[1]!.url] },
+    { title: "Show a progress bar under long explainer scenes", reason: "One page claims a progress bar lowers drop-off in long scenes.", part: "director and shot plan", fault: "viewers leave in the first seconds", sources: [records[0]!.url] },
   ];
 };
 
@@ -194,8 +197,8 @@ async function main(): Promise<void> {
   await scenario("two pages of one site are one source: a one-source proposal; a made-up URL does not count as a source", async () => {
     const root = newRoot();
     const one = async (_b: string, records: readonly StudyRecord[]): Promise<StudyIdea[]> => [
-      { title: "Cut every scene at the speaker's last word", reason: "Two pages of the same site recommend cutting on the last word.", sources: [records[0]!.url, `${records[0]!.url}?page=2`] },
-      { title: "Add subtitles in a safe zone above the buttons", reason: "A page the search never returned is cited, the other one is real.", sources: [records[1]!.url, "https://invented.example.net/never-seen"] },
+      { title: "Cut every scene at the speaker's last word", reason: "Two pages of the same site recommend cutting on the last word.", part: "director and shot plan", fault: "viewers leave in the first seconds", sources: [records[0]!.url, `${records[0]!.url}?page=2`] },
+      { title: "Add subtitles in a safe zone above the buttons", reason: "A page the search never returned is cited, the other one is real.", part: "director and shot plan", fault: "viewers leave in the first seconds", sources: [records[1]!.url, "https://invented.example.net/never-seen"] },
     ];
     const r = await runBrainWebStudy({ workRoot: root, research: research(), extract: one, gpuTempC: 40, now: T0 });
     assert.equal(r.proposals, 0);
@@ -259,7 +262,8 @@ async function main(): Promise<void> {
     assert.match(prompt, /"mizah" brain/);
     assert.match(prompt, /https:\/\/alpha\.example\.com\/a/);
     assert.match(prompt, /JSON only/);
-    assert.ok(prompt.length < 3_000, "page text is cut");
+    // The page's 4,500 characters are cut to ~1,000; the fixed instructions (studio parts, limits) are measured apart.
+    assert.ok(prompt.length - studyPrompt("mizah", []).length < 1_300, "page text is cut");
     assert.equal(ideas.length, 1);
   });
 
@@ -310,7 +314,7 @@ async function main(): Promise<void> {
   await scenario("a one-site idea filed in one run becomes AYAS ÖNERİYOR when a later run finds it on another site", async () => {
     const root = newRoot();
     const only = (n: number) => async (_b: string, records: readonly StudyRecord[]): Promise<StudyIdea[]> => [
-      { title: "Open every Short with the payoff question first", reason: "A page says the payoff question in the first second keeps viewers.", sources: [records[n]!.url] },
+      { title: "Open every Short with the payoff question first", reason: "A page says the payoff question in the first second keeps viewers.", part: "director and shot plan", fault: "viewers leave in the first seconds", sources: [records[n]!.url] },
     ];
     await runBrainWebStudy({ workRoot: root, research: research(), extract: only(0), gpuTempC: 40, now: T0 });
     let p = (await listProposals(root)).map((x) => x.proposal);
@@ -322,6 +326,51 @@ async function main(): Promise<void> {
     assert.equal(p.length, 1, "merged, not a second proposal");
     assert.equal(p[0]!.sayi, 2);
     assert.ok(p[0]!.ayasOneriyor, "two sites now: AYAS ÖNERİYOR");
+  });
+
+  await scenario("studio fit filter: the 4 Dec 2026 useless ideas are refused, a fitting idea passes (owner: sadece yarayanlar düşsün)", () => {
+    const fit = { part: "map and battle animation", fault: "battle arrows overlap the state names on the close map", sources: [] };
+    const idea = (title: string, reason = "The pages say this helps a video studio a lot.") => ({ ...fit, title, reason });
+    assert.equal(studyFitRefusal(idea("Keep battle arrows clear of state names", "Two map guides say labels must never sit under moving arrows.")), undefined);
+    assert.equal(studyFitRefusal(idea("Integrate Qwen35-4b-Remotion GGUF model")), "yeni model indirme/eğitim");
+    assert.equal(studyFitRefusal(idea("Implement layered-garment simulation")), "3B/simülasyon stilimize uymaz");
+    assert.equal(studyFitRefusal(idea("Implement a topographic map shading engine", "Use a raytracer to shade the maps.")), "3B/simülasyon stilimize uymaz");
+    assert.equal(studyFitRefusal(idea("Add a 'Retro Game' visual style preset")), "görünüm değişikliği sahibin kararı");
+    assert.equal(studyFitRefusal(idea("Optimize for long-term user retention", "Optimise DAU growth with recommendations.")), "platform öneri sistemi konusu");
+    assert.equal(studyFitRefusal(idea("Integrate USGS historical topographic map data")), "tek ülkeye özel veri");
+    assert.equal(studyFitRefusal(idea("Implement high-performance TypeScript tooling", "Adopt Deepkit or tsz (Rust-based).")), "derleyici değişimi videoyu iyileştirmez");
+    assert.equal(studyFitRefusal(idea("Integrate an FFmpeg command generator tool")), "dış araç/servis ekleme");
+    assert.equal(studyFitRefusal(idea("Integrate automated video editing tools")), "dış araç/servis ekleme");
+    assert.equal(studyFitRefusal({ ...idea("Keep battle arrows clear of state names"), part: "marketing" }), "stüdyonun bir parçasına bağlı değil");
+    assert.equal(studyFitRefusal({ title: "Keep battle arrows clear of state names", reason: "r".repeat(30), sources: [] }), "stüdyonun bir parçasına bağlı değil");
+    assert.equal(studyFitRefusal({ ...idea("Keep battle arrows clear of state names"), fault: "better" }), "bizde ölçülmüş/görünen bir sorunu çözmüyor");
+    assert.equal(studyFitRefusal({ ...idea("Keep battle arrows clear of state names"), part: "  Map and Battle Animation " }), undefined, "part compared trimmed, any case");
+    const prompt = studyPrompt("kurgu", [{ title: "Guide", url: "https://alpha.example.com/a", text: "text" }]);
+    for (const part of STUDIO_PARTS) assert.ok(prompt.includes(part), part);
+    assert.match(prompt, /"part"/);
+    assert.match(prompt, /"fault"/);
+    const parsed = parseStudyIdeas({ ideas: [{ title: "A title long enough", reason: "r".repeat(30), sources: [], part: " map and  battle animation ", fault: 7 }] });
+    assert.equal(parsed[0]!.part, "map and battle animation");
+    assert.equal(parsed[0]!.fault, undefined);
+  });
+
+  await scenario("an unfit idea in a run is not filed, is counted and logged in elenen-fikirler.jsonl; the fitting one is filed", async () => {
+    const root = newRoot();
+    const extract = async (_brain: string, records: readonly StudyRecord[]): Promise<StudyIdea[]> => [
+      { title: "Keep battle arrows clear of state names", reason: "Both map guides say labels must never sit under moving arrows.", part: "map and battle animation", fault: "battle arrows overlap the state names on the close map", sources: [records[0]!.url, records[1]!.url] },
+      { title: "Use AI-generated royalty-free music tools", reason: "Jukedeck makes royalty-free music for videos.", part: "music composer", fault: "music beds are sometimes too short", sources: [records[0]!.url, records[1]!.url] },
+    ];
+    const r = await runBrainWebStudy({ workRoot: root, research: research(), extract, gpuTempC: 40, now: T0 });
+    assert.equal(r.unfit, 1);
+    assert.equal(r.proposals, 1);
+    assert.match(r.summary, /1 fikir bize uymadığı için elendi/);
+    const titles = (await listProposals(root)).map((x) => x.proposal.baslik);
+    assert.deepEqual([...new Set(titles)], ["Keep battle arrows clear of state names"]);
+    const log = readFileSync(path.join(improvementDir(root), "elenen-fikirler.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { baslik: string; sebep: string; beyin: string });
+    assert.equal(log.length, 1);
+    assert.equal(log[0]!.baslik, "Use AI-generated royalty-free music tools");
+    assert.equal(log[0]!.sebep, "dış araç/servis ekleme");
+    assert.equal(log[0]!.beyin, STUDY_BRAIN_ORDER[0]);
   });
 
   console.log(`PASS (${scenarios} scenarios)`);
