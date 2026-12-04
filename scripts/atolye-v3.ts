@@ -74,7 +74,8 @@ import { beats, blankOpening, buildRenderPlan, cardBackdropCheck, CLOSING_TEMPO_
 import { CLOSE_MAP_MAX_KM, EPISODE_TONES, MAX_EPISODE_S, type Episode, type EpisodeTone, type SfxId } from "../src/lib/v3/episode/EpisodeTypes";
 import { assertEpisode } from "../src/lib/v3/episode/EpisodeValidator";
 import { armsOf } from "../src/lib/v3/episode/Period";
-import { analyzeLines, type LineSync } from "../src/lib/v3/lipsync/LipSync";
+import { analyzeLines, hearLines, type LineSync, readWavPcm16 } from "../src/lib/v3/lipsync/LipSync";
+import { EXTRA_MAX_TAKES, EXTRA_TAKE_BASE, extraSpeech, quietTailCut, rmsDb, scriptEndHeard, TAIL_FADE_S } from "../src/lib/v3/tts/ExtraSpeech";
 import { measureBroken, measureWhine, whineLine } from "../src/lib/v3/mix/AudioQuality";
 import { battleCredit, battleWindows, renderBattleBed } from "../src/lib/v3/mix/BattleBed";
 import { measureLoudness, type MixDeclick, type MixHorn, planMusic, renderMix, sceneMusicMood, sfxCues, sfxLibraryFiles } from "../src/lib/v3/mix/Mixer";
@@ -1167,6 +1168,70 @@ async function main() {
         }
         return out;
       };
+      // Speech after the script's end (ExtraSpeech, 4 Dec 2026: the owner's cloned narrator mumbled a "What?" after a
+      // line): every cloned line is heard by whisper and one with such a tail is voiced again with a new take; a line
+      // that keeps it after EXTRA_MAX_TAKES is the sound brain's finding. Kokoro/Piper lines are not cloned and keep no seed.
+      const cleanTails = async (lines: Voiced[][]): Promise<void> => {
+        const tried = new Map<string, number>();
+        let pending = episode.sahneler.flatMap((s, si) => s.satirlar.map((_, li) => ({ si, li }))).filter(({ si, li }) => ["chatterbox", "voxcpm"].includes(lines[si]![li]!.provider ?? ""));
+        while (pending.length) {
+          const heard = await hearLines(paths, pending.map(({ si, li }) => ({ wav: lines[si]![li]!.file, language: dil })), log);
+          const next: typeof pending = [];
+          for (const [i, { si, li }] of pending.entries()) {
+            const scene = episode.sahneler[si]!;
+            const line = scene.satirlar[li]!;
+            const v = lines[si]![li]!;
+            const wav = readWavPcm16(await fs.readFile(v.file));
+            const extra = extraSpeech(splitDirections(line.metin).speech, heard[i], wav.samples.length / wav.sampleRate, (a, b) => rmsDb(wav.samples, wav.sampleRate, a, b));
+            if (!extra) continue;
+            const key = retakeKey(scene.id, li);
+            const n = tried.get(key) ?? 0;
+            const said = `"${extra.words.join(" ").slice(0, 60)}" (${extra.from.toFixed(1)}–${extra.to.toFixed(1)} sn)`;
+            if (n >= EXTRA_MAX_TAKES) {
+              log(`  ⚠ ses: ${key} satırı ${n} yeni kayıttan sonra da metinden sonra konuşuyor: ${said}`);
+              council.find({ beyin: "ses", onem: "uyari", baslik: "satırın sonunda metinde olmayan konuşma", ayrinti: `${key} (${line.karakter}, ${v.voice}): ${said}; ${EXTRA_MAX_TAKES} yeni kayıt denendi`, oneri: "satırı yeniden yaz ya da sonunu kısalt; sonra 'ses' adımından devam et", tur: "veri", yer: "ses" });
+              continue;
+            }
+            tried.set(key, n + 1);
+            log(`  ses: ${key} satırı metinden sonra konuşuyor ${said}, ${n + 1}. yeni kayıt`);
+            const r = await tts.synthesize({ text: line.metin, voiceId: v.voice, emotion: line.duygu, language: dil, retake: (retakes[key] ?? 0) + EXTRA_TAKE_BASE + n });
+            lines[si]![li] = { file: r.file, duration: r.duration, voice: v.voice, provider: r.provider };
+            next.push({ si, li });
+          }
+          pending = next;
+        }
+        // A quiet tail after the speech (a murmur or breath 12+ dB under the voice, ExtraSpeech.quietTailCut) is cut,
+        // into a file of its own beside the take, but only when whisper still hears the script's last words in the cut line.
+        const cuts: { si: number; li: number; file: string }[] = [];
+        for (const [si, scene] of episode.sahneler.entries()) {
+          for (const li of scene.satirlar.keys()) {
+            const v = lines[si]![li]!;
+            if (!["chatterbox", "voxcpm"].includes(v.provider ?? "")) continue;
+            const wav = readWavPcm16(await fs.readFile(v.file));
+            const at = quietTailCut(wav.samples, wav.sampleRate);
+            if (at === undefined) continue;
+            const file = v.file.replace(/\.wav$/i, `-kuyruk${Math.round(at * 1000)}.wav`);
+            if (!existsSync(file)) await runChecked(paths.ffmpeg, ["-v", "error", "-y", "-i", v.file, "-t", at.toFixed(3), "-af", `afade=t=out:st=${Math.max(0, at - TAIL_FADE_S).toFixed(3)}:d=${TAIL_FADE_S}`, "-ac", "1", "-ar", String(wav.sampleRate), "-c:a", "pcm_s16le", file]);
+            cuts.push({ si, li, file });
+          }
+        }
+        if (cuts.length) {
+          const heard = await hearLines(paths, cuts.map((c) => ({ wav: c.file, language: dil })), log);
+          for (const [i, c] of cuts.entries()) {
+            const scene = episode.sahneler[c.si]!;
+            const v = lines[c.si]![c.li]!;
+            const key = retakeKey(scene.id, c.li);
+            if (!scriptEndHeard(splitDirections(scene.satirlar[c.li]!.metin).speech, heard[i])) {
+              log(`  ⚠ ses: ${key} satırının sessiz kuyruğu kesilmedi (kesik satırda son kelimeler duyulmadı)`);
+              continue;
+            }
+            const wav = readWavPcm16(await fs.readFile(c.file));
+            const duration = wav.samples.length / wav.sampleRate;
+            log(`  ses: ${key} satırının sonundaki ${(v.duration - duration).toFixed(1)} sn mırıltı/nefes kesildi`);
+            lines[c.si]![c.li] = { ...v, file: c.file, duration };
+          }
+        }
+      };
       let out: Voiced[][];
       let motor = tts.voxcpmActive() ? "voxcpm" : "profil";
       try {
@@ -1181,6 +1246,7 @@ async function main() {
           motor = "profil";
           out = await voiceAll();
         }
+        await cleanTails(out);
       } finally {
         await tts.close();
       }
