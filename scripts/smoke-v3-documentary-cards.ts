@@ -53,10 +53,10 @@ scenario("every recipe validates; a non-war recipe carries documentary rules and
     assert.match(d.en.reenactment, /never presented as/, `${id}: staged speech is never a real quote`);
   }
   const war = loadRecipe(contentRoot, "tarih-savas");
-  assert.equal(recipeDocumentary(war), undefined);
-  assert.equal(cardBackdropOf(war), undefined);
-  assert.equal(cardBackdropOf(undefined), undefined);
-  assert.deepEqual(CARD_BACKDROPS, ["scene", "paper", "stars", "notebook", "newsprint"]);
+  assert.equal(recipeDocumentary(war), undefined, "assert.equal(recipeDocumentary(war), undefined)");
+  assert.equal(cardBackdropOf(war), undefined, "assert.equal(cardBackdropOf(war), undefined)");
+  assert.equal(cardBackdropOf(undefined), undefined, "assert.equal(cardBackdropOf(undefined), undefined)");
+  assert.deepEqual(CARD_BACKDROPS, ["scene", "paper", "stars", "notebook", "newsprint"], "assert.deepEqual(CARD_BACKDROPS, [\"scene\", \"paper\", \"stars\", \"notebook\", \"newsprint\"])");
 });
 
 scenario("the validator refuses an unsound documentary block or backdrop, and any of them on a war recipe", () => {
@@ -169,7 +169,7 @@ scenario("a card on a drawn set gets its category's backdrop", () => {
     assert.equal(card.backdrop, WANT[id], `${id}: the backdrop`);
   }
   // A scene set drawn from a library picture ("set") is a stage too, not a picture of the topic.
-  assert.equal(cardsOf(planOf({ cardBackdrop: "newsprint", background: { src: "bg/camp.png", kind: "set" } }))[0]!.backdrop, "newsprint");
+  assert.equal(cardsOf(planOf({ cardBackdrop: "newsprint", background: { src: "bg/camp.png", kind: "set" } }))[0]!.backdrop, "newsprint", "assert.equal(cardsOf(planOf({ cardBackdrop: \"newsprint\", background: { src: \"bg/camp.png\", kind: \"set\" } }))[0]!.backdrop, \"newsprint\")");
 });
 
 scenario("a card over a period picture, a map or a plain ground keeps the scene", () => {
@@ -177,27 +177,27 @@ scenario("a card over a period picture, a map or a plain ground keeps the scene"
   assert.equal(cardsOf(archive)[0]!.backdrop, "newsprint", "a data card never sits on a picture, even a period one (the owner's wheat chart over a sultan's camp)");
   const card = { start: 30, end: 120, kind: "liste" as const };
   const base = { background: { src: "", kind: "drawn" as const } };
-  assert.equal(topicPictureBehind(base, card), false);
+  assert.equal(topicPictureBehind(base, card), false, "assert.equal(topicPictureBehind(base, card), false)");
   assert.equal(topicPictureBehind({ ...base, inserts: [{ src: "bg/p.jpg", start: 100, end: 200 } as never] }, card), true, "a period picture cut in over the card");
   assert.equal(topicPictureBehind({ ...base, inserts: [{ src: "bg/p.jpg", start: 120, end: 200 } as never] }, card), false, "a picture that begins when the card ends is not behind it");
   assert.equal(topicPictureBehind({ ...base, geoMap: {} as never }, card), true, "a map is the topic itself");
   assert.equal(topicPictureBehind({ background: { src: "bg/fotograf-zemin.png", kind: "archival" } }, card), false, "the plain dark ground of a photo scene is no picture");
-  assert.equal(topicPictureBehind({ background: { src: "bg/harita-zemin.png", kind: "archival" } }, card), false);
-  assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, card, "stars"), "scene");
-  assert.equal(cardBackdropFor(base, card, "stars"), "stars");
-  assert.equal(cardBackdropFor(base, card, "scene"), "scene");
-  assert.equal(cardBackdropFor(base, card, undefined), "scene");
+  assert.equal(topicPictureBehind({ background: { src: "bg/harita-zemin.png", kind: "archival" } }, card), false, "assert.equal(topicPictureBehind({ background: { src: \"bg/harita-zemin.png\", kind: \"archival\" } }, card), false)");
+  assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, card, "stars"), "scene", "assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, card, \"stars\"), \"scene\")");
+  assert.equal(cardBackdropFor(base, card, "stars"), "stars", "assert.equal(cardBackdropFor(base, card, \"stars\"), \"stars\")");
+  assert.equal(cardBackdropFor(base, card, "scene"), "scene", "assert.equal(cardBackdropFor(base, card, \"scene\"), \"scene\")");
+  assert.equal(cardBackdropFor(base, card, undefined), "scene", "assert.equal(cardBackdropFor(base, card, undefined), \"scene\")");
   // A text card over a period picture keeps it; a data card takes the category ground even there.
   const period = { background: { src: "bg/period.jpg", kind: "archival" as const } };
-  assert.equal(cardBackdropFor(period, card, "paper"), "scene");
-  assert.equal(cardBackdropFor(period, { ...card, kind: "chart" }, "paper"), "paper");
-  assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, { ...card, kind: "orbit" }, "stars"), "stars");
+  assert.equal(cardBackdropFor(period, card, "paper"), "scene", "assert.equal(cardBackdropFor(period, card, \"paper\"), \"scene\")");
+  assert.equal(cardBackdropFor(period, { ...card, kind: "chart" }, "paper"), "paper", "assert.equal(cardBackdropFor(period, { ...card, kind: \"chart\" }, \"paper\"), \"paper\")");
+  assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, { ...card, kind: "orbit" }, "stars"), "stars", "assert.equal(cardBackdropFor({ ...base, geoMap: {} as never }, { ...card, kind: \"orbit\" }, \"stars\"), \"stars\")");
   assert.equal(cardBackdropFor(period, { ...card, kind: "chart" }, undefined), "scene", "war/no recipe unchanged");
 });
 
 scenario("war and no recipe: the plan is what it was (no backdrop field, cards exactly as infoCardsOf made them)", () => {
   const war = loadRecipe(contentRoot, "tarih-savas");
-  assert.equal(cardBackdropOf(war), undefined);
+  assert.equal(cardBackdropOf(war), undefined, "assert.equal(cardBackdropOf(war), undefined)");
   const wanted = cardBackdropOf(war);
   const plan = planOf({ ...(wanted ? { cardBackdrop: wanted } : {}) });
   const bare = planOf({});
@@ -219,7 +219,7 @@ scenario("the quality gate row: a card on a drawn set must carry its category's 
   assert.equal(archive.ok, false, "a chart over a period picture with the scene behind it fails (data cards need their own ground)");
   assert.equal(cardBackdropCheck({ shots: [], fps: 30 }).ok, true, "no cards pass");
   const [row] = qcChecks(`- [ ] ${none.text}`, false).checks;
-  assert.deepEqual([row!.stage, row!.area, row!.weight, row!.ok], ["kurgu", "tempo", 2, false]);
+  assert.deepEqual([row!.stage, row!.area, row!.weight, row!.ok], ["kurgu", "tempo", 2, false], "assert.deepEqual([row!.stage, row!.area, row!.weight, row!.ok], [\"kurgu\", \"tempo\", 2, false])");
   assert.equal(qcChecks(`- [x] ${good.text}`, false).unknownRows.length, 0, "the gate knows the row");
 });
 
@@ -227,7 +227,7 @@ scenario("the renderer's palette: ink on the three paper grounds, light letterin
   for (const b of ["paper", "notebook", "newsprint"] as const) assert.equal(cardPalette(b).light, true, b);
   for (const b of ["stars", "scene", undefined] as const) assert.equal(cardPalette(b).light, false, String(b));
   assert.equal(cardPalette(undefined).ink, "#ffffff", "a card with no backdrop keeps its white lettering");
-  assert.equal(cardPalette(undefined).halo, "rgba(10,8,14,0.85)");
+  assert.equal(cardPalette(undefined).halo, "rgba(10,8,14,0.85)", "assert.equal(cardPalette(undefined).halo, \"rgba(10,8,14,0.85)\")");
 });
 
 console.log(`PASS (${scenarios} scenarios)`);
