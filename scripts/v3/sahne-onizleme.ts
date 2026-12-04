@@ -57,7 +57,7 @@ async function main() {
 
   const audio = scene.satirlar.map((l): LineAudio => ({ file: "sessiz.wav", duration: estimatedSeconds(l.metin), visemes: [{ t: 0, v: "X" }], words: [], lipSync: "rms" }));
   const timeline = buildTimeline(episode, [audio], { ...DEFAULT_TIMELINE, introS: 0 });
-  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla"), ...crowdCast(episode, "kukla")];
+  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla", episode.donem), ...crowdCast(episode, "kukla")];
   const cardBackdrop = arg("--kategori") ? cardBackdropOf(loadRecipe(paths.contentRoot, arg("--kategori")!)) : undefined;
   const plan = buildRenderPlan({
     ...(cardBackdrop ? { cardBackdrop } : {}),

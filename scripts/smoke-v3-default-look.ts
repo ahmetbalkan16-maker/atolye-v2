@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
-import { ageOf, defaultFace, faceFor, isFemale, SKIN_TONES } from "../src/lib/v3/costumes/DefaultLook";
+import { ageOf, bareLegs, defaultFace, faceFor, isFemale, ORIGIN_TONES, originOf, periodYear, SKIN_TONES } from "../src/lib/v3/costumes/DefaultLook";
 import type { CastEntry, Episode } from "../src/lib/v3/episode/EpisodeTypes";
 import { figureScaleFor, SHORT_FIGURE_SCALE } from "../src/lib/v3/render/Format";
 
@@ -79,6 +79,53 @@ scenario("a native vertical Short draws its characters larger; a long video and 
   assert.equal(figureScaleFor(false, "dogal"), 1);
   assert.equal(figureScaleFor(true, "dikey"), 1);
   assert.equal(figureScaleFor(true, "dondur"), 1);
+});
+
+scenario("a character's people sets their skin range: the script's koken first, else read from the role and name", () => {
+  const range = (o: string): readonly string[] => ORIGIN_TONES[o as keyof typeof ORIGIN_TONES].map((i) => SKIN_TONES[i]!);
+  for (let i = 0; i < 20; i++) {
+    assert.ok(range("sahra-alti-afrika").includes(defaultFace({ id: `m${i}`, koken: "sahra-alti-afrika" }).ten!));
+    assert.ok(range("kuzey-avrupa").includes(defaultFace({ id: `d${i}`, rol: "Dutch merchant" }).ten!));
+    assert.ok(range("amerika-yerli").includes(defaultFace({ id: `i${i}`, rol: "Inca noble" }).ten!));
+  }
+  assert.equal(originOf({ koken: "Orta-Dogu ", rol: "Dutch merchant" }), "orta-dogu", "the script's koken wins over the role");
+  assert.equal(originOf({ koken: "mars", rol: "Roman legionary" }), "akdeniz", "an unknown koken falls back to the role");
+  assert.equal(originOf({ rol: "Carthaginian general", ad: "Hannibal" }), "kuzey-afrika");
+  assert.equal(originOf({ rol: "Spanish conquistador", ad: "Pizarro" }), "akdeniz");
+  assert.equal(originOf({ rol: "Osmanlı yeniçerisi" }), "orta-dogu");
+  assert.equal(originOf({ rol: "Romalı lejyoner" }), "akdeniz");
+});
+
+scenario("whole words only: Hannibal is not Han China, a hunter not a Hun, a romantic poet not a Roman", () => {
+  assert.equal(originOf({ ad: "Hannibal" }), undefined);
+  assert.equal(originOf({ rol: "hunter" }), undefined);
+  assert.equal(originOf({ rol: "romantic poet" }), undefined);
+  assert.equal(originOf({ rol: "animal trainer" }), undefined);
+  assert.equal(originOf({ ad: "Rusty" }), undefined);
+  assert.equal(originOf({ rol: "Hunlar" }), "orta-asya");
+});
+
+scenario("the period's first year, BC as negative", () => {
+  assert.equal(periodYear("331 BC"), -331);
+  assert.equal(periodYear("21 June 217 BC"), -217, "a day of the month is not the year");
+  assert.equal(periodYear("11 November 1940"), 1940);
+  assert.equal(periodYear("12–15 November 1942"), 1942);
+  assert.equal(periodYear("November–December 1638"), 1638);
+  assert.equal(periodYear("217 BC"), -217);
+  assert.equal(periodYear("MÖ 44"), -44);
+  assert.equal(periodYear("1634–1637"), 1634);
+  assert.equal(periodYear("Victorian era"), undefined);
+});
+
+scenario("ancient tunics go over bare legs drawn in the skin; a 17th-century tunic and ancient trousers do not", () => {
+  assert.equal(bareLegs("tunik", "217 BC"), true);
+  assert.equal(bareLegs("tunik", "1634–1637"), false);
+  assert.equal(bareLegs("cubbe", "217 BC"), false);
+  assert.equal(bareLegs("tunik", "unknown"), false);
+  assert.equal(bareLegs("tunik", "11 November 1940"), false, "a date in 1940 is not the year 11");
+  const ancient = toRenderCast([entry({ id: "legionary", rol: "Roman legionary" })], "kukla", "217 BC")[0]!.costume;
+  assert.equal(ancient.legColor, ancient.look!.skin, "legs in the legionary's own skin");
+  assert.equal(toRenderCast([entry({ id: "koopman", rol: "Dutch merchant" })], "kukla", "1634–1637")[0]!.costume.legColor, undefined);
 });
 
 console.log(`V3 default-look smoke: PASS (${scenarios} scenarios)`);

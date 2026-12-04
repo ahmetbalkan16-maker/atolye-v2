@@ -123,7 +123,7 @@ async function main() {
   if (real) console.log(`önizleme: ${scene.id} satırlarının gerçek ses süreleri ve kelime zamanları (ses.json, senkron.json)`);
   const audio = real ?? scene.satirlar.map((l): LineAudio => ({ file: "sessiz.wav", duration: estimatedSeconds(l.metin), visemes: [{ t: 0, v: "X" }], words: [], lipSync: "rms" }));
   const timeline = buildTimeline(episode, [audio], { ...DEFAULT_TIMELINE, introS: 0 });
-  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla"), ...crowdCast(episode, "kukla")];
+  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla", episode.donem), ...crowdCast(episode, "kukla")];
   const plan = buildRenderPlan({
     ...(relief ? { reliefs: new Map([[scene.id, relief]]) } : {}),
     ...(ground.reliefDetails?.length ? { reliefDetails: new Map([[scene.id, ground.reliefDetails]]) } : {}),

@@ -1295,7 +1295,7 @@ async function main() {
   // Actors and every scene's crowd groups (extras load their costumes the same way).
   // A native vertical Short draws its characters larger (Format.figureScaleFor, 4 Dec 2026), its crowds with them.
   const figureScale = figureScaleFor(!!shorts, layout);
-  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla"), ...crowdCast(episode, "kukla")].map((m) => (figureScale === 1 ? m : { ...m, scale: m.scale * figureScale }));
+  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla", episode.donem), ...crowdCast(episode, "kukla")].map((m) => (figureScale === 1 ? m : { ...m, scale: m.scale * figureScale }));
   const borderYears = [...new Set(episode.sahneler.flatMap((s) => (s.harita?.bolgeler ?? []).flatMap((b) => (b.tarihi ? [b.tarihi.yil] : []))))];
   const baseMap = episode.sahneler.some((s) => s.harita?.merkez) ? await loadMapData(paths.mapsDir) : undefined;
   // Real historical borders the script picked (a missing snapshot only loses that outline, never the map).

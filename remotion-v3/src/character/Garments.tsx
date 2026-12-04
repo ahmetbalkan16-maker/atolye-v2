@@ -253,7 +253,7 @@ export function Legs({ costume, pose, style, seated }: { costume: V3Costume; pos
   // Tailored garments have trousers of their own colour (second); older ones show hose or leggings (inner).
   // A near-white lining read as white sticks under a tunic (4 Dec 2026): light hose take a dark tone of the garment.
   const hose = luminance(costume.colors.inner) > 0.72 ? shade(costume.colors.main, -0.5) : costume.colors.inner;
-  const trouser = ["ceket", "uniforma", "takim"].includes(costume.garment) ? costume.colors.second : style === "kukla" ? hose : costume.colors.inner;
+  const trouser = costume.legColor ?? (["ceket", "uniforma", "takim"].includes(costume.garment) ? costume.colors.second : style === "kukla" ? hose : costume.colors.inner);
   const limbs = ([[-1, pose.legBack, pose.liftBack], [1, pose.legFront, pose.liftFront]] as const).map(([side, angles, lift]) => {
     const j = solveLimb({ x: side * HIP_X, y: HIP_Y }, angles, [THIGH, SHIN], side);
     return { side, j, foot: { x: j.end.x, y: Math.min(0, j.end.y - lift) } };
