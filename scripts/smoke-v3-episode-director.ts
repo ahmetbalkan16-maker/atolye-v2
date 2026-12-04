@@ -64,7 +64,7 @@ import { narrateMoves, NEXT_MOVE_S, unitWords, wordStem } from "../src/lib/v3/ma
 import { portraitRetry } from "../src/lib/v3/faces/LikenessDesigner";
 import { V3Budget } from "../src/lib/v3/script/V3Budget";
 import { chiefOnPart, colourName, historianOnPart, lessonBlock, qualifyParts, reviewCostumes } from "../src/lib/v3/wardrobe/WardrobeBrain";
-import { buildTimeline, DEFAULT_TIMELINE, fitTimeline, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
+import { buildTimeline, DEFAULT_TIMELINE, edgeSilence, fitTimeline, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
 import { normalizeForSpeech, numberToTurkish, ordinalTurkish } from "../src/lib/v3/tts/TurkishText";
 import { closeWaterFor } from "../src/lib/v3/maps/MapGround";
 
@@ -312,6 +312,19 @@ async function main() {
     assert.ok(Math.abs(fitTimeline(ep, long, DEFAULT_TIMELINE, 57).duration - 57) < 1e-6, "tightened to the ceiling");
     assert.ok(Math.abs(fitTimeline(ep, long, DEFAULT_TIMELINE, 56.2).duration - (56 + 1.59 * MIN_PAUSE_SHARE)) < 1e-6, "never tighter than the floor");
     assert.deepEqual(fitTimeline(ep, long, DEFAULT_TIMELINE, 60), loose, "in time: unchanged");
+    // Comic timing (Mizah brain, 4 Dec 2026): a punchline gets a heard pause of punchlineBeatS, measured on the words.
+    {
+      const said = (duration: number, lead: number, tail: number): LineAudio => ({ ...fakeAudio(duration), words: [{ text: "so", start: lead, end: lead + 0.3 }, { text: "what", start: duration - tail - 0.3, end: duration - tail }] });
+      const joke = { ...ep, sahneler: [{ ...ep.sahneler[0]!, duygu: "komik" as const, satirlar: ep.sahneler[0]!.satirlar.slice(0, 2).map((l, i) => (i === 1 ? { ...l, balon: "Oops." } : { ...l, balon: undefined })) }] };
+      const gapOf = (tl: ReturnType<typeof buildTimeline>) => tl.lines[1]!.start - tl.lines[0]!.end;
+      const usual = joke.sahneler[0]!.satirlar[0]!.karakter === joke.sahneler[0]!.satirlar[1]!.karakter ? DEFAULT_TIMELINE.sameSpeakerGap : DEFAULT_TIMELINE.replyGap;
+      assert.ok(Math.abs(gapOf(buildTimeline(joke, [[said(2, 0.05, 0.05), said(1.5, 0.05, 0.1)]])) - (0.55 - 0.1)) < 1e-9, "tight takes: the gap opens to the beat");
+      assert.ok(Math.abs(gapOf(buildTimeline(joke, [[said(2, 0.05, 0.4), said(1.5, 0.3, 0.1)]])) - usual) < 1e-9, "takes already breathing: the usual gap");
+      assert.ok(Math.abs(gapOf(buildTimeline(joke, [[said(2, 0.05, 0.05), said(1.5, 0.05, 0.1)]], { ...DEFAULT_TIMELINE, punchlineBeatS: 0 })) - usual) < 1e-9, "beat off: unchanged");
+      const plainScene = { ...joke, sahneler: [{ ...joke.sahneler[0]!, duygu: "gerilim" as const }] };
+      assert.ok(Math.abs(gapOf(buildTimeline(plainScene, [[said(2, 0.05, 0.05), said(1.5, 0.05, 0.1)]])) - usual) < 1e-9, "not a comic scene: unchanged");
+      assert.deepEqual(edgeSilence(fakeAudio(2)), { lead: 0, tail: 0 }, "no word timings: nothing measured");
+    }
     // A long video is fitted under the top of its ±10% band too (14 Nov 2026): a Short under its ordered length.
     assert.deepEqual([lengthTopS(180), lengthTopS(1200)], [180, 1320]);
     assert.ok(lengthOk(lengthTopS(1200) - 0.5, 1200) && !lengthOk(lengthTopS(1200) + 0.5, 1200) && lengthOk(lengthTopS(180) - 0.5, 180));
