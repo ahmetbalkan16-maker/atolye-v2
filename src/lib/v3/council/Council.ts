@@ -24,6 +24,20 @@ export const BRAIN_NAMES: Readonly<Record<BrainId, string>> = {
   sef: "AYAS (yönetmen)",
 };
 
+/**
+ * The council's members as the homepage shows them (owner, 3 Dec 2026: "geliştirici beyin için de yapalım"): the
+ * production brains and the developer brain. The developer brain has no `BrainId` — it never joins a production's
+ * debate — but it studies the web like the others and raises proposals, so a proposal may carry its name.
+ */
+export type CouncilMember = BrainId | "gelistirici";
+
+export const MEMBER_NAMES: Readonly<Record<CouncilMember, string>> = { ...BRAIN_NAMES, gelistirici: "Geliştirici beyni" };
+
+/** Whether a council member is one of the production brains, for the places that need a real `BrainId`. */
+export function isBrainId(x: unknown): x is BrainId {
+  return typeof x === "string" && x in BRAIN_NAMES;
+}
+
 export interface DebateEntry {
   readonly rol: string;
   readonly metin: string;
@@ -93,7 +107,7 @@ export function chiefItems(value: unknown): ChiefItem[] {
     const baslik = typeof o.baslik === "string" ? o.baslik.trim() : "";
     const neden = typeof o.neden === "string" ? o.neden.trim() : "";
     if (!baslik && !neden) return [];
-    return [{ baslik: baslik || neden, neden: baslik ? neden : "", ...(typeof o.beyin === "string" && o.beyin in BRAIN_NAMES ? { beyin: o.beyin as BrainId } : {}) }];
+    return [{ baslik: baslik || neden, neden: baslik ? neden : "", ...(isBrainId(o.beyin) ? { beyin: o.beyin } : {}) }];
   });
 }
 

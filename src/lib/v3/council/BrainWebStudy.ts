@@ -1,6 +1,6 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
-import type { BrainId } from "./Council";
+import type { CouncilMember } from "./Council";
 import { improvementDir, proposeDevelopment } from "./SelfImprovement";
 import { overlap } from "./TextOverlap";
 
@@ -13,15 +13,17 @@ import { overlap } from "./TextOverlap";
  * One brain per run, round-robin, at most one run an hour: each brain searches 2 of its own queries, a model reads the
  * pages and names at most 2 concrete ideas, and an idea that two different web sites back is raised as a proposal ONCE PER
  * SITE, so the existing evidence gate (`proposeDevelopment`) sees two sources and shows it as AYAS ÖNERİYOR. An idea one
- * site backs is only counted. Search and model are injected: this module has no network of its own, and it is imported only
+ * site backs is only counted. The developer brain studies too (owner, 3 Dec 2026: "geliştirici beyin için de yapalım"):
+ * its field is the studio's own TypeScript/Node code and Remotion renderer, and its proposals are V3-scope code changes.
+ * Search and model are injected: this module has no network of its own, and it is imported only
  * by the watcher's processes (it reads the GPU), never by the live server.
  *
  * Health first: no run while a V3 order runs or waits, none at or above 78 °C, and the local model is not asked above 70 °C.
  * State lives in `<workRoot>/_kutuphane/gelisim/brain-web-study.json`.
  */
 
-/** The brains that study (a subset of the council's ids: the developer brain has no id there, so no proposal can carry its name). */
-export const STUDY_BRAIN_ORDER = ["kurgu", "arastirma", "mizah", "kalite", "kostum", "ses", "ortam"] as const satisfies readonly BrainId[];
+/** The brains that study, in turn: the council's production brains and the developer brain (which has no `BrainId`). */
+export const STUDY_BRAIN_ORDER = ["kurgu", "arastirma", "mizah", "kalite", "kostum", "ses", "ortam", "gelistirici"] as const satisfies readonly CouncilMember[];
 export type StudyBrainId = (typeof STUDY_BRAIN_ORDER)[number];
 
 /** Search queries per brain: new techniques for animated educational history videos and Shorts, in the brain's own field. */
@@ -72,9 +74,16 @@ export const BRAIN_STUDY_TOPICS: Readonly<Record<StudyBrainId, readonly string[]
     "background art style consistency for animated explainer videos",
     "battle map visualization troop movement animation best practices",
   ],
+  gelistirici: [
+    "Remotion rendering performance tips",
+    "Remotion new features changelog",
+    "TypeScript performance large codebase tips",
+    "Node.js video pipeline ffmpeg best practices",
+    "React animation frame-accurate rendering techniques",
+  ],
 };
 
-/** A brain studies at most once an hour (owner, 3 Dec 2026), so each of the seven comes round about every seven hours. */
+/** A brain studies at most once an hour (owner, 3 Dec 2026), so each of the eight comes round about every eight hours. */
 export const BRAIN_STUDY_EVERY_MS = 3_600_000;
 /** Queries one run searches, and ideas one run may name. */
 export const QUERIES_PER_RUN = 2;
@@ -298,7 +307,8 @@ export async function runBrainWebStudy(d: {
         continue;
       }
       for (const domain of domains) {
-        await proposeDevelopment(d.workRoot, { beyin: brain, baslik: idea.title.trim(), neden: idea.reason.trim(), kaynak: `web-${domain}-${day}`, kaynakTuru: "fikir" }, now);
+        // The developer brain's ideas are about the V3 studio's own code, so they are filed as V3-scope jobs.
+        await proposeDevelopment(d.workRoot, { beyin: brain, baslik: idea.title.trim(), neden: idea.reason.trim(), kaynak: `web-${domain}-${day}`, kaynakTuru: "fikir", ...(brain === "gelistirici" ? { kapsam: "v3" as const } : {}) }, now);
       }
       proposals++;
     }
@@ -325,8 +335,12 @@ export async function runBrainWebStudy(d: {
 /** The prompt the local model reads (English, JSON out): ideas for this brain's own field, each tied to the pages that say it. */
 export function studyPrompt(brain: StudyBrainId, records: readonly StudyRecord[]): string {
   const pages = records.slice(0, MAX_RECORDS_FOR_MODEL).map((r, i) => `[${i + 1}] ${r.title.slice(0, 120)}\nURL: ${r.url}\n${r.text.replace(/\s+/g, " ").trim().slice(0, RECORD_CHARS)}`).join("\n\n");
+  // The developer brain's field is the studio's own software, not the videos themselves (owner, 3 Dec 2026).
+  const studio = brain === "gelistirici"
+    ? "a studio that makes animated educational history videos and YouTube Shorts, and you own its software: TypeScript and Node tooling and the Remotion renderer"
+    : "a studio that makes animated educational history videos and YouTube Shorts (stick-figure style, narrated, humorous)";
   return [
-    `You are the "${brain}" brain of a studio that makes animated educational history videos and YouTube Shorts (stick-figure style, narrated, humorous).`,
+    `You are the "${brain}" brain of ${studio}.`,
     "Below are web pages found by searching for new techniques in your own field.",
     `Name at most ${MAX_IDEAS_PER_RUN} CONCRETE improvements the studio could build into its software or its prompts (a check, a rule, a data source, a setting, a tool). Each must be something the pages actually say, not general advice.`,
     "For every idea list the URLs of the pages that back it, copied exactly from below; an idea backed by only one site is still allowed but must list its one URL.",

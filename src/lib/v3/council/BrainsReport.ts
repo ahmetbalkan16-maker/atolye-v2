@@ -4,7 +4,7 @@ import { ayasCodeBuildHash, ayasCodeLaneRefusals } from "../../brain/autonomy/Ay
 import { type DepoView, loadDepoView } from "../depo/DepoStore";
 import { listOrders } from "../orders/ProductionOrders";
 import { type BrainCouncilView, loadBrainCouncil } from "./BrainCouncilFeed";
-import { BRAIN_NAMES } from "./Council";
+import { BRAIN_NAMES, MEMBER_NAMES } from "./Council";
 import { type DevBrainView, loadDevBrainView } from "./DevBrain";
 import { codeBuildOf, type DevJob, scopeOf } from "./DevQueue";
 import { type CouncilSession, editLine } from "./DirectorCouncil";
@@ -174,9 +174,9 @@ export async function loadAtolyeBrainsView(workRoot: string): Promise<AtolyeBrai
       }),
       donguler: cycles.slice(-5).reverse().map((c) => ({ tarih: c.bitis, ozet: cycleLine(c) })),
       degisiklikler,
-      oneriler: proposals.filter(needsOwner).sort((a, b) => b.sayi - a.sayi || b.tarih.localeCompare(a.tarih)).slice(0, 12).map((p) => ({ id: p.id, beyin: BRAIN_NAMES[p.beyin] ?? p.beyin, baslik: p.baslik, neden: p.neden, sayi: p.sayi, olcum: p.kaynakTuru === "olcum", ...(p.ayasOneriyor ? { ayasOneriyor: p.ayasOneriyor } : {}) })),
+      oneriler: proposals.filter(needsOwner).sort((a, b) => b.sayi - a.sayi || b.tarih.localeCompare(a.tarih)).slice(0, 12).map((p) => ({ id: p.id, beyin: MEMBER_NAMES[p.beyin] ?? p.beyin, baslik: p.baslik, neden: p.neden, sayi: p.sayi, olcum: p.kaynakTuru === "olcum", ...(p.ayasOneriyor ? { ayasOneriyor: p.ayasOneriyor } : {}) })),
       fikirSayisi: proposals.filter((p) => p.durum === "bekliyor" && !needsOwner(p)).length,
-      fikirler: proposals.filter((p) => p.durum === "bekliyor" && !needsOwner(p)).sort((a, b) => b.tarih.localeCompare(a.tarih)).slice(0, 40).map((p) => ({ id: p.id, beyin: BRAIN_NAMES[p.beyin] ?? p.beyin, baslik: p.baslik, neden: p.neden, tarih: p.tarih })),
+      fikirler: proposals.filter((p) => p.durum === "bekliyor" && !needsOwner(p)).sort((a, b) => b.tarih.localeCompare(a.tarih)).slice(0, 40).map((p) => ({ id: p.id, beyin: MEMBER_NAMES[p.beyin] ?? p.beyin, baslik: p.baslik, neden: p.neden, tarih: p.tarih })),
       kararlar: proposals.filter((p) => p.karar).sort((a, b) => (b.karar?.tarih ?? "").localeCompare(a.karar?.tarih ?? "")).slice(0, 5).map((p) => ({ baslik: p.baslik, durum: p.durum })),
       kuyruk: queueRows(proposals),
       ...(gelistirici ? { gelistirici } : {}),
