@@ -5,7 +5,8 @@ import { ShotView } from "../scene/ShotView";
 import { Captions } from "../scene/Captions";
 import { LayoutProbe } from "../scene/LayoutProbe";
 import { exitFrames } from "../scene/transitions";
-import { OpeningQuestion } from "../scene/OpeningQuestion";
+import { OPENING_QUESTION_S, OpeningQuestion } from "../scene/OpeningQuestion";
+import { openingQuestionSpans } from "../scene/questionLayout";
 import "../scene/fonts";
 
 export interface EpisodeProps {
@@ -22,6 +23,7 @@ export const Episode: React.FC<EpisodeProps> = ({ plan }) => {
   const accessories = useMemo(() => new Map(plan.accessories.map((a) => [a.id, a])), [plan]);
   const cast = useMemo(() => new Map(plan.cast.map((c) => [c.id, c])), [plan]);
   const root = useRef<HTMLDivElement>(null);
+  const question = plan.shortsView === "butun" ? plan.question : undefined;
   return (
     <AbsoluteFill ref={root} style={{ backgroundColor: "#15121c" }}>
       {plan.shots.map((shot, i) => {
@@ -33,8 +35,15 @@ export const Episode: React.FC<EpisodeProps> = ({ plan }) => {
           </Sequence>
         );
       })}
-      {/* A native vertical Short shows its question from frame 0, over the first shot whatever it is. */}
-      {plan.shortsView === "butun" && plan.question ? <OpeningQuestion text={plan.question} /> : null}
+      {/* A native vertical Short shows its question from frame 0: the band above a 16:9 stage writes it itself (ShotView's
+          QuestionBand); over a shot with no band (a tall map) this layer does, and only there, so it is never printed twice. */}
+      {question
+        ? openingQuestionSpans(plan, Math.round(OPENING_QUESTION_S * plan.fps)).map((span) => (
+            <Sequence key={span.from} from={span.from} durationInFrames={span.to - span.from} name="opening-question">
+              <OpeningQuestion text={question} offset={span.from} />
+            </Sequence>
+          ))
+        : null}
       {plan.showCaptions ? <Captions pages={plan.captions} /> : null}
       {plan.audio ? <Audio src={staticFile(plan.audio)} /> : null}
       {plan.layoutProbe ? <LayoutProbe root={root} every={plan.layoutProbe.every} dir={plan.layoutProbe.dir} /> : null}

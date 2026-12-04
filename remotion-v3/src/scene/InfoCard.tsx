@@ -4,9 +4,9 @@ import type { V3CastMember, V3InfoCard } from "../../../src/lib/v3/render/Render
 import { type AccessoryIndex, Character } from "../character/Character";
 import { extraState } from "../character/extras";
 import { HEAD_CY } from "../character/rig";
-import { CardBackdropView, CardPaletteProvider, cardPalette, useCardPalette } from "./CardBackdrop";
+import { CardBackdropView, CardPaletteProvider, cardPalette, sceneDimGround, useCardPalette } from "./CardBackdrop";
 import { ChartCard, OrbitCard, ScaleCard } from "./CategoryCards";
-import { chartLayout } from "./chartLayout";
+import { chartLayout, strengthRow } from "./chartLayout";
 import { yer } from "./LayoutProbe";
 import { countedText, singleNumber } from "./MapMarks";
 
@@ -178,15 +178,18 @@ function Strength({ card, frame, fps, W, H }: { card: V3InfoCard; frame: number;
         const width = full * Math.max(0.06, s.value / most) * t;
         const one = singleNumber(s.count);
         const count = one ? countedText(s.count, one.value * t) : s.count;
-        const text = (value: string, x: number, anchor: "start" | "end", size: number, fill: string) => (
-          <text {...yer("kart", value)} x={x} y={y - 18 * u} textAnchor={anchor} style={{ font: `800 ${size * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={pal.light ? pal.ink : fill} stroke={pal.halo} strokeWidth={6 * u} paintOrder="stroke fill">
+        const name = s.label.toLocaleUpperCase("en-US");
+        // Name and number are sized (or stacked) so they never print over each other, whatever the frame's width.
+        const row = strengthRow(name, s.count, full, u);
+        const text = (value: string, x: number, anchor: "start" | "end", size: number, fill: string, lift = 0) => (
+          <text {...yer("kart", value)} x={x} y={y - (18 + lift) * u} textAnchor={anchor} style={{ font: `800 ${size * u}px ${TEXT_FONT}`, fontStretch: "condensed", fontVariantNumeric: "tabular-nums" }} fill={pal.light ? pal.ink : fill} stroke={pal.halo} strokeWidth={6 * u} paintOrder="stroke fill">
             {value}
           </text>
         );
         return (
           <g key={i} opacity={Math.min(1, t * 2)}>
-            {text(s.label.toLocaleUpperCase("en-US"), x0, "start", 54, "#ffffff")}
-            <g opacity={one ? 1 : t}>{text(count, x0 + full, "end", 64, "#fff3d6")}</g>
+            {text(name, x0, "start", row.labelSize, "#ffffff")}
+            <g opacity={one ? 1 : t}>{text(count, x0 + full, "end", row.countSize, "#fff3d6", row.stacked ? row.labelSize * 1.15 : 0)}</g>
             <rect x={x0 - 5 * u} y={y - 5 * u} width={full + 10 * u} height={barH + 10 * u} rx={12 * u} fill="rgba(12,10,18,0.85)" stroke={PARCHMENT} strokeWidth={2 * u} strokeOpacity={0.5} />
             <rect x={x0} y={y} width={width} height={barH} rx={9 * u} fill={s.color} />
             <rect x={x0} y={y} width={width} height={barH * 0.42} rx={9 * u} fill="#ffffff" opacity={0.2} />
@@ -212,9 +215,10 @@ export function InfoCardView({ card, cast, accessories, language = "en" }: { car
   const onScene = !card.backdrop || card.backdrop === "scene";
   return (
     <CardPaletteProvider value={pal}>
-    {/* The picture under the card blurs a little and darkens, so its names never compete with the card's; a card with a
+    {/* The picture under the card blurs and darkens almost to black (CardBackdrop.SCENE_DIM), so its names, characters and a
+        Short's question never show through the card; a card with a
         category ground of its own (paper, stars, notebook, newsprint) hides the set under it completely instead. */}
-    {onScene ? <div style={{ position: "absolute", inset: 0, opacity: fade, backdropFilter: `blur(${5 * u}px)`, background: "radial-gradient(ellipse at 50% 50%, rgba(11,9,18,0.72) 0%, rgba(5,4,10,0.9) 100%)" }} /> : <CardBackdropView backdrop={card.backdrop} W={W} H={H} opacity={fade} />}
+    {onScene ? <div style={{ position: "absolute", inset: 0, opacity: fade, backdropFilter: `blur(${8 * u}px)`, background: sceneDimGround() }} /> : <CardBackdropView backdrop={card.backdrop} W={W} H={H} opacity={fade} />}
     <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, opacity: fade }}>
       {card.title ? (
         <g transform={`translate(0 ${(1 - rise) * -30 * u})`}>

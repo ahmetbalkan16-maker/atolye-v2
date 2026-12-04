@@ -32,7 +32,7 @@ export const OVERLAP_SHARE = 0.12;
 /** A fault seen on fewer consecutive probes (half a second apart) is a passing move, not a fault. */
 export const MIN_PROBES = 2;
 
-/** Over the whole dimmed picture: while one is on screen, only it is judged. */
+/** Over the whole dimmed picture: while one is on screen, only it is judged (its boxes against the frame edge and against each other). */
 const COVERS: ReadonlySet<V3LayoutKind> = new Set(["kart", "kapak"]);
 
 const KIND_TR: Readonly<Record<V3LayoutKind, string>> = {
@@ -92,7 +92,8 @@ export function layoutFaults(file: LayoutFile, skip?: (frame: number) => boolean
       const sides = Object.entries(cutSides(b, file.width, file.height));
       if (sides.length) note(`kenar|${b.tur}|${b.ad}`, f.kare, "kenar", `${named(b)} ${sides.map(([s, px]) => `${SIDE_TR[s as keyof typeof SIDE_TR]} kenarda kesik (${Math.round(px!)} px dışarıda)`).join(", ")}`);
     }
-    if (covered) continue;
+    // Under a card only the card's own lettering is judged — but its boxes are still judged against each other: the tulip
+    // Short's "Semper Augustus, 1637" and "10,000 guilders" printed 86 px over each other and this check skipped the frame.
     for (let i = 0; i < boxes.length; i++) {
       for (let j = i + 1; j < boxes.length; j++) {
         const [a, b] = [boxes[i]!, boxes[j]!].sort((x, y) => `${x.tur}${x.ad}`.localeCompare(`${y.tur}${y.ad}`)) as [V3LayoutBox, V3LayoutBox];

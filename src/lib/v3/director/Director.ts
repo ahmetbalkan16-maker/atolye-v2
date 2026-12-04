@@ -158,13 +158,42 @@ export function autoSlots(count: number): number[] {
   return Array.from({ length: count }, (_, i) => margin + ((1 - 2 * margin) * i) / (count - 1));
 }
 
+/** Two standing characters whose blocking differs by less than this stand on top of each other (their bodies would overdraw). */
+export const COINCIDENT_X = 0.03;
+/** Where a character blocked on top of another is moved to: the first of these clear of every other slot by more than 0.12. */
+const SPREAD_XS: readonly number[] = [0.3, 0.7, 0.2, 0.8, 0.4, 0.6, 0.1, 0.9];
+
+/**
+ * Moves a standing character whose explicit blocking sits exactly on an earlier one's (same depth, neither seated nor
+ * mounted) to the nearest free place; the earlier keeps its spot. The tulip Short's closing garden (4 Dec 2026) had two
+ * characters at x 0.5: Maria stood hidden behind Adriaan, her red skirt showing under his green coat.
+ */
+function separateCoincident(slots: Map<string, Slot>, derivedFacing: ReadonlySet<string>): void {
+  const placed: [string, Slot][] = [];
+  for (const [id, slot] of slots) {
+    const on = !slot.seated && !slot.mount && placed.some(([, o]) => !o.seated && !o.mount && Math.abs(o.x - slot.x) < COINCIDENT_X && Math.abs(o.depth - slot.depth) < 0.05);
+    if (on) {
+      const others = [...slots.entries()].filter(([k]) => k !== id).map(([, o]) => o.x);
+      const x = SPREAD_XS.find((c) => others.every((t) => Math.abs(t - c) > 0.12));
+      if (x !== undefined) {
+        slot.x = x;
+        if (derivedFacing.has(id)) slot.facing = x < 0.5 ? "right" : "left";
+      }
+    }
+    placed.push([id, slot]);
+  }
+}
+
 /** Where each visible character of a scene stands: explicit blocking first, then free slots. */
 export function placeScene(scene: EpisodeScene, visibleIds: ReadonlySet<string>): Map<string, Slot> {
   const slots = new Map<string, Slot>();
+  const derivedFacing = new Set<string>();
   for (const b of scene.sahne_duzeni ?? []) {
     if (!visibleIds.has(b.karakter)) continue;
+    if (!b.yon) derivedFacing.add(b.karakter);
     slots.set(b.karakter, { x: b.x, depth: b.derinlik ?? 0.08, facing: b.yon ? (b.yon === "sol" ? "left" : "right") : b.x < 0.5 ? "right" : "left", seated: !!b.oturuyor, ...(b.binek ? { mount: b.binek } : {}) });
   }
+  separateCoincident(slots, derivedFacing);
   const needed: string[] = [];
   for (const line of scene.satirlar) {
     for (const id of [line.karakter, typeof line.hedef === "string" ? line.hedef : undefined]) {
