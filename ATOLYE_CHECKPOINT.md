@@ -1,3 +1,17 @@
+## 4 Aralık 2026 (3) — Node 26.14, YouTube yeniden bağlandı, Knowledgia kuralı geri, 7. kategori İcatlar, Niş Analisti, ofis 10 sütun (toplu canlıya alındı)
+
+- Owner: "kalan bütün görevleri bitir, canlıya al"; ek istekler: niş yapay zekâ (günlük rapor; en çok izlenenler, nasıl/hangi konuda video; tıklayınca detay; "Sipariş et" düğmesi ve sohbet cevabı onaylı), ofiste niş analistine oda+yatak, ofisi büyüt, boştaki yapay zekâlar toplantı yapsın/dinlensin/uyusun; yeni kategori "icatlar".
+- Node 26.13.1 → 26.14.0 (`ayas-node-runtime-update.mjs --apply`, owner UAC onayı; makbuz `D:\ÜRETİM\private\ayas-receipts\node-runtime-update-26.14.0\apply.json`). YouTube OAuth yeniden bağlandı; owner Studio'da video dilini EN ve 7 kategorili anahtar kelimeleri girdi (API ile doğrulandı).
+- Sabah açılışında canlı uygulama ~15 dk `prebuilt-runtime-unverified` ile açılmadı (önceki gece kapatma yayın sırasındaydı); denetleyici yeniden denedi ve `e5245fa5` sağlıklı açıldı.
+- Savaş YouTube bloğu (`5555a1e2`, "Battles & Empires"). Knowledgia soru kuralı geri (`7f6349e9`): Short'ta anlatıcı soru başlığını 0. sn'de aynen okur, sonraki satır somut kanca; 81cef9fb'nin yalnız bu kısmı geri alındı; 7 tarifin `acilis.shorts` metni de hizalandı.
+- Geliştirici beyni saatlik web çalışmasında (`bba4c8d8`; DevProposal.beyin = CouncilMember, BrainId değişmedi). Yörünge kartı etiketleri çakışmıyor (`6c2e534a`).
+- 7. kategori `icatlar` (`313d9362`): matbaa/telefon/ampul → icatlar, DNA/evrim → bilim, Apollo → uzay; liste "Inventions That Changed the World — Animated History".
+- Niş Analisti (`e3358d4d` veri, `73dc1000` ekran): her gün 07:00 sonrası, sipariş yokken, 7 kategoride son 7 günün en çok izlenenleri (search.list ≤1.400 birim), ölçülmüş kalıplar, yerel Ollama ile konu önerileri (AdRisk yasak elenir, sınırlı işaretlenir). Rapor `<workRoot>/_kutuphane/nis/son.json`. Konsol Atölye sekmesinde "Günlük Niş Raporu" kartı; "Sipariş et" sohbet siparişiyle aynı yoldan (`placeOrderIntent` → `placeOrder`, reklam kapısı dahil); sohbet: "bugün ne video yapalım". `ATOLYE_V3_NIS=0` kapatır.
+- Ofis (`03f28890`): 10 sütun, NİŞ odası, 2 dinlenme + 2 toplantı odası, 3 boş oda, 22 yatak; boş gün düzeni 09:00 sabah toplantısı, 17:30 akşam toplantısı, 19:00 dinlenme, 21:30–23:00 sırayla yatma.
+- TypeScript 7 ertelendi: typescript-eslint TS 7.0'ı desteklemiyor (7.1 bekleniyor); owner izni var, AyasPatchDetectors dahil 14 API kullanıcısı `@typescript/typescript6` ile taşınacak.
+- Ücretsiz model (OpenCode) iki kez hesap kotasına takıldı; işler Sonnet'e devredildi, her birleştirme Claude tarafından incelendi.
+- Doğrulama: tsc (kök+Remotion) 0, lint 0/0; niche 15, niche-view 11, video-order 12, firewall 13, homepage-v2 14, intent-routing 37, office-day 9, office-bedroom 12, category setleri, episode-director 95 PASS.
+
 ## 4 Aralık 2026 (2) — Ofis büyüdü: Niş Analisti odası ve yatağı, 10×5 ızgara, boştaki yapay zekalar toplantı yapıp dinlenip uyuyor
 
 - Owner isteği: "Niş yapay zekaya odasını ayarla, yatağını ayarla, bizim ofise yerleştir; ofisi biraz daha büyüt. Oradaki yapay zekalar sadece uyumaya gitmesin: toplantı yapsın, dinlensin ve uyusun." Yalnız ofis sahnesi değişti; ana sayfaya kart/yazı/düğme eklenmedi.
