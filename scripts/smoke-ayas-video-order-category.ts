@@ -73,7 +73,7 @@ async function main(): Promise<void> {
     assert.match(report, /evet önerdiğin olsun/);
     // and through the real intent path
     const status = detectAyasVideoIntent("video durumu");
-    assert.equal(status?.kind, "status");
+    assert.equal(status?.kind, "status", "assert.equal(status?.kind, \"status\")");
     assert.match(await answerAyasVideoIntent(status!, work, repoRoot, contentRoot), /Önerim: ekonomi/);
   });
 
@@ -84,9 +84,9 @@ async function main(): Promise<void> {
     assert.match(reply, /Tulip mania/);
     assert.match(reply, /ekonomi \(Ekonomi\)/);
     const order = await stateOf(work, id);
-    assert.equal(order.durum, "bekliyor");
-    assert.equal(order.category, "ekonomi");
-    assert.equal(order.categoryQuestion, undefined);
+    assert.equal(order.durum, "bekliyor", "assert.equal(order.durum, \"bekliyor\")");
+    assert.equal(order.category, "ekonomi", "assert.equal(order.category, \"ekonomi\")");
+    assert.equal(order.categoryQuestion, undefined, "assert.equal(order.categoryQuestion, undefined)");
     for (const text of ["kategori ekonomi olsun", "Kategori: ekonomi", "ekonomiye olsun"]) {
       const w2 = tempRoot();
       const id2 = await waitingOrder(w2, "Tulip mania", "bilim");
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
       assert.match(reply, /Geçerli olanlar: .*bilim \(Bilim\).*uzay \(Uzay\)/, text);
       const order = await stateOf(work, id);
       assert.equal(order.durum, "category-pending", `${text}: the order must keep waiting`);
-      assert.equal(order.category, undefined);
+      assert.equal(order.category, undefined, "assert.equal(order.category, undefined)");
     }
   });
 
@@ -116,16 +116,16 @@ async function main(): Promise<void> {
     assert.match(ask, /2 sipariş var/);
     assert.match(ask, /Lale çılgınlığı/);
     assert.match(ask, /Çernobil faciası/);
-    assert.equal((await stateOf(work, lale)).durum, "category-pending");
-    assert.equal((await stateOf(work, cernobil)).durum, "category-pending");
+    assert.equal((await stateOf(work, lale)).durum, "category-pending", "assert.equal((await stateOf(work, lale)).durum, \"category-pending\")");
+    assert.equal((await stateOf(work, cernobil)).durum, "category-pending", "assert.equal((await stateOf(work, cernobil)).durum, \"category-pending\")");
     assert.match(await say(work, "evet önerdiğin olsun"), /2 sipariş var/, "taking the suggestion is also ambiguous with two waiting");
     await say(work, "Lale videosu bilim olsun");
-    assert.equal((await stateOf(work, lale)).category, "bilim");
-    assert.equal((await stateOf(work, lale)).durum, "bekliyor");
+    assert.equal((await stateOf(work, lale)).category, "bilim", "assert.equal((await stateOf(work, lale)).category, \"bilim\")");
+    assert.equal((await stateOf(work, lale)).durum, "bekliyor", "assert.equal((await stateOf(work, lale)).durum, \"bekliyor\")");
     assert.equal((await stateOf(work, cernobil)).durum, "category-pending", "the other order is untouched");
     assert.match(await say(work, "Kosova videosu uzay olsun"), /bulamadım/);
     await say(work, "Çernobil için önerdiğin olsun");
-    assert.equal((await stateOf(work, cernobil)).category, "bilim");
+    assert.equal((await stateOf(work, cernobil)).category, "bilim", "assert.equal((await stateOf(work, cernobil)).category, \"bilim\")");
   });
 
   await scenario('"evet" takes the suggestion (bare "evet" only right after AYAS asked); no suggestion asks for a category', async () => {
@@ -136,22 +136,22 @@ async function main(): Promise<void> {
     assert.notEqual(noAsk.kind, "video");
     const reply = await say(work, "evet", [{ role: "brain", text: "Konunun kategorisinden emin olamadım. Önerim: ekonomi." }]);
     assert.match(reply, /ekonomi \(Ekonomi\)/);
-    assert.equal((await stateOf(work, id)).category, "ekonomi");
+    assert.equal((await stateOf(work, id)).category, "ekonomi", "assert.equal((await stateOf(work, id)).category, \"ekonomi\")");
 
     const w2 = tempRoot();
     const id2 = await waitingOrder(w2, "Mystery topic", undefined);
     assert.match(await say(w2, "evet önerdiğin olsun"), /önerim yoktu/);
-    assert.equal((await stateOf(w2, id2)).durum, "category-pending");
+    assert.equal((await stateOf(w2, id2)).durum, "category-pending", "assert.equal((await stateOf(w2, id2)).durum, \"category-pending\")");
   });
 
   await scenario("ordinary chat is untouched: nothing waiting means no category reading; orders and questions stay what they were", async () => {
     const work = tempRoot();
     assert.equal(await categoryAnswerContext("ekonomi", [], work, contentRoot), undefined, "no waiting order, no context");
     assert.notEqual(resolveAyasPreReasoningIntent("ekonomi").kind, "video");
-    assert.equal(detectAyasVideoIntent("ekonomi"), null);
+    assert.equal(detectAyasVideoIntent("ekonomi"), null, "assert.equal(detectAyasVideoIntent(\"ekonomi\"), null)");
     await waitingOrder(work, "Tulip mania", "ekonomi");
     const ctx = await categoryAnswerContext("x", [], work, contentRoot);
-    assert.ok(ctx);
+    assert.ok(ctx, "assert.ok(ctx)");
     for (const text of [
       "Lale hakkında video yap",
       "ekonomi hakkında video yap",
@@ -165,19 +165,19 @@ async function main(): Promise<void> {
       const intent = resolveAyasPreReasoningIntent(text, [], ctx);
       assert.notEqual(intent.kind === "video" && intent.video.kind === "category", true, text);
     }
-    assert.equal(detectAyasVideoIntent("ekonomi hakkında video yap", ctx)?.kind, "order");
-    assert.equal(detectAyasVideoIntent("video durumu", ctx)?.kind, "status");
+    assert.equal(detectAyasVideoIntent("ekonomi hakkında video yap", ctx)?.kind, "order", "assert.equal(detectAyasVideoIntent(\"ekonomi hakkında video yap\", ctx)?.kind, \"order\")");
+    assert.equal(detectAyasVideoIntent("video durumu", ctx)?.kind, "status", "assert.equal(detectAyasVideoIntent(\"video durumu\", ctx)?.kind, \"status\")");
     // a long message never reads the order folder
-    assert.equal(await categoryAnswerContext("a".repeat(400), [], work, contentRoot), undefined);
+    assert.equal(await categoryAnswerContext("a".repeat(400), [], work, contentRoot), undefined, "assert.equal(await categoryAnswerContext(\"a\".repeat(400), [], work, contentRoot), undefined)");
   });
 
   await scenario("the routes' resolver wraps the lookup: an answer is a video/category intent only while an order waits", async () => {
     const work = tempRoot();
     assert.notEqual((await resolveAyasPreReasoningIntentWithOrders("ekonomi", [], work, contentRoot)).kind, "video");
-    assert.equal((await resolveAyasPreReasoningIntentWithOrders("Bursa'da hava nasıl?", [], work, contentRoot)).kind, resolveAyasPreReasoningIntent("Bursa'da hava nasıl?").kind);
+    assert.equal((await resolveAyasPreReasoningIntentWithOrders("Bursa'da hava nasıl?", [], work, contentRoot)).kind, resolveAyasPreReasoningIntent("Bursa'da hava nasıl?").kind, "assert.equal((await resolveAyasPreReasoningIntentWithOrders(\"Bursa'da hava nasıl?\", [], work, contentRoot)).kind, resolveAyasPreReasoningIntent(\"Bursa'da hava nasıl?\").kind)");
     await waitingOrder(work, "Tulip mania", "ekonomi");
     const intent = await resolveAyasPreReasoningIntentWithOrders("ekonomi", [], work, contentRoot);
-    assert.equal(intent.kind === "video" ? intent.video.kind : intent.kind, "category");
+    assert.equal(intent.kind === "video" ? intent.video.kind : intent.kind, "category", "assert.equal(intent.kind === \"video\" ? intent.video.kind : intent.kind, \"category\")");
   });
 
   for (const r of roots) rmSync(r, { recursive: true, force: true });
