@@ -83,7 +83,7 @@ async function main(): Promise<void> {
     assert.equal(TASK_BRAIN.brainStudy, "sef");
   });
 
-  await scenario("rotation: one brain per run in order, the next QUERIES_PER_RUN queries each time, and a second run inside the hour waits", async () => {
+  await scenario("rotation: one brain per run in order, the next QUERIES_PER_RUN queries each time, and a second run inside the half hour waits", async () => {
     const root = newRoot();
     const calls: string[] = [];
     const first = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: T0 });
@@ -92,10 +92,10 @@ async function main(): Promise<void> {
     const Q = QUERIES_PER_RUN;
     const take = (b: (typeof STUDY_BRAIN_ORDER)[number], from: number) => Array.from({ length: Q }, (_, i) => BRAIN_STUDY_TOPICS[b][(from + i) % BRAIN_STUDY_TOPICS[b].length]!);
     assert.deepEqual(calls, take(STUDY_BRAIN_ORDER[0], 0));
-    const early = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: new Date(T0.getTime() + 30 * 60_000) });
+    const early = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: new Date(T0.getTime() + 15 * 60_000) });
     assert.equal(early.ran, false);
-    assert.match(early.summary, /saatlik aralık dolmadı/);
-    assert.equal(calls.length, Q, "no search inside the hour");
+    assert.match(early.summary, /yarım saatlik aralık dolmadı/);
+    assert.equal(calls.length, Q, "no search inside the half hour");
     const second = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: hoursLater(1) });
     assert.equal(second.brain, STUDY_BRAIN_ORDER[1]);
     assert.deepEqual(calls.slice(Q), take(STUDY_BRAIN_ORDER[1], 0));
@@ -263,13 +263,13 @@ async function main(): Promise<void> {
     assert.equal(ideas.length, 1);
   });
 
-  await scenario("the watcher's hourly decision: due after an hour, never while an order runs, off switch, failure back-off", () => {
+  await scenario("the watcher's half-hourly decision: due after half an hour, never while an order runs, off switch, failure back-off", () => {
     const state = { ...EMPTY_STUDY_STATE, lastRunAt: T0.toISOString() };
     const at = (min: number) => new Date(T0.getTime() + min * 60_000);
     assert.equal(brainStudyDue({ state: EMPTY_STUDY_STATE, ordersRunning: false, now: T0, env: {} }), true, "never run: due");
-    assert.equal(brainStudyDue({ state, ordersRunning: false, now: at(59), env: {} }), false);
-    assert.equal(brainStudyDue({ state, ordersRunning: false, now: at(60), env: {} }), true);
-    assert.equal(BRAIN_STUDY_EVERY_MS, 3_600_000);
+    assert.equal(brainStudyDue({ state, ordersRunning: false, now: at(29), env: {} }), false);
+    assert.equal(brainStudyDue({ state, ordersRunning: false, now: at(30), env: {} }), true);
+    assert.equal(BRAIN_STUDY_EVERY_MS, 1_800_000, "two brains an hour (4 Dec 2026)");
     assert.equal(brainStudyDue({ state, ordersRunning: true, now: at(90), env: {} }), false);
     assert.equal(brainStudyDue({ state, ordersRunning: false, now: at(90), env: { ATOLYE_V3_BEYIN_WEB: "0" } }), false);
     assert.equal(brainStudyDue({ state, ordersRunning: false, now: at(90), env: {}, lastFailureAt: at(88).getTime() }), false, "five-minute back-off after a failure");

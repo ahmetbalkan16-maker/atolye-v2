@@ -159,9 +159,9 @@ const BRAIN_STUDY_TIMEOUT_MS = 25 * 60_000;
 let lastBrainStudyFailure = 0;
 
 /**
- * One brain studies its own field on the web every hour while no order runs or waits (owner, 3 Dec 2026: "hepsi sırayla 1
+ * One brain studies its own field on the web every half hour (two brains an hour, 4 Dec 2026) while no order runs or waits (owner, 3 Dec 2026: "hepsi sırayla 1
  * saatte bir arama yapsın"). The idle cycle only comes every 4 hours, so the watcher starts `gelisim.ts dongu --yalniz
- * brainStudy` itself when `brainStudyDue` says the hour is over; the run itself checks the card's health again.
+ * brainStudy` itself when `brainStudyDue` says the half hour is over; the run itself checks the card's health again.
  */
 async function hourlyBrainStudy(paths: V3Paths): Promise<void> {
   if (process.env.ATOLYE_V3_GELISIM === "0") return;
