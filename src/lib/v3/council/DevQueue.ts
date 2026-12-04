@@ -1,5 +1,5 @@
 import { type AyasCodeBuild, type AyasCodeScope, ayasCodeLaneRefusals, isAyasCodeBuildShape } from "../../brain/autonomy/AyasCodeChangeLane";
-import { BRAIN_NAMES } from "./Council";
+import { MEMBER_NAMES } from "./Council";
 import { isSkillProposal } from "../skills/SkillProposal";
 import type { DevProposal } from "./SelfImprovement";
 
@@ -297,7 +297,7 @@ export function measuredFaults(kurul: string, brainName: string, max = 8): strin
  */
 export function taskPacket(p: Pick<DevProposal, "id" | "beyin" | "baslik" | "neden" | "kaynaklar" | "kaynakTuru" | "karar">, previous?: Pick<DevJob, "sorunlar">, research?: string, measured?: readonly string[], cases?: readonly string[], skills?: readonly string[]): string {
   return `ATÖLYE V3 GELİŞTİRME İŞİ ${p.id}
-The owner approved this development proposal of the ${BRAIN_NAMES[p.beyin] ?? p.beyin} (${p.kaynakTuru === "olcum" ? "a fault the brains measured" : "an idea the brains raised"}):
+The owner approved this development proposal of the ${MEMBER_NAMES[p.beyin] ?? p.beyin} (${p.kaynakTuru === "olcum" ? "a fault the brains measured" : "an idea the brains raised"}):
 TITLE: ${p.baslik}
 WHY: ${p.neden}
 RAISED BY THE PRODUCTIONS: ${p.kaynaklar.join(", ") || "—"}${

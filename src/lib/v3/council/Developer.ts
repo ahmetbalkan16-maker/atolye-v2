@@ -4,7 +4,7 @@ import path from "node:path";
 import { type AyasCodeBuild, type AyasCodeScope, ayasCodeBuildHash, ayasCodeContentSha256, ayasCodeJobTrailer } from "../../brain/autonomy/AyasCodeChangeLane";
 import { ayasCheckEnv, isAyasCheckEnvDenied } from "../../brain/autonomy/AyasCheckEnv";
 import { runProcess } from "../util/Proc";
-import { BRAIN_NAMES } from "./Council";
+import { MEMBER_NAMES } from "./Council";
 import { ayasPastChanges, similarCaseLines } from "./DevBrain";
 import { attemptProblems, AYAS_DEVELOPER_RULES, ayasTaskPacket, DEVELOPER_RULES, type DevJob, forbiddenChanges, LIMIT_PROBLEM, measuredFaults, scopeOf, taskPacket, usageLimitUntil } from "./DevQueue";
 import { activeSkillLines } from "../skills/SkillStore";
@@ -273,7 +273,7 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
     else {
       // The exact faults behind the idea: what its productions measured for this brain (their KURUL.md).
       const kurul = await Promise.all(p.kaynaklar.map((id) => fs.readFile(path.join(d.workRoot, "bolumler", id, "KURUL.md"), "utf8").catch(() => "")));
-      const measured = [...new Set(kurul.flatMap((t) => measuredFaults(t, BRAIN_NAMES[p.beyin] ?? p.beyin)))].slice(0, 8);
+      const measured = [...new Set(kurul.flatMap((t) => measuredFaults(t, MEMBER_NAMES[p.beyin] ?? p.beyin)))].slice(0, 8);
       packet = taskPacket(p, p.is, d.research, measured, await similarCaseLines(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")), await studioSkills(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")));
     }
     await fs.writeFile(path.join(record, `gorev-${job.deneme}.md`), packet);

@@ -1,7 +1,7 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { listOrders, PRODUCTION_STEPS, type ProductionOrder, type ProductionStep, STEP_NAMES } from "../orders/ProductionOrders";
-import { type BrainId, BRAIN_NAMES } from "./Council";
+import { type CouncilMember, MEMBER_NAMES } from "./Council";
 import { recentTalk } from "./DevBrain";
 import { type CycleTask, improvementDir, listCycles, TASK_NAMES } from "./SelfImprovement";
 
@@ -13,9 +13,8 @@ import { type CycleTask, improvementDir, listCycles, TASK_NAMES } from "./SelfIm
  * running production's log, the debates of its report, the director's council, the idle loop's results and the developer
  * brain's own notes. Nothing is made up: a brain with no record says so. Read-only; the live server loads it.
  */
-export type CouncilMember = BrainId | "gelistirici";
-
-export const MEMBER_NAMES: Readonly<Record<CouncilMember, string>> = { ...BRAIN_NAMES, gelistirici: "Geliştirici beyni" };
+export type { CouncilMember };
+export { MEMBER_NAMES };
 
 /** The homepage's order of the brains: AYAS first, then the production's brains, the developer last. */
 export const COUNCIL_ORDER: readonly CouncilMember[] = ["sef", "arastirma", "kurgu", "mizah", "kostum", "ortam", "ses", "kalite", "onarim", "gelistirici"];

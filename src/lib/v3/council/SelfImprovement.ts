@@ -1,6 +1,6 @@
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
-import { type BrainId, BRAIN_NAMES, type Finding } from "./Council";
+import { type BrainId, type CouncilMember, type Finding, isBrainId, MEMBER_NAMES } from "./Council";
 import type { DevJob } from "./DevQueue";
 import { STUDY_CATEGORY_ORDER, type StudyCategory } from "./ReferenceStore";
 import { overlap } from "./TextOverlap";
@@ -168,7 +168,8 @@ export function cycleDue(cycles: readonly CycleRecord[], opts: { readonly everyH
 export interface DevProposal {
   readonly id: string;
   readonly tarih: string;
-  readonly beyin: BrainId;
+  /** A production brain, or the developer brain: it studies the web like the others and may raise a proposal too. */
+  readonly beyin: CouncilMember;
   readonly baslik: string;
   readonly neden: string;
   /** The productions that raised it (an order id or an episode title). */
@@ -254,7 +255,7 @@ export const SAME_PROPOSAL = 0.45;
  * can be surfaced immediately; unmeasured ideas need to recur from a second
  * source. This creates an owner-review card only: auto-approval stays off.
  */
-function ayasEvidenceGateForDevelopment(p: { readonly beyin: BrainId; readonly baslik: string; readonly neden: string; readonly kaynakTuru?: DevProposal["kaynakTuru"] }, occurrences: number, sourceCount: number): DevProposal["ayasOneriyor"] | undefined {
+function ayasEvidenceGateForDevelopment(p: { readonly beyin: CouncilMember; readonly baslik: string; readonly neden: string; readonly kaynakTuru?: DevProposal["kaynakTuru"] }, occurrences: number, sourceCount: number): DevProposal["ayasOneriyor"] | undefined {
   if (p.kaynakTuru === "istek") return undefined;
   const measured = p.kaynakTuru === "olcum";
   const recurringIdea = (p.kaynakTuru ?? "fikir") === "fikir" && occurrences >= 2 && sourceCount >= 2;
@@ -262,7 +263,7 @@ function ayasEvidenceGateForDevelopment(p: { readonly beyin: BrainId; readonly b
   const title = p.baslik.replace(/\s+/g, " ").trim().slice(0, 150);
   const reason = p.neden.replace(/\s+/g, " ").trim().slice(0, 260);
   return {
-    kaynak: `AYAS kanıt filtresi · ${BRAIN_NAMES[p.beyin] ?? p.beyin}`,
+    kaynak: `AYAS kanıt filtresi · ${MEMBER_NAMES[p.beyin] ?? p.beyin}`,
     yarar: `${measured ? "Ölçülmüş kod bulgusu" : "En az iki ayrı kaynaktan tekrarlanan fikir"}: ${title}. Dayanak: ${reason}`.slice(0, 600),
     zarar: "Bu otomatik filtre değişikliğin gerçek etkisini veya tüm yan etkilerini değerlendirmez. Kod yazımı için owner onayı, ardından diff/test/geri alma incelemesi gerekir; otomatik onay kapalıdır.",
     otomatikOnay: "kapalı",
@@ -273,7 +274,7 @@ function ayasEvidenceGateForDevelopment(p: { readonly beyin: BrainId; readonly b
  * Adds a proposal, or counts it again on the one it repeats (same brain, similar title): the owner sees how often a
  * want came back instead of the same thing ten times. A rejected want is counted, never reopened.
  */
-export async function proposeDevelopment(workRoot: string, p: { readonly beyin: BrainId; readonly baslik: string; readonly neden: string; readonly kaynak: string; readonly kaynakTuru?: DevProposal["kaynakTuru"]; readonly kapsam?: DevProposal["kapsam"]; readonly ayasOneriyor?: DevProposal["ayasOneriyor"] }, now = new Date()): Promise<"yeni" | "tekrar"> {
+export async function proposeDevelopment(workRoot: string, p: { readonly beyin: CouncilMember; readonly baslik: string; readonly neden: string; readonly kaynak: string; readonly kaynakTuru?: DevProposal["kaynakTuru"]; readonly kapsam?: DevProposal["kapsam"]; readonly ayasOneriyor?: DevProposal["ayasOneriyor"] }, now = new Date()): Promise<"yeni" | "tekrar"> {
   const all = await listProposals(workRoot);
   const same = all.find((x) => x.proposal.beyin === p.beyin && overlap(x.proposal.baslik, p.baslik) >= SAME_PROPOSAL);
   if (same) {
@@ -410,7 +411,7 @@ export async function recordCodeApply(workRoot: string, id: string, outcome: Cod
 export function wantsOf(report: { readonly sef?: { readonly gelistirmeler?: readonly { readonly baslik?: string; readonly neden?: string; readonly beyin?: BrainId }[] } | null; readonly bulgular?: readonly Finding[] }): { beyin: BrainId; baslik: string; neden: string; kaynakTuru: "olcum" | "fikir" }[] {
   // A chief idea without a reason still says what it wants: its title stands in, so the evidence gate can surface it
   // once it recurs (an empty reason used to keep it out of AYAS ÖNERİYOR for good).
-  const chief = (report.sef?.gelistirmeler ?? []).flatMap((g) => (g?.baslik ? [{ beyin: g.beyin && g.beyin in BRAIN_NAMES ? g.beyin : ("sef" as BrainId), baslik: g.baslik, neden: g.neden?.trim() || `Yapım şefinin üretim raporundaki önerisi: ${g.baslik}`, kaynakTuru: "fikir" as const }] : []));
+  const chief = (report.sef?.gelistirmeler ?? []).flatMap((g) => (g?.baslik ? [{ beyin: isBrainId(g.beyin) ? g.beyin : ("sef" as BrainId), baslik: g.baslik, neden: g.neden?.trim() || `Yapım şefinin üretim raporundaki önerisi: ${g.baslik}`, kaynakTuru: "fikir" as const }] : []));
   const code = (report.bulgular ?? []).filter((f) => f.tur === "kod" && f.beyin !== "onarim").map((f) => ({ beyin: f.beyin, baslik: f.baslik, neden: `${f.ayrinti}${f.oneri ? ` → ${f.oneri}` : ""}`, kaynakTuru: "olcum" as const }));
   // A quality-gate area under target is one video's data; the same area under target in two productions is a want
   // only code can meet. Counted as an idea under a score-free title, the evidence gate surfaces it at the second one.

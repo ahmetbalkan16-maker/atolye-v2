@@ -24,7 +24,7 @@ import {
   type StudyRecord,
   usableIdea,
 } from "../src/lib/v3/council/BrainWebStudy";
-import { BRAIN_NAMES } from "../src/lib/v3/council/Council";
+import { MEMBER_NAMES } from "../src/lib/v3/council/Council";
 import { CYCLE_TASKS, cycleDue, improvementDir, listProposals, TASK_EVERY_H, TASK_NAMES, type CycleRecord } from "../src/lib/v3/council/SelfImprovement";
 
 let scenarios = 0;
@@ -56,10 +56,12 @@ const twoIdeas = (seen: { brain?: string; count?: number } = {}) => async (brain
 };
 
 async function main(): Promise<void> {
-  await scenario("every study brain is a council brain and has 4 to 6 English queries", () => {
+  await scenario("every study brain is a council member and has 4 to 6 English queries", () => {
     assert.deepEqual([...STUDY_BRAIN_ORDER].sort(), Object.keys(BRAIN_STUDY_TOPICS).sort());
+    assert.equal(STUDY_BRAIN_ORDER.length, 8, "seven production brains and the developer brain");
+    assert.equal(STUDY_BRAIN_ORDER.at(-1), "gelistirici");
     for (const id of STUDY_BRAIN_ORDER) {
-      assert.ok(id in BRAIN_NAMES, `${id} is a BrainId`);
+      assert.ok(id in MEMBER_NAMES, `${id} is a council member`);
       const n = BRAIN_STUDY_TOPICS[id].length;
       assert.ok(n >= 4 && n <= 6, `${id} has ${n} queries`);
       for (const q of BRAIN_STUDY_TOPICS[id]) assert.ok(q.length > 10 && !/[^\x20-\x7e]/.test(q), `query is plain English: ${q}`);
@@ -156,6 +158,25 @@ async function main(): Promise<void> {
     assert.ok(p.ayasOneriyor, "the evidence gate labels it AYAS ÖNERİYOR");
     assert.equal(p.ayasOneriyor!.otomatikOnay, "kapalı");
     assert.match(r.summary, /1 öneri/);
+  });
+
+  await scenario("the developer brain's turn raises a V3 proposal backed by two sites", async () => {
+    const root = newRoot();
+    let last: Awaited<ReturnType<typeof runBrainWebStudy>> | undefined;
+    for (let h = 0; h < STUDY_BRAIN_ORDER.length; h++) {
+      last = await runBrainWebStudy({ workRoot: root, research: research(), extract: twoIdeas(), gpuTempC: 55, now: hoursLater(h) });
+      assert.equal(last.ran, true, `hour ${h} ran`);
+    }
+    assert.equal(last!.brain, "gelistirici", "the eighth brain in the round is the developer brain");
+    const all = (await listProposals(root)).map((x) => x.proposal);
+    const p = all.find((x) => x.beyin === "gelistirici");
+    assert.ok(p, "the developer brain raised a proposal");
+    assert.equal(p!.kapsam, "v3", "its ideas are about the V3 studio's code");
+    assert.equal(p!.kaynakTuru, "fikir");
+    assert.equal(p!.sayi, 2, "one count per backing site");
+    assert.ok(p!.ayasOneriyor, "the evidence gate labels it AYAS ÖNERİYOR");
+    assert.match(p!.ayasOneriyor!.kaynak, /Geliştirici beyni/);
+    assert.equal(all.find((x) => x.beyin === "kurgu")!.kapsam, undefined, "the production brains keep the default scope");
   });
 
   await scenario("two pages of one site are one source: no proposal; a made-up URL does not count as a source", async () => {
