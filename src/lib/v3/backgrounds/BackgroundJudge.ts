@@ -453,6 +453,43 @@ function foldName(s: string): string {
   return s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en-US");
 }
 
+/** A file title without its prefix, extension, a leading "Artist - " and a trailing "by Artist". */
+function bareTitle(title: string): string {
+  const t = title.replace(/^(File|Europeana):\s*/, "").replace(/\.(jpe?g|png|tiff?|webm|ogv)$/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  return t.replace(/^(?:[A-ZÀ-Þ][\p{L}.'’-]*\s+){1,3}[A-ZÀ-Þ][\p{L}.'’-]*\s+[-–—]\s+/u, "").replace(/\s+by\s+[A-ZÀ-Þ][^,()]*$/u, "");
+}
+
+/** Title words that say what kind of picture it is, not what it shows. */
+const PICTURE_KIND_WORD = /^(?:allegory|allegorie|allegoria|painting|portrait|view|scene|picture|image|print|engraving|etching|drawing|sketch|study|detail|copy|version|plate|museum|collection|from|with|after|before|their|this|that|about|into|over|under)$/;
+
+/**
+ * The scene's subject words a file title names, without the artist and picture-kind words; a shared start of five
+ * letters counts ("Tulips" for tulip, "Manie" for mania).
+ */
+export function titleTopicWords(title: string, scene: Pick<SceneForJudge, "anlatim" | "tr" | "en" | "mekan" | "konu">, author = ""): string[] {
+  const artist = new Set(foldName(author).split(/[^\p{L}]+/u));
+  const said = new Set(foldName(`${scene.anlatim} ${scene.tr} ${scene.en} ${scene.mekan} ${scene.konu}`).split(/[^\p{L}]+/u).filter((w) => w.length >= 4));
+  const words = [...new Set(foldName(bareTitle(title)).split(/[^\p{L}]+/u))].filter((w) => w.length >= 4 && !PICTURE_KIND_WORD.test(w) && !artist.has(w));
+  return words.filter((w) => [...said].some((s) => s === w || (s.length >= 5 && w.length >= 5 && s.slice(0, 5) === w.slice(0, 5))));
+}
+
+/** Subject score from which a titled period work is lifted to the bar (the judge's "loosely related"). */
+export const MIN_TITLED_SUBJECT = 5;
+
+/**
+ * A period artwork whose title names the scene's subject is lifted to the subject bar when the judge called it only
+ * loosely related (Tulip Mania Short, 4 Dec 2026: "Allegory of Tulip Mania" by Jan Brueghel II, painted during the
+ * mania, scored subject 6/10, period 7/10 for the collapse scene; the judge itself saw "an interior full of monkeys
+ * symbolising tulip mania" — no period picture was used). Only a near miss — subject 5–6, period at the bar, nothing
+ * modern, no later era — with at least two of the scene's words in the title; the later-era questions still follow.
+ */
+export function namedTopicLift(v: CandidateVerdict, scene: Pick<SceneForJudge, "anlatim" | "tr" | "en" | "mekan" | "konu">, author = ""): CandidateVerdict {
+  if (v.okunamadi || v.sonrakiCag || v.modern === true || v.puan < MIN_TITLED_SUBJECT || v.puan >= MIN_FIT_SCORE || (v.donem ?? 0) < MIN_FIT_SCORE) return v;
+  const words = titleTopicWords(v.title, scene, author);
+  if (words.length < 2) return v;
+  return { ...v, puan: MIN_FIT_SCORE, sorun: `${v.sorun ? `${v.sorun}; ` : ""}dönem eserinin başlığı sahnenin konusunu adlandırıyor: ${words.join(", ")}`.slice(0, 220) };
+}
+
 /**
  * The people and events a picture title names in a clear slot (after "Death of", "Senate of", "Battle of"; before
  * "denounces", "brings"; a possessive), each as its name words without rank or kind ("Julius Caesar", "Vespasian").
@@ -460,8 +497,7 @@ function foldName(s: string): string {
  * are dropped first.
  */
 export function namedSubjects(title: string, author = ""): string[] {
-  let t = title.replace(/^(File|Europeana):\s*/, "").replace(/\.(jpe?g|png|tiff?|webm|ogv)$/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
-  t = t.replace(/^(?:[A-ZÀ-Þ][\p{L}.'’-]*\s+){1,3}[A-ZÀ-Þ][\p{L}.'’-]*\s+[-–—]\s+/u, "").replace(/\s+by\s+[A-ZÀ-Þ][^,()]*$/u, "");
+  const t = bareTitle(title);
   const artist = new Set(foldName(author).split(/[^\p{L}]+/u).filter((w) => w.length >= 3));
   const names: string[] = [];
   for (const re of [OF_NAME, NAME_DOES, NAME_OWNS]) {
@@ -578,7 +614,7 @@ export async function pickBackground<T extends JudgeCandidate>(
         return parseVerdict(typeof out === "string" ? out : out.content);
       };
       const parsed = (await ask(VERDICT_TOKENS)) ?? (await ask(VERDICT_RETRY_TOKENS));
-      v = parsed ? (opts.mode === "set" ? periodWordsCheck({ title: c.title, ...parsed }, scene.donem) : (opts.mode ?? "arsiv") === "arsiv" ? namedSubjectCheck(namedPlaceCheck(namedShipCheck({ title: c.title, ...parsed }, scene), scene), scene, c.credit?.author) : { title: c.title, ...parsed }) : { title: c.title, puan: 0, gosterilen: "", sorun: "okunamayan yanıt", okunamadi: true };
+      v = parsed ? (opts.mode === "set" ? periodWordsCheck({ title: c.title, ...parsed }, scene.donem) : (opts.mode ?? "arsiv") === "arsiv" ? namedTopicLift(namedSubjectCheck(namedPlaceCheck(namedShipCheck({ title: c.title, ...parsed }, scene), scene), scene, c.credit?.author), scene, c.credit?.author) : { title: c.title, ...parsed }) : { title: c.title, puan: 0, gosterilen: "", sorun: "okunamayan yanıt", okunamadi: true };
       if (!parsed) {
         unreadableAnswers++;
         log(`hakem okunabilir yanıt vermedi (${c.title.slice(0, 60)})`);

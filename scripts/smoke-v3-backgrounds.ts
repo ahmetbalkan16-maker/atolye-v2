@@ -11,7 +11,7 @@ import path from "node:path";
 import type { AIProvider, AIProviderGenerateOptions, AIProviderResult } from "../src/lib/ai/providers/AIProvider";
 import { ancientPlace, designFor, LANDSCAPE_NEGATIVE, landscapeOnly, MAX_SET_EXAMPLES, momentDesign, periodLook, periodNavyLook, periodNegatives, periodRewritePrompt, periodShipLook, readPeriodRewrite, rememberSetExample, setExamples, setRewriteKind } from "../src/lib/v3/backgrounds/BackgroundDesigner";
 import type { EpisodeScene } from "../src/lib/v3/episode/EpisodeTypes";
-import { type CandidateVerdict, earlierShipQuestion, englishTitle, fitScore, judgePrompt, MAX_JUDGED, MIN_FALLBACK_SUBJECT, MIN_FIT_SCORE, laterEraQuestion, looksEnglish, namedPlaceCheck, namedPlaces, namedShipCheck, namedShips, namedSubjectCheck, namedSubjects, parseLaterEra, parseVerdict, passes, periodFallback, presentDay, PRESENT_DAY_FROM, periodWordsCheck, pickBackground, type SceneForJudge, unreadableVerdicts, VERDICT_RETRY_TOKENS, VERDICT_TOKENS } from "../src/lib/v3/backgrounds/BackgroundJudge";
+import { type CandidateVerdict, earlierShipQuestion, englishTitle, fitScore, judgePrompt, MAX_JUDGED, MIN_FALLBACK_SUBJECT, MIN_FIT_SCORE, laterEraQuestion, looksEnglish, namedPlaceCheck, namedPlaces, namedShipCheck, namedShips, namedSubjectCheck, namedSubjects, namedTopicLift, parseLaterEra, parseVerdict, passes, periodFallback, presentDay, PRESENT_DAY_FROM, periodWordsCheck, pickBackground, type SceneForJudge, titleTopicWords, unreadableVerdicts, VERDICT_RETRY_TOKENS, VERDICT_TOKENS } from "../src/lib/v3/backgrounds/BackgroundJudge";
 import { gradeAnswer } from "../src/lib/v3/council/BrainExam";
 import { CLIP_POOL, clipQuery, orderByClip } from "../src/lib/v3/backgrounds/ClipRanker";
 import { cleanObjectName, type CommonsCandidate, EXTMETADATA, freeLocalFile, politeFetch, stripHtml, USER_AGENT, userAgentFor, wikiFilesByTitles, yearOf } from "../src/lib/v3/backgrounds/CommonsProvider";
@@ -744,6 +744,30 @@ async function main() {
     const pick = await pickBackground([{ title: "The Last Senate of Julius Caesar", credit: { author: "Raffaele Giannetti" } }, { title: "Roman Senate session", credit: { author: "Cesare Maccari" } }], { ...senate, donem: "217 BC" }, judge, async () => Buffer.from("x"));
     assert.equal(pick.chosen?.title, "Roman Senate session");
     assert.match(pick.verdicts[0]!.sorun, /eserdeki kişi\/olay sahnede yok: Julius Caesar/);
+  });
+
+  await scenario("Z6 a period work whose title names the scene's subject is lifted from a near miss (Tulip Mania allegory, 4 Dec 2026)", async () => {
+    const crash = { konu: "How did one tulip cost more than a house", mekan: "Haarlem tavern, evening", tr: "Lale çılgınlığının çöküşü", en: "Tulip mania crash 1637", anlatim: "Then, in February 1637, the tulip mania collapsed overnight." };
+    const title = "File:Allegory of Tulip Mania by Jan Brueghel II.jpg";
+    assert.deepEqual(titleTopicWords(title, crash, "Jan Brueghel II"), ["tulip", "mania"], "the picture-kind word and the artist do not count");
+    const v = { title, puan: 6, donem: 7, modern: false, tur: "eser", gosterilen: "lale çılgınlığını simgeleyen maymunlu iç mekan", sorun: "" };
+    assert.equal(passes(v), false);
+    const lifted = namedTopicLift(v, crash, "Jan Brueghel II");
+    assert.equal(lifted.puan, MIN_FIT_SCORE);
+    assert.equal(passes(lifted), true);
+    assert.match(lifted.sorun, /başlığı sahnenin konusunu adlandırıyor: tulip, mania/);
+    // Only a near miss of the period, nothing modern, two of the scene's words.
+    assert.equal(namedTopicLift({ ...v, puan: 4 }, crash).puan, 4, "an unrelated picture stays out");
+    assert.equal(namedTopicLift({ ...v, donem: 6 }, crash).puan, 6, "a later depiction stays out");
+    assert.equal(namedTopicLift({ ...v, modern: true }, crash).puan, 6, "a modern picture stays out");
+    assert.equal(namedTopicLift({ ...v, sonrakiCag: "minaret" }, crash).puan, 6);
+    assert.equal(namedTopicLift({ ...v, title: "File:Still life with tulips.jpg" }, crash).puan, 6, "one shared word is no claim");
+    assert.equal(namedTopicLift({ ...v, puan: 9 }, crash).puan, 9, "a passing score is left alone");
+    // Through pickBackground (archive mode): the allegory is now picked; another person's picture is still refused first.
+    const judge = { generate: async () => ({ content: JSON.stringify({ puan: 6, donem: 7, gosterilen: "maymunlu iç mekan", sorun: "", modern: false, tur: "eser" }), finishReason: "stop" as const, refused: false, complete: true, truncated: false }) };
+    const pick = await pickBackground([{ title: "The Death of Johann Sebastian Bach, tulip mania", credit: { author: "x" } }, { title, credit: { author: "Jan Brueghel II" } }], { ...crash, donem: "1636-1637" }, judge, async () => Buffer.from("x"));
+    assert.equal(pick.chosen?.title, title);
+    assert.equal(pick.verdicts[0]!.puan, 2);
   });
 
   console.log(`V3 backgrounds smoke: PASS (${scenarios} scenarios)`);
