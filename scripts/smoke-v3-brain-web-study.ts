@@ -20,6 +20,9 @@ import {
   sourceDomain,
   STUDY_BRAIN_ORDER,
   studyAllowed,
+  diverseRecords,
+  MAX_RECORDS_FOR_MODEL,
+  QUERIES_PER_RUN,
   type StudyIdea,
   type StudyRecord,
   usableIdea,
@@ -80,26 +83,28 @@ async function main(): Promise<void> {
     assert.equal(TASK_BRAIN.brainStudy, "sef");
   });
 
-  await scenario("rotation: one brain per run in order, the next two queries each time, and a second run inside the hour waits", async () => {
+  await scenario("rotation: one brain per run in order, the next QUERIES_PER_RUN queries each time, and a second run inside the hour waits", async () => {
     const root = newRoot();
     const calls: string[] = [];
     const first = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: T0 });
     assert.equal(first.ran, true);
     assert.equal(first.brain, STUDY_BRAIN_ORDER[0]);
-    assert.deepEqual(calls, BRAIN_STUDY_TOPICS[STUDY_BRAIN_ORDER[0]].slice(0, 2));
+    const Q = QUERIES_PER_RUN;
+    const take = (b: (typeof STUDY_BRAIN_ORDER)[number], from: number) => Array.from({ length: Q }, (_, i) => BRAIN_STUDY_TOPICS[b][(from + i) % BRAIN_STUDY_TOPICS[b].length]!);
+    assert.deepEqual(calls, take(STUDY_BRAIN_ORDER[0], 0));
     const early = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: new Date(T0.getTime() + 30 * 60_000) });
     assert.equal(early.ran, false);
     assert.match(early.summary, /saatlik aralık dolmadı/);
-    assert.equal(calls.length, 2, "no search inside the hour");
+    assert.equal(calls.length, Q, "no search inside the hour");
     const second = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: hoursLater(1) });
     assert.equal(second.brain, STUDY_BRAIN_ORDER[1]);
-    assert.deepEqual(calls.slice(2), BRAIN_STUDY_TOPICS[STUDY_BRAIN_ORDER[1]].slice(0, 2));
-    // After a full round the first brain takes its next two queries.
+    assert.deepEqual(calls.slice(Q), take(STUDY_BRAIN_ORDER[1], 0));
+    // After a full round the first brain takes its next queries.
     for (let h = 2; h < STUDY_BRAIN_ORDER.length; h++) await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: hoursLater(h) });
     const round = STUDY_BRAIN_ORDER.length;
     const again = await runBrainWebStudy({ workRoot: root, research: research(calls), extract: twoIdeas(), gpuTempC: 55, now: hoursLater(round) });
     assert.equal(again.brain, STUDY_BRAIN_ORDER[0]);
-    assert.deepEqual(calls.slice(-2), BRAIN_STUDY_TOPICS[STUDY_BRAIN_ORDER[0]].slice(2, 4));
+    assert.deepEqual(calls.slice(-Q), take(STUDY_BRAIN_ORDER[0], Q));
     assert.equal(nextStudyBrain(await readStudyState(root), hoursLater(round)).due, false);
   });
 
@@ -143,7 +148,7 @@ async function main(): Promise<void> {
     assert.equal(studyAllowed({ ordersRunning: false, gpuTempC: 70.5 }).extract, false);
   });
 
-  await scenario("an idea two sites back becomes a proposal that carries ayasOneriyor; a one-site idea makes none", async () => {
+  await scenario("an idea two sites back becomes a proposal that carries ayasOneriyor; a one-site idea waits as a one-source proposal", async () => {
     const root = newRoot();
     const seen: { brain?: string } = {};
     const r = await runBrainWebStudy({ workRoot: root, research: research(), extract: twoIdeas(seen), gpuTempC: 55, now: T0 });
@@ -152,8 +157,11 @@ async function main(): Promise<void> {
     assert.equal(r.proposals, 1);
     assert.equal(r.lessonOnly, 1);
     const all = (await listProposals(root)).map((x) => x.proposal);
-    assert.equal(all.length, 1, "only the two-site idea is a proposal");
-    const p = all[0]!;
+    assert.equal(all.length, 2, "the one-site idea is filed too (4 Dec 2026)");
+    const single = all.find((x) => x.baslik !== "Open every Short with the payoff question first")!;
+    assert.equal(single.sayi, 1);
+    assert.equal(single.ayasOneriyor, undefined, "one site is not enough for AYAS ÖNERİYOR");
+    const p = all.find((x) => x.baslik === "Open every Short with the payoff question first")!;
     assert.equal(p.beyin, "kurgu");
     assert.equal(p.baslik, "Open every Short with the payoff question first");
     assert.equal(p.kaynakTuru, "fikir");
@@ -183,7 +191,7 @@ async function main(): Promise<void> {
     assert.equal(all.find((x) => x.beyin === "kurgu")!.kapsam, undefined, "the production brains keep the default scope");
   });
 
-  await scenario("two pages of one site are one source: no proposal; a made-up URL does not count as a source", async () => {
+  await scenario("two pages of one site are one source: a one-source proposal; a made-up URL does not count as a source", async () => {
     const root = newRoot();
     const one = async (_b: string, records: readonly StudyRecord[]): Promise<StudyIdea[]> => [
       { title: "Cut every scene at the speaker's last word", reason: "Two pages of the same site recommend cutting on the last word.", sources: [records[0]!.url, `${records[0]!.url}?page=2`] },
@@ -192,7 +200,10 @@ async function main(): Promise<void> {
     const r = await runBrainWebStudy({ workRoot: root, research: research(), extract: one, gpuTempC: 40, now: T0 });
     assert.equal(r.proposals, 0);
     assert.equal(r.lessonOnly, 2);
-    assert.equal((await listProposals(root)).length, 0);
+    const filed = (await listProposals(root)).map((x) => x.proposal);
+    assert.equal(filed.length, 2);
+    assert.ok(filed.every((x) => x.sayi === 1 && x.kaynaklar.length === 1 && !x.ayasOneriyor), "each one source, none recommended");
+    assert.ok(filed.every((x) => !x.kaynaklar.some((k) => k.includes("invented"))), "the made-up site is never a source");
   });
 
   await scenario("a failing query does not stop the run; a failing extraction is told, and the state still moves on", async () => {
@@ -219,7 +230,7 @@ async function main(): Promise<void> {
     const root3 = newRoot();
     let asked = 0;
     const r3 = await runBrainWebStudy({ workRoot: root3, research: async () => { throw new Error("offline"); }, extract: async () => { asked++; return []; }, gpuTempC: 40, now: T0 });
-    assert.equal(r3.failedQueries, 2);
+    assert.equal(r3.failedQueries, QUERIES_PER_RUN);
     assert.equal(asked, 0);
   });
 
@@ -284,6 +295,33 @@ async function main(): Promise<void> {
     const { writeFileSync } = await import("node:fs");
     writeFileSync(file, "{not json");
     await assert.rejects(() => readStudyState(root), /V3_BRAIN_STUDY_STATE_UNREADABLE/);
+  });
+
+  await scenario("the model reads pages of many sites in turn, not the first site's pages only (4 Dec 2026)", async () => {
+    const r = (u: string) => ({ url: u, title: u, text: "x" });
+    const many = [...Array.from({ length: 8 }, (_, i) => r(`https://en.wikipedia.org/wiki/P${i}`)), r("https://arxiv.org/abs/1"), r("https://github.com/a/b"), r("https://blog.example.com/x"), r("https://arxiv.org/abs/2")];
+    const picked = diverseRecords(many, MAX_RECORDS_FOR_MODEL);
+    assert.equal(picked.length, MAX_RECORDS_FOR_MODEL);
+    assert.deepEqual(picked.slice(0, 4).map((x) => x.url), ["https://en.wikipedia.org/wiki/P0", "https://arxiv.org/abs/1", "https://github.com/a/b", "https://blog.example.com/x"], "one page of each site first");
+    assert.ok(picked.some((x) => x.url === "https://arxiv.org/abs/2"));
+    assert.equal(diverseRecords(many.slice(0, 3), 10).length, 3);
+  });
+
+  await scenario("a one-site idea filed in one run becomes AYAS ÖNERİYOR when a later run finds it on another site", async () => {
+    const root = newRoot();
+    const only = (n: number) => async (_b: string, records: readonly StudyRecord[]): Promise<StudyIdea[]> => [
+      { title: "Open every Short with the payoff question first", reason: "A page says the payoff question in the first second keeps viewers.", sources: [records[n]!.url] },
+    ];
+    await runBrainWebStudy({ workRoot: root, research: research(), extract: only(0), gpuTempC: 40, now: T0 });
+    let p = (await listProposals(root)).map((x) => x.proposal);
+    assert.equal(p.length, 1);
+    assert.equal(p[0]!.ayasOneriyor, undefined);
+    // The round comes back to the same brain after every brain had its hour.
+    for (let h = 1; h <= STUDY_BRAIN_ORDER.length; h++) await runBrainWebStudy({ workRoot: root, research: research(), extract: h === STUDY_BRAIN_ORDER.length ? only(1) : async () => [], gpuTempC: 40, now: hoursLater(h) });
+    p = (await listProposals(root)).map((x) => x.proposal);
+    assert.equal(p.length, 1, "merged, not a second proposal");
+    assert.equal(p[0]!.sayi, 2);
+    assert.ok(p[0]!.ayasOneriyor, "two sites now: AYAS ÖNERİYOR");
   });
 
   console.log(`PASS (${scenarios} scenarios)`);

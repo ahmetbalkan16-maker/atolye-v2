@@ -10,10 +10,10 @@ import { overlap } from "./TextOverlap";
  * korunacak"). Until then the only internet study was `benzer` (YouTube reference videos), which writes lessons but never a
  * proposal, so AYAS ÖNERİYOR stayed empty whenever no video was produced.
  *
- * One brain per run, round-robin, at most one run an hour: each brain searches 2 of its own queries, a model reads the
- * pages and names at most 2 concrete ideas, and an idea that two different web sites back is raised as a proposal ONCE PER
+ * One brain per run, round-robin, at most one run an hour: each brain searches 3 of its own queries, a model reads the
+ * pages and names at most 3 concrete ideas, and an idea that two different web sites back is raised as a proposal ONCE PER
  * SITE, so the existing evidence gate (`proposeDevelopment`) sees two sources and shows it as AYAS ÖNERİYOR. An idea one
- * site backs is only counted. The developer brain studies too (owner, 3 Dec 2026: "geliştirici beyin için de yapalım"):
+ * site backs waits as a one-source proposal (4 Dec 2026), so a later run that finds it on another site completes it. The developer brain studies too (owner, 3 Dec 2026: "geliştirici beyin için de yapalım"):
  * its field is the studio's own TypeScript/Node code and Remotion renderer, and its proposals are V3-scope code changes.
  * Search and model are injected: this module has no network of its own, and it is imported only
  * by the watcher's processes (it reads the GPU), never by the live server.
@@ -94,16 +94,33 @@ export const BRAIN_STUDY_TOPICS: Readonly<Record<StudyBrainId, readonly string[]
 /** A brain studies at most once an hour (owner, 3 Dec 2026), so each of the eight comes round about every eight hours. */
 export const BRAIN_STUDY_EVERY_MS = 3_600_000;
 /** Queries one run searches, and ideas one run may name. */
-export const QUERIES_PER_RUN = 2;
-export const MAX_IDEAS_PER_RUN = 2;
+export const QUERIES_PER_RUN = 3;
+export const MAX_IDEAS_PER_RUN = 3;
 /** At or above this card temperature (°C) nothing runs; above `STUDY_EXTRACT_MAX_C` the local model is left alone. */
 export const STUDY_SKIP_C = 78;
 export const STUDY_EXTRACT_MAX_C = 70;
-/** An idea needs this many different web sites before it becomes a proposal. */
+/** An idea needs this many different web sites before AYAS recommends it (the evidence gate's AYAS ÖNERİYOR). */
 export const MIN_SOURCE_DOMAINS = 2;
-/** What of a page the model reads, and how many pages. */
-const RECORD_CHARS = 1500;
-const MAX_RECORDS_FOR_MODEL = 6;
+/**
+ * What of a page the model reads, and how many pages, taken in turn from the sites the search returned
+ * (diverseRecords). Until 4 Dec 2026 it read the first 6 of up to 33 pages, nearly always of one or two sites, so the
+ * two-site rule could almost never be met (owner: "her saat internetten araştırıyordu ama hiç öneri çıkmıyor").
+ */
+const RECORD_CHARS = 1000;
+export const MAX_RECORDS_FOR_MODEL = 10;
+
+/** Up to `max` records, one site after another in the order the sites first appear, so the model sees many sites. */
+export function diverseRecords<T extends { readonly url: string }>(records: readonly T[], max: number): T[] {
+  const bySite = new Map<string, T[]>();
+  for (const r of records) {
+    const site = sourceDomain(r.url) ?? r.url;
+    bySite.set(site, [...(bySite.get(site) ?? []), r]);
+  }
+  const queues = [...bySite.values()];
+  const out: T[] = [];
+  for (let i = 0; out.length < max && queues.some((q) => q.length > i); i++) for (const q of queues) if (q[i] && out.length < max) out.push(q[i]!);
+  return out;
+}
 
 export interface BrainWebStudyState {
   /** Index into `STUDY_BRAIN_ORDER` of the brain whose turn it is. */
@@ -310,15 +327,18 @@ export async function runBrainWebStudy(d: {
       }
       // Only pages the search itself returned back an idea; one site counts once however many pages it gave.
       const domains = [...new Set(idea.sources.filter((u) => seen.has(u)).map((u) => sourceDomain(u)).filter((x): x is string => !!x))];
-      if (domains.length < MIN_SOURCE_DOMAINS) {
-        lessonOnly++;
+      if (!domains.length) {
+        rejected++;
         continue;
       }
+      // A one-site idea is filed too (owner, 4 Dec 2026: "araştırma mı dar ... genişletelim"): it waits as a proposal
+      // with one source, and the same idea from another site later merges into it and passes the evidence gate.
+      if (domains.length < MIN_SOURCE_DOMAINS) lessonOnly++;
       for (const domain of domains) {
         // The developer brain's ideas are about the V3 studio's own code, so they are filed as V3-scope jobs.
         await proposeDevelopment(d.workRoot, { beyin: brain, baslik: idea.title.trim(), neden: idea.reason.trim(), kaynak: `web-${domain}-${day}`, kaynakTuru: "fikir", ...(brain === "gelistirici" ? { kapsam: "v3" as const } : {}) }, now);
       }
-      proposals++;
+      if (domains.length >= MIN_SOURCE_DOMAINS) proposals++;
     }
   }
 
@@ -331,7 +351,7 @@ export async function runBrainWebStudy(d: {
   const summary = [
     `${brain}: ${queries.length} arama, ${records.length} kaynak sayfa`,
     `${proposals} öneri (en az ${MIN_SOURCE_DOMAINS} ayrı siteden)`,
-    lessonOnly ? `${lessonOnly} fikir tek siteden: öneri açılmadı` : "",
+    lessonOnly ? `${lessonOnly} fikir tek siteden: tek kaynaklı öneri olarak bekliyor` : "",
     rejected ? `${rejected} fikir elendi (kısa ya da aramayı tekrarlıyor)` : "",
     failedQueries ? `${failedQueries} arama başarısız (${failures.join("; ")})` : "",
     extractError ? `fikir çıkarma başarısız: ${extractError}` : "",
@@ -342,7 +362,7 @@ export async function runBrainWebStudy(d: {
 
 /** The prompt the local model reads (English, JSON out): ideas for this brain's own field, each tied to the pages that say it. */
 export function studyPrompt(brain: StudyBrainId, records: readonly StudyRecord[]): string {
-  const pages = records.slice(0, MAX_RECORDS_FOR_MODEL).map((r, i) => `[${i + 1}] ${r.title.slice(0, 120)}\nURL: ${r.url}\n${r.text.replace(/\s+/g, " ").trim().slice(0, RECORD_CHARS)}`).join("\n\n");
+  const pages = diverseRecords(records, MAX_RECORDS_FOR_MODEL).map((r, i) => `[${i + 1}] ${r.title.slice(0, 120)}\nSITE: ${sourceDomain(r.url) ?? "?"}\nURL: ${r.url}\n${r.text.replace(/\s+/g, " ").trim().slice(0, RECORD_CHARS)}`).join("\n\n");
   // The developer brain's field is the studio's own software, not the videos themselves (owner, 3 Dec 2026).
   const studio = brain === "gelistirici"
     ? "a studio that makes animated educational history videos and YouTube Shorts, and you own its software: TypeScript and Node tooling and the Remotion renderer"
@@ -351,7 +371,7 @@ export function studyPrompt(brain: StudyBrainId, records: readonly StudyRecord[]
     `You are the "${brain}" brain of ${studio}.`,
     "Below are web pages found by searching for new techniques in your own field.",
     `Name at most ${MAX_IDEAS_PER_RUN} CONCRETE improvements the studio could build into its software or its prompts (a check, a rule, a data source, a setting, a tool). Each must be something the pages actually say, not general advice.`,
-    "For every idea list the URLs of the pages that back it, copied exactly from below; an idea backed by only one site is still allowed but must list its one URL.",
+    "For every idea list the URLs of the pages that back it, copied exactly from below. Prefer ideas that pages of two or more different SITEs agree on, and then list a URL of each; an idea backed by only one site is still allowed but must list its one URL.",
     'Answer with JSON only: {"ideas":[{"title":"<at least 12 characters, imperative, specific>","reason":"<at least 20 characters: what the pages say and why it helps this studio>","sources":["<url>","<url>"]}]}. If nothing is concrete, answer {"ideas":[]}.',
     "",
     pages,
