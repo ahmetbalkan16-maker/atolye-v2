@@ -1,7 +1,7 @@
 import type { V3Landscape } from "../render/RenderPlanTypes";
 import { EFFECTS, EMOTIONS, type Episode, type EpisodeScene, GESTURES, LANDSCAPES, type LineAct, type SceneLine, SFX_IDS, SFX_NOTES, type SfxId } from "../episode/EpisodeTypes";
 import type { SourceBank } from "../script/ScriptPrompts";
-import type { V3Budget, V3ModelChoice } from "../script/V3Budget";
+import { humourModel, type V3Budget, type V3ModelChoice } from "../script/V3Budget";
 import { BRAIN_NAMES, type DebateEntry, readJsonAnswer } from "./Council";
 
 /**
@@ -643,9 +643,15 @@ export async function holdCouncil(input: {
    */
   readonly factCheck?: (e: Episode) => Promise<readonly { readonly sahne: string; readonly satir: number; readonly karar: string; readonly gerekce?: string }[] | undefined>;
   readonly maxEdits?: number;
+  /**
+   * The humour critic's own model (a satire-tuned local model, `humourModel`); its report falls back to `critic` when it
+   * fails or answers twice unreadably. Undefined: `ATOLYE_V3_MIZAH_MODEL` decides, unset as before.
+   */
+  readonly humour?: V3ModelChoice;
   readonly log?: (s: string) => void;
 }): Promise<CouncilSession> {
   const log = input.log ?? (() => {});
+  const humour = input.humour ?? humourModel();
   const spent0 = input.budget.spentUsd;
   const script = compactScript(input.episode, input.times);
   const context: CouncilContext = { ...input.context, ton: input.context.ton ?? input.episode.ton };
@@ -656,11 +662,16 @@ export async function holdCouncil(input: {
     // An unreadable answer is asked once more (the picture critic's JSON broke twice in the Caesar dry runs).
     let r: CriticReport | undefined;
     let last = "";
-    for (let attempt = 0; attempt < 2 && !r; attempt++) {
-      const out = await input.budget.generate(`kurul-${beyin}`, input.critic, attempt ? `${prompt}\n\nYour last answer could not be read as JSON. Return ONLY the JSON object.` : prompt, { maxTokens: 1_800 }).catch((e: Error) => (log(`  kurul: ${BRAIN_NAMES[beyin]} yanıt veremedi (${e.message.slice(0, 120)})`), undefined));
-      if (!out) break;
-      last = out.result.content;
-      r = parseCriticReport(beyin, last, input.episode, raporlar.reduce((a, x) => a + x.notlar.length, 0) + 1);
+    const choices = beyin === "mizah" && humour ? [humour, input.critic] : [input.critic];
+    for (const [i, choice] of choices.entries()) {
+      if (r) break;
+      if (i) log(`  kurul: ${BRAIN_NAMES[beyin]} kendi modeliyle (${choices[0]!.model}) okunur yanıt veremedi, olağan eleştirmen soruluyor`);
+      for (let attempt = 0; attempt < 2 && !r; attempt++) {
+        const out = await input.budget.generate(`kurul-${beyin}`, choice, attempt ? `${prompt}\n\nYour last answer could not be read as JSON. Return ONLY the JSON object.` : prompt, { maxTokens: 1_800 }).catch((e: Error) => (log(`  kurul: ${BRAIN_NAMES[beyin]} yanıt veremedi (${e.message.slice(0, 120)})`), undefined));
+        if (!out) break;
+        last = out.result.content;
+        r = parseCriticReport(beyin, last, input.episode, raporlar.reduce((a, x) => a + x.notlar.length, 0) + 1);
+      }
     }
     if (r) raporlar.push(r);
     else if (last) {

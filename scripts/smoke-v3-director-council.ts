@@ -43,7 +43,7 @@ import {
 } from "../src/lib/v3/council/DirectorCouncil";
 import { bestRound, cutFaults, faultsDecided, keepRound, restoreRound, retouchDebate, roundImproved, type RoundScore, roundLine, roundScore, roundShortfall, withDirector } from "../src/lib/v3/council/RetouchBrain";
 import { assertEpisode } from "../src/lib/v3/episode/EpisodeValidator";
-import { V3Budget } from "../src/lib/v3/script/V3Budget";
+import { humourModel, V3Budget } from "../src/lib/v3/script/V3Budget";
 
 let scenarios = 0;
 async function scenario(name: string, fn: () => void | Promise<void>) {
@@ -274,6 +274,32 @@ async function main() {
     assert.ok(lines.some((l) => /itiraz n3: anlatıcı satırı sade kalmalı/.test(l.metin)));
     assert.ok(lines.some((l) => l.rol === "AYAS (yönetmen)" && /kurul 6.3\/10/.test(l.metin) && /satır yeniden yazılacak/.test(l.metin)));
     assert.ok(lines.some((l) => /"Right behind you, sir! Mostly\." → "Right behind you, sir! Well/.test(l.metin)));
+  });
+
+  await scenario("E1 the humour critic asks its own satire model (ATOLYE_V3_MIZAH_MODEL); a failing one falls back to the usual critic", async () => {
+    assert.equal(humourModel({}), undefined, "unset: no own model");
+    assert.equal(humourModel({ ATOLYE_V3_MIZAH_MODEL: "  " }), undefined);
+    assert.deepEqual(humourModel({ ATOLYE_V3_MIZAH_MODEL: " satirelm:4b " }), { provider: "ollama", model: "satirelm:4b" });
+    const asked: { model?: string; humour: boolean }[] = [];
+    const answers = (broken: boolean): AIProvider => ({
+      generate: async (prompt, options) => {
+        const humour = prompt.includes("the humour writer") && prompt.includes("Score the cut");
+        if (prompt.includes("Score the cut")) asked.push({ ...(options?.model ? { model: options.model } : {}), humour });
+        const content = !prompt.includes("Score the cut") ? "{}" : options?.model === "satirelm:4b" ? (broken ? "ha ha, not JSON" : critic(6, [{ sahne: STAGE, satir: 5, sorun: "satire model: punchline explained", oneri: "cut the explanation", eylem: "satir" }])) : critic(9);
+        return { content, finishReason: "stop", refused: false, complete: true, truncated: false };
+      },
+    });
+    const run = (broken: boolean, logged: string[]) => holdCouncil({ budget: budgetOf(answers(broken)), critic: { provider: "ollama" }, director: { provider: "ollama" }, humour: { provider: "ollama", model: "satirelm:4b" }, episode, dil: "en", round: 0, canRevise: false, context: { baslik: "", sureSn: 40, shorts: true }, lessons: async () => [], earlier: [], check: () => {}, log: (s) => logged.push(s) });
+    const good = await run(false, []);
+    assert.deepEqual(asked.map((a) => [a.humour, a.model ?? "-"]), [[false, "-"], [false, "-"], [true, "satirelm:4b"], [false, "-"]], "only the humour critic names its own model");
+    assert.match(good.raporlar.find((r) => r.beyin === "mizah")!.notlar[0]!.sorun, /satire model/);
+    asked.length = 0;
+    const logged: string[] = [];
+    const broken = await run(true, logged);
+    assert.deepEqual(asked.filter((a) => a.humour).map((a) => a.model ?? "-"), ["satirelm:4b", "satirelm:4b", "-"], "two unreadable answers, then the usual critic");
+    assert.equal(broken.raporlar.find((r) => r.beyin === "mizah")!.puan, 9);
+    assert.equal(broken.raporlar.length, 4);
+    assert.ok(logged.some((l) => /kendi modeliyle \(satirelm:4b\).*olağan eleştirmen/.test(l)));
   });
 
   await scenario("E2 the Zanzibar remake's retouch (4 Nov 2026): a Short's rewrite may not grow, and a rewrite the fact check flags keeps the old line", async () => {
