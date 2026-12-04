@@ -348,8 +348,8 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     return result.ran ? ok(result.summary) : skip(result.summary);
   }
   if (task === "brainStudy") {
-    // Every brain studies its own field on the web, one brain an hour in turn (owner, 3 Dec 2026): two searches, the local
-    // model names at most two ideas, an idea two different sites back is raised as a proposal (BrainWebStudy). It never
+    // Every brain studies its own field on the web, one brain an hour in turn (owner, 3 Dec 2026): three searches, the local
+    // model names at most three ideas; an idea two different sites back is recommended by AYAS, a one-site idea waits as a proposal (BrainWebStudy). It never
     // runs while an order runs or waits or when the card is warm; `ATOLYE_V3_BEYIN_WEB=0` stops it.
     if (process.env.ATOLYE_V3_BEYIN_WEB === "0") return skip("kapalı (ATOLYE_V3_BEYIN_WEB=0)");
     const result = await runBrainWebStudy({
@@ -361,7 +361,7 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
         return { records: found.records.map((r) => ({ title: r.baslik, url: r.url, text: `${r.ozet} ${r.alintilar.join(" ")}`.trim() })) };
       },
       // The free local model (Ollama), whose provider waits for a cool card; never the paid one.
-      extract: modelExtract(async (prompt) => (await budget.budget.generate("beyin-web-fikir", { provider: "ollama" }, prompt, { maxTokens: 700 })).result.content, (text) => readJsonAnswer(text)),
+      extract: modelExtract(async (prompt) => (await budget.budget.generate("beyin-web-fikir", { provider: "ollama" }, prompt, { maxTokens: 1000 })).result.content, (text) => readJsonAnswer(text)),
     });
     return result.ran ? ok(result.summary) : skip(result.summary);
   }
