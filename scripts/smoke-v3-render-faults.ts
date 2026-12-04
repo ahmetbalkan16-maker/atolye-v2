@@ -34,9 +34,9 @@ const box = (tur: V3LayoutBox["tur"], ad: string, x: number, y: number, w: numbe
 
 scenario("1 a question band and the opening question never own the same frame", () => {
   // The tulip Short: a 16:9 stage lying across 1080x1920 leaves a 656 px band above it, where ShotView writes the question.
-  assert.equal(questionBandShown(1920, 1080, 1080, 1920), true);
+  assert.equal(questionBandShown(1920, 1080, 1080, 1920), true, "assert.equal(questionBandShown(1920, 1080, 1080, 1920), true)");
   // A tall map fills the frame: no band, the opening question is the only writer.
-  assert.equal(questionBandShown(1080, 1920, 1080, 1920), false);
+  assert.equal(questionBandShown(1080, 1920, 1080, 1920), false, "assert.equal(questionBandShown(1080, 1920, 1080, 1920), false)");
   const shot = (id: string, start: number, duration: number, stage?: { width: number; height: number }) => ({ id, start, duration, ...(stage ? { stage } : {}) });
   const plan = (shots: ReturnType<typeof shot>[]) => ({ width: 1080, height: 1920, stage: { width: 1920, height: 1080 }, shots }) as unknown as Pick<V3RenderPlan, "shots" | "width" | "height" | "stage">;
   const END = 108;
@@ -53,17 +53,17 @@ scenario("2 a strength row's name and number never meet (tulip Short: 86 px over
   // Measured in that render at 54 / 64 px: the name 527 px, the number 379 px, in a 1080 * 0.76 row.
   const full = 1080 * 0.76;
   const row = strengthRow("SEMPER AUGUSTUS, 1637", "10,000 guilders", full, 1);
-  assert.equal(row.stacked, false);
+  assert.equal(row.stacked, false, "assert.equal(row.stacked, false)");
   assert.ok(row.labelSize < 54 && row.countSize < 64, "both shrunk to fit side by side");
   const labelPx = 527 * (row.labelSize / 54);
   const countPx = 379 * (row.countSize / 64);
   assert.ok(labelPx + countPx + 20 < full, `name ${labelPx} + number ${countPx} fit in ${full}`);
   // A row that fits keeps its sizes (the Cannae Short's rows look as they did).
-  assert.deepEqual(strengthRow("Rome", "86,000", 1920 * 0.76, 1), { labelSize: 54, countSize: 64, stacked: false });
+  assert.deepEqual(strengthRow("Rome", "86,000", 1920 * 0.76, 1), { labelSize: 54, countSize: 64, stacked: false }, "assert.deepEqual(strengthRow(\"Rome\", \"86,000\", 1920 * 0.76, 1), { labelSize: 54, countSize: 64, stacked: false })");
   // A row too long even shrunk puts the number on its own line, each text inside the row.
   const long = strengthRow("THE ARMY OF THE GRAND ALLIANCE OF EUROPE", "1,250,000 soldiers under arms", full, 1);
-  assert.equal(long.stacked, true);
-  assert.ok("THE ARMY OF THE GRAND ALLIANCE OF EUROPE".length * long.labelSize * 0.5 <= full + 1 && "1,250,000 soldiers under arms".length * long.countSize * 0.5 <= full + 1);
+  assert.equal(long.stacked, true, "assert.equal(long.stacked, true)");
+  assert.ok("THE ARMY OF THE GRAND ALLIANCE OF EUROPE".length * long.labelSize * 0.5 <= full + 1 && "1,250,000 soldiers under arms".length * long.countSize * 0.5 <= full + 1, "assert.ok(\"THE ARMY OF THE GRAND ALLIANCE OF EUROPE\".length * long.labelSize * 0.5 <= full + 1 && \"1,250,000 soldiers under arms\".length * long.countSize * 0.5 <= full + 1)");
 });
 
 scenario("2b the layout check judges a card's boxes against each other (the check skipped the frame while a card was up)", () => {
@@ -73,20 +73,20 @@ scenario("2b the layout check judges a card's boxes against each other (the chec
     ogeler: [box("kart", "SEMPER AUGUSTUS, 1637", 130, 1033, 527, 54), box("kart", "10,000 guilders", 571, 1025, 379, 65), box("baslik", "soru", 65, 201, 950, 280)],
   });
   const faults = layoutFaults(file([frame(0), frame(15), frame(30)]));
-  assert.equal(faults.length, 1);
-  assert.equal(faults[0]!.tur, "ustuste");
+  assert.equal(faults.length, 1, "assert.equal(faults.length, 1)");
+  assert.equal(faults[0]!.tur, "ustuste", "assert.equal(faults[0]!.tur, \"ustuste\")");
   assert.ok(faults[0]!.ayrinti.includes("SEMPER AUGUSTUS, 1637") && faults[0]!.ayrinti.includes("10,000 guilders"), faults[0]!.ayrinti);
   // The same two texts side by side are clean; the title under the card is still not judged.
   const clean = (kare: number) => ({ kare, ogeler: [box("kart", "SEMPER AUGUSTUS, 1637", 130, 1033, 390, 40), box("kart", "10,000 guilders", 600, 1030, 280, 48), box("baslik", "soru", 65, 1030, 950, 280)] });
-  assert.deepEqual(layoutFaults(file([clean(0), clean(15), clean(30)])), []);
-  assert.deepEqual(cutSides(box("kart", "x", 0, 0, 10, 10), 1080, 1920), {});
+  assert.deepEqual(layoutFaults(file([clean(0), clean(15), clean(30)])), [], "assert.deepEqual(layoutFaults(file([clean(0), clean(15), clean(30)])), [])");
+  assert.deepEqual(cutSides(box("kart", "x", 0, 0, 10, 10), 1080, 1920), {}, "assert.deepEqual(cutSides(box(\"kart\", \"x\", 0, 0, 10, 10), 1080, 1920), {})");
 });
 
 scenario("2c two title layers on one frame stay a measured fault", () => {
   const two = (kare: number) => ({ kare, ogeler: [box("baslik", "soru", 65, 201, 950, 280), box("baslik", "acilis-soru", 54, 239, 972, 289)] });
   const faults = layoutFaults({ fps: 30, width: 1080, height: 1920, every: 15, kareler: [two(0), two(15), two(30)] });
-  assert.equal(faults.length, 1);
-  assert.ok(faults[0]!.ayrinti.includes("soru") && faults[0]!.ayrinti.includes("acilis-soru"));
+  assert.equal(faults.length, 1, "assert.equal(faults.length, 1)");
+  assert.ok(faults[0]!.ayrinti.includes("soru") && faults[0]!.ayrinti.includes("acilis-soru"), "assert.ok(faults[0]!.ayrinti.includes(\"soru\") && faults[0]!.ayrinti.includes(\"acilis-soru\"))");
 });
 
 scenario("3 the scene's dim under an info card hides what is behind it", () => {
@@ -101,7 +101,7 @@ scenario("4 a cloud or the sun is never cut flat by the camera's top edge", () =
   // The closing garden: zoom 1.62 on cy 0.58 shows the set from y = 0.58 * 1080 - 540 / 1.49 = 264 down.
   const skyTop = 0.58 * 1080 - 540 / 1.49;
   assert.equal(skyEdgeFade(0.08 * 1080 - 0.33 * 380, skyTop), 0, "the cloud at 8 % of the height, 380 wide, would show as a flat half ellipse");
-  assert.equal(skyEdgeFade(skyTop + 200, skyTop), 1);
+  assert.equal(skyEdgeFade(skyTop + 200, skyTop), 1, "assert.equal(skyEdgeFade(skyTop + 200, skyTop), 1)");
   // Continuous: a moving camera never pops a cloud in or out.
   let last = skyEdgeFade(skyTop, skyTop);
   for (let top = skyTop; top < skyTop + 80; top += 2) {
@@ -114,7 +114,7 @@ scenario("4 a cloud or the sun is never cut flat by the camera's top edge", () =
 scenario("5 two characters never share a spot: the closing speaker's place and the Director's blocking", () => {
   assert.equal(freeStageX([]), 0.5, "an empty stage keeps the centre (unchanged behaviour)");
   assert.equal(freeStageX([0.5]), 0.73, "Maria at 0.5 is not stood on");
-  assert.equal(freeStageX([0.5, 0.73]), 0.27);
+  assert.equal(freeStageX([0.5, 0.73]), 0.27, "assert.equal(freeStageX([0.5, 0.73]), 0.27)");
   const scene = { id: "s7-kapanis", sahne_duzeni: [{ karakter: "madam", x: 0.5, yon: "sag" }, { karakter: "hortulanus", x: 0.5 }], satirlar: [{ karakter: "hortulanus", metin: "Will tulips make a comeback?", duygu: "mutlu" }] } as unknown as EpisodeScene;
   const slots = placeScene(scene, new Set(["madam", "hortulanus"]));
   const m = slots.get("madam")!;
@@ -125,7 +125,7 @@ scenario("5 two characters never share a spot: the closing speaker's place and t
   assert.equal(a.facing, a.x < 0.5 ? "right" : "left", "a derived facing follows the new place");
   // A mount's rider and a seated figure legitimately share a spot with another: left alone.
   const ride = { id: "r", sahne_duzeni: [{ karakter: "madam", x: 0.5 }, { karakter: "hortulanus", x: 0.5, oturuyor: true }], satirlar: [] } as unknown as EpisodeScene;
-  assert.equal(placeScene(ride, new Set(["madam", "hortulanus"])).get("hortulanus")!.x, 0.5);
+  assert.equal(placeScene(ride, new Set(["madam", "hortulanus"])).get("hortulanus")!.x, 0.5, "assert.equal(placeScene(ride, new Set([\"madam\", \"hortulanus\"])).get(\"hortulanus\")!.x, 0.5)");
 });
 
 scenario("6 text over text in the hook, or lasting, keeps the video off YouTube; a cut edge or a blink does not", () => {
@@ -134,8 +134,8 @@ scenario("6 text over text in the hook, or lasting, keeps the video off YouTube;
   const lasting = { tur: "ustuste" as const, from: 20, to: 22, ayrinti: "card name / number" };
   const blink = { tur: "ustuste" as const, from: 30, to: 30.8, ayrinti: "blink" };
   const edge = { tur: "kenar" as const, from: 0, to: 5, ayrinti: "cut box" };
-  assert.deepEqual(blockingLayoutFaults([hook, lasting, blink, edge]), [hook, lasting]);
-  assert.deepEqual(blockingLayoutFaults([blink, edge]), []);
+  assert.deepEqual(blockingLayoutFaults([hook, lasting, blink, edge]), [hook, lasting], "assert.deepEqual(blockingLayoutFaults([hook, lasting, blink, edge]), [hook, lasting])");
+  assert.deepEqual(blockingLayoutFaults([blink, edge]), [], "assert.deepEqual(blockingLayoutFaults([blink, edge]), [])");
 });
 
 console.log(`PASS (${scenarios} scenarios)`);
