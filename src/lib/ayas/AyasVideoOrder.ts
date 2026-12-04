@@ -10,6 +10,7 @@ import { AdRiskRefused } from "@/lib/v3/orders/AdRisk";
 import { CATEGORY_UNKNOWN } from "@/lib/v3/research/CategorySelector";
 import { type CategoryAnswerContext, categoryChatQuestion, categoryListText, categoryNameTr, parseCategoryAnswer } from "@/lib/v3/orders/CategoryAnswer";
 import { previousWorkLine } from "@/lib/v3/orders/PreviousWork";
+import { loadNicheView, nicheChatText } from "@/lib/v3/research/NicheView";
 import { answerCategory, categoryChoices, listOrders, orderProgress, ordersSummary, placeOrder, type ProductionOrder, publishLine, saveOrder } from "@/lib/v3/orders/ProductionOrders";
 import { approvePublish, awaitingApproval } from "@/lib/v3/publish/PublishApproval";
 import { slotText, videoKind } from "@/lib/v3/publish/PublishCalendar";
@@ -22,11 +23,16 @@ import { resolveV3Paths } from "@/lib/v3/V3Paths";
  * Detection needs both a video word and a making verb, so ordinary talk about videos is not an order.
  */
 export type AyasVideoIntent =
-  | { readonly kind: "order"; readonly konu: string; readonly donem: string; readonly dil: "tr" | "en"; readonly sure?: string }
+  | { readonly kind: "order"; readonly konu: string; readonly donem: string; readonly dil: "tr" | "en"; readonly sure?: string; readonly category?: string }
   | { readonly kind: "status" }
   | { readonly kind: "publish"; readonly words: string; readonly hemen: boolean; readonly zorla?: boolean }
   /** "Bu videodan öğren <YouTube bağlantısı>" or a link alone: the brains study every linked video while idle (ReferenceStudy). */
   | { readonly kind: "study"; readonly urls: readonly string[] }
+  /**
+   * "Bugün ne video yapalım", "niş raporu", "trend ne" (owner, 4 Dec 2026): the niche analyst's latest report, one best idea
+   * per category, answered deterministically from the report file (NicheView), no model.
+   */
+  | { readonly kind: "niche" }
   /** "Beyinler ne öğrendi", "kurul ne dedi": the brains' council, lessons and proposals (BrainsReport). */
   | { readonly kind: "brains" }
   /** Any other web link (owner, 5 Nov 2026): read through the safe fetch by the idle loop into the shared knowledge. */
@@ -100,6 +106,19 @@ const SEARCH_TR = new RegExp(`^(?:ayas\\W+)?(?:${NET}\\s+)?(.{2,200}?)\\s+(?:(?:
 const SEARCH_TR_COLON = new RegExp(`^(?:ayas\\W+)?${NET}\\s+${SEARCH_VERB}\\s*[:\\-–]\\s*(.{2,200})$`, "u");
 const SEARCH_EN = /^(?:please\s+)?(?:search|research|look up)\s+(?:the\s+)?(?:web|internet)\s+(?:for|about|on)\s+(.{2,200})$|^(?:please\s+)?(?:search|research|look up)\s+(.{2,200}?)\s+(?:online|on the web|on the internet)$/u;
 const EMPTY_TOPIC = /^(?:biraz|bir şey|bişey|bunu|şunu|onu|bunları|şunları|it|this|that|something)$/u;
+
+// The niche report asks (owner, 4 Dec 2026): "bugün ne video yapalım", "video önerisi", "niş raporu", "trend ne". Short
+// sentences only, so a long message that merely mentions a video suggestion stays a conversation.
+const NICHE_TR = /(?<!\p{L})(?:ne(?:ler)?\s+(?:tür\s+)?(?:bir\s+)?video(?:lar)?\s+(?:yapalım|yapsak|yapabiliriz|üretelim|çekelim|hazırlayalım)|video\s+(?:önerisi|önerin|önerileri|fikri|fikirleri)|konu\s+önerisi|niş\s+(?:rapor\p{L}*|analiz\p{L}*)|günlük\s+niş|trend(?:ler)?\s+ne(?:ler)?|ne(?:ler)?\s+trend)(?!\p{L})/u;
+const NICHE_EN = /(?<!\p{L})(?:what\s+(?:video\s+)?(?:should|shall)\s+we\s+(?:make|do)(?:\s+today)?|video\s+ideas?|niche\s+report|what(?:'s|\s+is)\s+trending|what\s+to\s+make\s+today)(?!\p{L})/u;
+const NICHE_MAX_CHARS = 80;
+
+/** True for a short message asking for the niche report's video ideas (deterministic words, TR and simple EN). */
+export function isNicheAsk(text: string): boolean {
+  const t = String(text ?? "").normalize("NFC").trim().replace(/[.!?]+$/u, "");
+  if (!t || t.length > NICHE_MAX_CHARS || /https?:\/\//u.test(t)) return false;
+  return NICHE_TR.test(t.toLocaleLowerCase("tr")) || NICHE_EN.test(t.toLowerCase());
+}
 
 /** The topic of a chat search, in the owner's casing, without the Turkish case ending after an apostrophe ("Wan 2.2'yi"). */
 export function searchTopicOf(text: string): string | undefined {
@@ -212,6 +231,7 @@ export function detectAyasVideoIntent(text: string, categoryContext?: CategoryAn
   }
   const sorgu = searchTopicOf(t);
   if (sorgu) return { kind: "search", sorgu };
+  if (isNicheAsk(t)) return { kind: "niche" };
   if (BRAINS.test(lower)) return { kind: "brains" };
   if (KNOWLEDGE.test(lower)) return { kind: "knowledge", soru: t.replace(KNOWLEDGE, " ").replace(/(?<!\p{L})(?:hakkında|konusunda|ile ilgili|about|on)(?!\p{L})/gu, " ").replace(/\s+/g, " ").trim() };
   if (STATUS.test(lower)) return { kind: "status" };
@@ -345,6 +365,7 @@ export async function answerAyasVideoIntent(intent: AyasVideoIntent, workRoot = 
   if (intent.kind === "develop") return answerDevelopmentRequest(workRoot, intent.metin);
   if (intent.kind === "publish") return approveFromChat(workRoot, intent);
   if (intent.kind === "brains") return brainsReportText(await loadAtolyeBrainsView(workRoot));
+  if (intent.kind === "niche") return nicheChatText(await loadNicheView(workRoot));
   if (intent.kind === "learn") {
     const placed: string[] = [];
     for (const url of [...new Set(intent.urls)].slice(0, 5)) {
@@ -374,16 +395,26 @@ export async function answerAyasVideoIntent(intent: AyasVideoIntent, workRoot = 
     for (const url of [...new Set(intent.urls)].slice(0, 5)) placed.push((await placeStudyRequest(workRoot, url, "ayas")).url);
     return `${placed.length > 1 ? `${placed.length} videoyu` : "Videoyu"} inceleme listesine aldım (${placed.join(", ")}). Atölye'de sipariş yokken beyinler altyazısını ve seçilmiş karelerini inceleyip temposunu ölçecek, derslerini kendi hafızalarına yazacak; videonun hiçbir parçası kullanılmaz, indirilen dosyalar ölçümden sonra silinir. Sonucu "beyinler ne öğrendi" diye sorabilir ya da Gelişim Merkezi'nde görebilirsin.`;
   }
+  return (await placeOrderIntent(intent, workRoot)).reply;
+}
+
+/**
+ * Places the order of an "order" intent and says so in AYAS's words: the one door both the chat ("X hakkında video yap")
+ * and the console's "Sipariş et" button (AyasNicheOrder, owner 4 Dec 2026) go through, so the monetization gate, the
+ * category check and the repeat-work line are never skipped. `placed` is false when the gate refused the topic.
+ */
+export async function placeOrderIntent(intent: Extract<AyasVideoIntent, { kind: "order" }>, workRoot: string): Promise<{ readonly placed: boolean; readonly reply: string; readonly order?: ProductionOrder }> {
   // The monetization gate (owner, 30 Nov 2026): a topic that cannot earn is not ordered, even at the owner's word; AYAS says why and offers two safe topics.
   let order: ProductionOrder;
   try {
-    order = await placeOrder(workRoot, { konu: intent.konu, donem: intent.donem, dil: intent.dil, ...(intent.sure ? { sure: intent.sure } : {}), kaynak: "ayas" });
+    order = await placeOrder(workRoot, { konu: intent.konu, donem: intent.donem, dil: intent.dil, ...(intent.sure ? { sure: intent.sure } : {}), ...(intent.category ? { category: intent.category } : {}), kaynak: "ayas" });
   } catch (e) {
-    if (e instanceof AdRiskRefused) return e.ownerText;
+    if (e instanceof AdRiskRefused) return { placed: false, reply: e.ownerText };
     throw e;
   }
   const waiting = (await listOrders(workRoot)).filter((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor").length;
-  return `Siparişi aldım: "${order.konu}" (${order.dil === "en" ? "İngilizce" : "Türkçe"}, ${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")}). Atölye stüdyosunda araştırma, kurgu, kostüm, ortam, ses ve kalite beyinleri sırayla çalışacak; video bitince kalite beyni teslim edecek.${waiting > 1 ? ` Sırada ${waiting - 1} sipariş daha var.` : ""} Durumunu "video durumu" diye sorabilirsin.${categoryLine(order)}${previousLine(order)}${order.adRisk ? ` Dikkat: bu konuda YouTube reklamı kısıtlayabilir (${order.adRisk.reason}); ton ciddi tutulur, grafik görüntü ve kanlı kapak olmaz.` : ""}`;
+  const reply = `Siparişi aldım: "${order.konu}" (${order.dil === "en" ? "İngilizce" : "Türkçe"}, ${order.sure.replace(/dk$/, " dk").replace(/sn$/, " sn")}). Atölye stüdyosunda araştırma, kurgu, kostüm, ortam, ses ve kalite beyinleri sırayla çalışacak; video bitince kalite beyni teslim edecek.${waiting > 1 ? ` Sırada ${waiting - 1} sipariş daha var.` : ""} Durumunu "video durumu" diye sorabilirsin.${categoryLine(order)}${previousLine(order)}${order.adRisk ? ` Dikkat: bu konuda YouTube reklamı kısıtlayabilir (${order.adRisk.reason}); ton ciddi tutulur, grafik görüntü ve kanlı kapak olmaz.` : ""}`;
+  return { placed: true, reply, order };
 }
 
 /** Owner, 3 Dec 2026: a topic the studio made before is said at the door (the order is still placed); empty otherwise. */

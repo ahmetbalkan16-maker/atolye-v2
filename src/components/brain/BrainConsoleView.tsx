@@ -36,6 +36,7 @@ import {
 import { BrainSelfHealingPanel, type BrainReportPanelHandlers } from "./BrainSelfHealingPanel";
 import { AyasDevelopmentCenter } from "./AyasDevelopmentCenter";
 import { AtolyeBrainsPanel } from "./AtolyeBrainsPanel";
+import { NicheReportPanel } from "./NicheReportPanel";
 import type { AtolyeBrainsView } from "@/lib/v3/council/BrainsReport";
 import type { BrainConsoleSnapshot } from "@/lib/brain/ui/BrainConsoleSnapshot";
 import type { AyasAutonomousView } from "@/lib/brain/autonomy/AyasAutonomousView";
@@ -470,7 +471,7 @@ function PanelBody(props: BrainConsoleViewProps) {
         </>
       );
     case "production":
-      return <AyasAtolyePanel sources={props.controlCenter} />;
+      return <><NicheReportPanel /><AyasAtolyePanel sources={props.controlCenter} /></>;
     case "system":
       return <AyasSystemPanel sources={props.controlCenter} />;
     case "selfheal":
