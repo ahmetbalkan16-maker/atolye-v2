@@ -73,6 +73,19 @@ async function main() {
     assert.equal(knownRemedy(ctx("TypeError: cannot read properties of undefined")), undefined);
   });
 
+  await scenario("A1 Remotion's Chrome not starting is waited out in every step; then a render halves its workers, a still gives up", () => {
+    const timeout = "TimeoutError: Timed out after 25000 ms while trying to connect to the browser! Chrome logged the following: network service";
+    const launch = "Error: Failed to launch the browser process!";
+    // Before: a render halved its workers at once and a cover still went to the model.
+    assert.deepEqual([knownRemedy(ctx(timeout, { step: "render" }))?.tur, knownRemedy(ctx(launch, { step: "kapak", optional: true }))?.tur], ["bekle_tekrar", "bekle_tekrar"]);
+    const second = knownRemedy(ctx(launch, { step: "gardirop", attempt: 2 }));
+    assert.deepEqual(second && second.tur === "bekle_tekrar" ? second.saniye : -1, 60);
+    const render = knownRemedy(ctx(launch, { step: "render", attempt: 3 }));
+    assert.deepEqual(render && render.tur === "ayar" ? [render.anahtar, render.deger] : [], ["ATOLYE_V3_RENDER_CONCURRENCY", "2"]);
+    assert.equal(knownRemedy(ctx(launch, { step: "kapak", attempt: 3, optional: true }))?.tur, "atla");
+    assert.equal(knownRemedy(ctx(timeout, { step: "gardirop", attempt: 3 }))?.tur, "dur");
+  });
+
   await scenario("A2 an empty OpenAI account (also a 429) is not waited out: a required step stops, an optional one is skipped", async () => {
     const realFetch = globalThis.fetch;
     const realKey = process.env.OPENAI_API_KEY;
