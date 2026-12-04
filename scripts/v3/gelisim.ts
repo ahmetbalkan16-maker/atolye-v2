@@ -33,6 +33,7 @@ import { ingestDepo } from "../../src/lib/v3/depo/DepoIngest";
 import { learnAyasCode, learnCommitLessons, learnRefs } from "../../src/lib/v3/council/CommitLessons";
 import { learnFromCommits, researchQueue, runDevJob } from "../../src/lib/v3/council/DevResearch";
 import { modelExtract, runBrainWebStudy } from "../../src/lib/v3/council/BrainWebStudy";
+import { extraStudyRecords, httpFetchText } from "../../src/lib/v3/research/StudySources";
 import { runPolicyWatch } from "../../src/lib/v3/council/PolicyWatch";
 import { runSkillCycle, syncSkillDecisions } from "../../src/lib/v3/skills/SkillCycle";
 import { allLessons, forgetSource, forgetWhere, remember } from "../../src/lib/v3/council/ExperienceMemory";
@@ -348,7 +349,7 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     return result.ran ? ok(result.summary) : skip(result.summary);
   }
   if (task === "brainStudy") {
-    // Every brain studies its own field on the web, one brain an hour in turn (owner, 3 Dec 2026): three searches, the local
+    // Every brain studies its own field on the web, two brains an hour in turn (owner, 3 and 4 Dec 2026): three searches, the local
     // model names at most three ideas; an idea two different sites back is recommended by AYAS, a one-site idea waits as a proposal (BrainWebStudy). It never
     // runs while an order runs or waits or when the card is warm; `ATOLYE_V3_BEYIN_WEB=0` stops it.
     if (process.env.ATOLYE_V3_BEYIN_WEB === "0") return skip("kapalı (ATOLYE_V3_BEYIN_WEB=0)");
@@ -356,9 +357,16 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
       workRoot: paths.workRoot,
       ordersRunning: orders.some((o) => o.durum === "bekliyor" || o.durum === "calisiyor"),
       gpuTempC: await gpuTemperature(),
-      research: async (query) => {
-        const found = await researchTopic(query);
-        return { records: found.records.map((r) => ({ title: r.baslik, url: r.url, text: `${r.ozet} ${r.alintilar.join(" ")}`.trim() })) };
+      // The shared AYAS search and the brain's own communities (Stack Exchange, Medium / dev.to; StudySources), side by
+      // side: a query fails only when both give nothing.
+      research: async (query, brain) => {
+        const [found, extra] = await Promise.allSettled([researchTopic(query), extraStudyRecords(brain, query, httpFetchText)]);
+        const records = [
+          ...(found.status === "fulfilled" ? found.value.records.map((r) => ({ title: r.baslik, url: r.url, text: `${r.ozet} ${r.alintilar.join(" ")}`.trim() })) : []),
+          ...(extra.status === "fulfilled" ? extra.value.records : []),
+        ];
+        if (!records.length && found.status === "rejected") throw found.reason as Error;
+        return { records };
       },
       // The free local model (Ollama), whose provider waits for a cool card; never the paid one.
       extract: modelExtract(async (prompt) => (await budget.budget.generate("beyin-web-fikir", { provider: "ollama" }, prompt, { maxTokens: 1000 })).result.content, (text) => readJsonAnswer(text)),

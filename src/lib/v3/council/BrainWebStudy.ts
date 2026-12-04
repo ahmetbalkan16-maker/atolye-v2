@@ -10,7 +10,7 @@ import { overlap } from "./TextOverlap";
  * korunacak"). Until then the only internet study was `benzer` (YouTube reference videos), which writes lessons but never a
  * proposal, so AYAS ÖNERİYOR stayed empty whenever no video was produced.
  *
- * One brain per run, round-robin, at most one run an hour: each brain searches 3 of its own queries, a model reads the
+ * One brain per run, round-robin, at most one run every half hour (two brains an hour since 4 Dec 2026): each brain searches 3 of its own queries, a model reads the
  * pages and names at most 3 concrete ideas, and an idea that two different web sites back is raised as a proposal ONCE PER
  * SITE, so the existing evidence gate (`proposeDevelopment`) sees two sources and shows it as AYAS ÖNERİYOR. An idea one
  * site backs waits as a one-source proposal (4 Dec 2026), so a later run that finds it on another site completes it. The developer brain studies too (owner, 3 Dec 2026: "geliştirici beyin için de yapalım"):
@@ -91,8 +91,11 @@ export const BRAIN_STUDY_TOPICS: Readonly<Record<StudyBrainId, readonly string[]
   ],
 };
 
-/** A brain studies at most once an hour (owner, 3 Dec 2026), so each of the eight comes round about every eight hours. */
-export const BRAIN_STUDY_EVERY_MS = 3_600_000;
+/**
+ * One brain studies every half hour: two brains an hour (owner, 4 Dec 2026: "saatte 2 beyin"; once an hour from 3 Dec),
+ * so each of the eight comes round about every four hours.
+ */
+export const BRAIN_STUDY_EVERY_MS = 1_800_000;
 /** Queries one run searches, and ideas one run may name. */
 export const QUERIES_PER_RUN = 3;
 export const MAX_IDEAS_PER_RUN = 3;
@@ -196,7 +199,7 @@ export function studyAllowed(d: { readonly ordersRunning: boolean; readonly gpuT
   if (d.ordersRunning) return { run: false, extract: false, reason: "bir V3 siparişi çalışıyor ya da bekliyor; beyinler internet çalışmasını sipariş bitince yapar" };
   if (d.state) {
     const turn = nextStudyBrain(d.state, d.now);
-    if (!turn.due) return { run: false, extract: false, reason: `saatlik aralık dolmadı (${Math.ceil(turn.waitMs / 60_000)} dk kaldı)` };
+    if (!turn.due) return { run: false, extract: false, reason: `yarım saatlik aralık dolmadı (${Math.ceil(turn.waitMs / 60_000)} dk kaldı)` };
   }
   if (d.gpuTempC === undefined || !Number.isFinite(d.gpuTempC)) return { run: false, extract: false, reason: "ekran kartının sıcaklığı okunamadı; bilgisayar sağlığı için bu saat atlandı" };
   if (d.gpuTempC >= STUDY_SKIP_C) return { run: false, extract: false, reason: `ekran kartı ${d.gpuTempC} °C (sınır ${STUDY_SKIP_C}); bu saat atlandı` };
@@ -239,7 +242,8 @@ export interface StudyIdea {
   readonly sources: readonly string[];
 }
 
-export type StudyResearch = (query: string) => Promise<{ readonly records: readonly StudyRecord[] }>;
+/** One query's pages; `brain` lets the search ask that brain's own communities too (StudySources). */
+export type StudyResearch = (query: string, brain: StudyBrainId) => Promise<{ readonly records: readonly StudyRecord[] }>;
 export type StudyExtract = (brain: StudyBrainId, records: readonly StudyRecord[]) => Promise<readonly StudyIdea[]>;
 
 export interface BrainWebStudyResult {
@@ -296,7 +300,7 @@ export async function runBrainWebStudy(d: {
   const failures: string[] = [];
   for (const query of queries) {
     try {
-      const found = await d.research(query);
+      const found = await d.research(query, brain);
       for (const r of found.records) {
         if (!sourceDomain(r.url) || seen.has(r.url)) continue;
         seen.add(r.url);
