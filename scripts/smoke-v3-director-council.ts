@@ -17,6 +17,8 @@ import {
   councilMean,
   criticPrompt,
   DIRECTOR_BAR,
+  directorPrompt,
+  noteStatus,
   findScene,
   lineIndex,
   type DirectorEdit,
@@ -115,6 +117,29 @@ async function main() {
     assert.deepEqual(y.itiraz, [{ id: "n5", neden: "tarih bozulur" }]);
     assert.deepEqual(parseReply("kurgu", "garbage", new Set(["n1"])), { beyin: "kurgu", destek: [], itiraz: [] });
     assert.equal(councilMean([{ beyin: "kurgu", puan: 6, notlar: [] }, { beyin: "mizah", puan: 7, notlar: [] }, { beyin: "kalite", puan: 7, notlar: [] }]), 6.7);
+  });
+
+  await scenario("B2 Community Notes bridging (4 Dec 2026): helpful only when two other disciplines back a note and none objects", () => {
+    const n = (id: string, beyin: "kurgu" | "arastirma" | "mizah" | "kalite") => ({ id, beyin, sahne: STAGE, satir: 3, sorun: "tarih yanlış", oneri: "düzelt", eylem: "satir" as const });
+    const replies = [
+      { beyin: "kurgu" as const, destek: ["n1", "n2", "n3"], itiraz: [] },
+      { beyin: "mizah" as const, destek: ["n1", "n3"], itiraz: [{ id: "n2", neden: "espri kaybolur" }] },
+      // The author's own support never counts: a note cannot bridge by itself.
+      { beyin: "arastirma" as const, destek: ["n1", "n4"], itiraz: [] },
+      { beyin: "kalite" as const, destek: [], itiraz: [{ id: "n3", neden: "sahne bozulur" }] },
+    ];
+    assert.equal(noteStatus(n("n1", "arastirma"), replies), "yardimci");
+    assert.equal(noteStatus(n("n2", "arastirma"), replies), "tartismali");
+    assert.equal(noteStatus(n("n3", "arastirma"), replies), "bekliyor");
+    assert.equal(noteStatus(n("n4", "arastirma"), replies), "bekliyor");
+    assert.equal(noteStatus(n("n4", "kalite"), replies), "bekliyor");
+    assert.equal(noteStatus(n("n5", "kurgu"), []), "bekliyor");
+    const reports = [{ beyin: "arastirma" as const, puan: 6, notlar: [n("n1", "arastirma"), n("n2", "arastirma"), n("n3", "arastirma")] }];
+    const p = directorPrompt(episode, "SCRIPT", reports, replies, []);
+    assert.match(p, /n1 \(arastirma\).*\| HELPFUL\n/);
+    assert.match(p, /n2 \(arastirma\).*\| DISPUTED\n/);
+    assert.match(p, /n3 \(arastirma\).*\| NEEDS RATINGS\n/);
+    assert.match(p, /Prefer HELPFUL notes/);
   });
 
   await scenario("C AYAS's fixes: only the menu, only actors on that stage (never the speaker), no set on a map", () => {

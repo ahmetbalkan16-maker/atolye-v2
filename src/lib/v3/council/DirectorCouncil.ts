@@ -289,6 +289,26 @@ export function parseReply(beyin: Critic, text: string, ids: ReadonlySet<string>
   return { beyin, destek: [...new Set(destek)], itiraz };
 }
 
+/** Other disciplines that must support a note, with none objecting, before it counts as helpful. */
+export const NOTE_BRIDGE_MIN = 2;
+
+export type NoteStatus = "yardimci" | "tartismali" | "bekliyor";
+
+/**
+ * A note's standing by the Community Notes (Birdwatch) bridging rule (owner approved the brains' proposal, 4 Dec 2026:
+ * "Integrate a community-sourced fact-checking model"): each brain is a different viewpoint, so a note is helpful only
+ * when at least NOTE_BRIDGE_MIN other disciplines support it and none objects, disputed when its objections match or
+ * outnumber its support, and otherwise still needs ratings. Computed, not asked of a model, so AYAS sees the same
+ * verdict for the same replies.
+ */
+export function noteStatus(note: Pick<CriticNote, "id" | "beyin">, replies: readonly CriticReply[]): NoteStatus {
+  const others = replies.filter((r) => r.beyin !== note.beyin);
+  const pro = others.filter((r) => r.destek.includes(note.id)).length;
+  const con = others.filter((r) => r.itiraz.some((x) => x.id === note.id)).length;
+  if (con > 0 && con >= pro) return "tartismali";
+  return pro >= NOTE_BRIDGE_MIN && con === 0 ? "yardimci" : "bekliyor";
+}
+
 export function councilMean(reports: readonly CriticReport[]): number {
   return reports.length ? Math.round((reports.reduce((a, r) => a + r.puan, 0) / reports.length) * 10) / 10 : 0;
 }
@@ -300,11 +320,12 @@ export function directorPrompt(episode: Episode, script: string, reports: readon
     const con = replies.flatMap((r) => r.itiraz.filter((x) => x.id === id).map((x) => `${r.beyin}: ${x.neden}`));
     return `${pro.length ? ` | supported by ${pro.join(", ")}` : ""}${con.length ? ` | objections — ${con.join("; ")}` : ""}`;
   };
+  const standing = (n: CriticNote) => ` | ${{ yardimci: "HELPFUL", tartismali: "DISPUTED", bekliyor: "NEEDS RATINGS" }[noteStatus(n, replies)]}`;
   const stages = episode.sahneler.filter((s) => onStage(s).size).map((s) => `${s.id}: ${[...onStage(s)].join(", ")}`).join("; ");
   return `You are AYAS, the director and manager of an animated history video studio. Your council (script writer, historian, humour writer, picture critic) debated the first cut of "${episode.baslik}". Scores: ${reports.map((r) => `${r.beyin} ${r.puan}/10`).join(", ")}.
 
 NOTES (with the other brains' support and objections):
-${notes.map((n) => `- ${noteLine(episode, n)}${views(n.id)}`).join("\n") || "- none"}
+${notes.map((n) => `- ${noteLine(episode, n)}${views(n.id)}${standing(n)}`).join("\n") || "- none"}
 ${earlier.length ? `\nYOUR EARLIER DECISIONS AND HOW THEY WORKED:\n${earlier.map((l) => `- ${l}`).join("\n")}\n` : ""}
 SCRIPT:
 ${script}
@@ -316,7 +337,7 @@ Decide what to fix in ONE revision round, using ONLY these fixes:
 On stage: ${stages || "nobody"}. "sahne" is the scene id exactly as written after SCENE (like "${exampleScene(episode)}"); "satir" is the line's number as a plain number.
 Faces, likeness and costumes are not yours to fix here: the retouch brain redesigns them by its own measures; never use a set or an act for them.
 ${NUMBER_RULE} A note asking for that is wrong: leave it out.${episode.ton === "mizahi" ? `\n${HUMOUR_RULE} A note asking for that is wrong: leave it out.` : ""}
-At most ${maxEdits} fixes, the most valuable first. Prefer what several brains support, weigh every objection, and leave out what these fixes cannot change. If the cut is good enough, order no fix. Every fix has "neden": its reason in Turkish.
+At most ${maxEdits} fixes, the most valuable first. Prefer HELPFUL notes (several disciplines support them, none objects), act on a DISPUTED note only when its objections are wrong, weigh every objection, and leave out what these fixes cannot change. If the cut is good enough, order no fix. Every fix has "neden": its reason in Turkish.
 Return ONLY JSON: {"ozet": "<two Turkish sentences: your verdict and what you change>", "duzeltmeler": [...]}`;
 }
 
