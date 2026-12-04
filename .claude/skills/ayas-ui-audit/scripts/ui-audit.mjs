@@ -83,7 +83,7 @@ async function settle(maxMs = 90_000, quietMs = 1500) {
 }
 let loaded = false;
 listeners.push((m) => { if (m.method === "Page.loadEventFired") loaded = true; });
-async function go(url) {
+async function go(url, maxMs = 240_000) {
   docStatus = 0;
   loaded = false;
   await send("Page.navigate", { url });
@@ -98,7 +98,7 @@ async function go(url) {
     }
   };
   const start = Date.now();
-  while (!(loaded && (await arrived())) && Date.now() - start < 240_000) await sleep(250);
+  while (!(loaded && (await arrived())) && Date.now() - start < maxMs) await sleep(250);
   await settle();
   return docStatus;
 }
@@ -151,7 +151,10 @@ const pageProblems = `(() => {
 if (process.env.AUDIT_KEY_FILE) {
   const { readFileSync } = await import("node:fs");
   const key = readFileSync(process.env.AUDIT_KEY_FILE, "utf8").trim();
-  await go(`${baseUrl}/login`);
+  // The first page compiles everything shared and on a busy machine took over 240 s (4 Dec 2026: the login fetch then
+  // ran on about:blank and the sweep died). Give it up to 10 minutes and say so clearly if it never arrives.
+  await go(`${baseUrl}/login`, 600_000);
+  if (!String(await evaluate("location.origin")).startsWith(new URL(baseUrl).origin)) throw new Error(`login page never loaded within 10 minutes (${baseUrl}/login)`);
   const ok = await evaluate(`fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: ${JSON.stringify(key)} }) }).then((r) => r.status)`);
   console.log(`login: HTTP ${ok}`);
 }

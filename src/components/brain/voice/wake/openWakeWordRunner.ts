@@ -35,7 +35,15 @@
 // is the WebGPU/JSEP build, which fetches the 27.8 MB `ort-wasm-simd-threaded.jsep.wasm` instead of the 14 MB plain
 // one. On the phone that file came through the home tunnel at every page open and slowed it (owner 2026-11-30:
 // "telefondan sistem çok geç açılıyor, PC'den daha hızlı").
-import * as ort from "onnxruntime-web/wasm";
+// Loaded in init(), in the browser only: a top-level import was evaluated during server rendering of the wake lab and
+// failed there (4 Dec 2026 UI audit: /brain/voice-lab/local-wake HTTP 500, "Invalid URL" for the bundled ort.wasm
+// module), and it kept the library off every page until the wake models are really needed.
+import type * as OrtModule from "onnxruntime-web/wasm";
+
+let ort: typeof OrtModule;
+async function loadOrt(): Promise<typeof OrtModule> {
+  return (ort ??= await import("onnxruntime-web/wasm"));
+}
 
 const CHUNK = 1280; // 80 ms @ 16 kHz — openWakeWord's fixed streaming step
 const MEL_LOOKBACK = 160 * 3; // 480 samples of context per _streaming_melspectrogram
@@ -61,7 +69,7 @@ export interface WakeRunnerOptions {
   /** Test seam — build the three inference sessions (defaults to onnxruntime-web). */
   readonly createSession?: (
     url: string,
-    options: ort.InferenceSession.SessionOptions,
+    options: OrtModule.InferenceSession.SessionOptions,
   ) => Promise<WakeSession>;
 }
 
@@ -69,7 +77,7 @@ export interface WakeRunnerOptions {
 export interface WakeSession {
   readonly inputNames: readonly string[];
   readonly outputNames: readonly string[];
-  run(feeds: Record<string, ort.Tensor>): Promise<Record<string, { data: unknown }>>;
+  run(feeds: Record<string, OrtModule.Tensor>): Promise<Record<string, { data: unknown }>>;
   release?(): void | Promise<void>;
 }
 
@@ -227,10 +235,11 @@ export class OpenWakeWordRunner {
   }
 
   async init(): Promise<void> {
+    await loadOrt();
     if (this.opts.wasmPaths) ort.env.wasm.wasmPaths = this.opts.wasmPaths;
     ort.env.wasm.numThreads = 1;
     ort.env.logLevel = "error";
-    const so: ort.InferenceSession.SessionOptions = {
+    const so: OrtModule.InferenceSession.SessionOptions = {
       executionProviders: ["wasm"],
       graphOptimizationLevel: "all",
       // A hands-free session runs the wake models ~12×/s for many minutes on an
@@ -243,7 +252,7 @@ export class OpenWakeWordRunner {
     };
     const create =
       this.opts.createSession ??
-      (async (url: string, o: ort.InferenceSession.SessionOptions) =>
+      (async (url: string, o: OrtModule.InferenceSession.SessionOptions) =>
         (await ort.InferenceSession.create(url, o)) as unknown as WakeSession);
     [this.mel, this.emb, this.ww] = await Promise.all([
       create(this.opts.melspectrogramUrl, so),
