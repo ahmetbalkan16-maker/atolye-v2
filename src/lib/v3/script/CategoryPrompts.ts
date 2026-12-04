@@ -61,10 +61,25 @@ export function nonWarOpeningBlock(brief: ScriptBrief, recipe: KategoriTarifi): 
   const short = brief.butunSureSn === undefined ? brief.hedefSureSn <= 180 : brief.butunSureSn <= 180;
   const texts = openingTexts(recipe, brief.dil);
   const rule = MAP_RULE[brief.dil][mode];
+  const turn = short ? firstTurnLine(recipe, brief.dil) : "";
   if (brief.dil === "tr") {
-    return `\n\nKATEGORİYE ÖZGÜ AÇILIŞ — ${brief.kategori ?? recipe.id}\n- İlk kare: ${recipe.acilis.tur}; ${texts.summary}\n- ${short ? "Shorts" : "Uzun video"}: ${short ? texts.shorts : texts.video}\n- ${OPENING_SCOPE.tr} ${rule}`;
+    return `\n\nKATEGORİYE ÖZGÜ AÇILIŞ — ${brief.kategori ?? recipe.id}\n- İlk kare: ${recipe.acilis.tur}; ${texts.summary}\n- ${short ? "Shorts" : "Uzun video"}: ${short ? texts.shorts : texts.video}${turn}\n- ${OPENING_SCOPE.tr} ${rule}`;
   }
-  return `\n\nCATEGORY-SPECIFIC OPENING — ${brief.kategori ?? recipe.id}\n- First frame: ${recipe.acilis.tur}; ${texts.summary}\n- ${short ? "Short" : "Long video"}: ${short ? texts.shorts : texts.video}\n- ${OPENING_SCOPE.en} ${rule}`;
+  return `\n\nCATEGORY-SPECIFIC OPENING — ${brief.kategori ?? recipe.id}\n- First frame: ${recipe.acilis.tur}; ${texts.summary}\n- ${short ? "Short" : "Long video"}: ${short ? texts.shorts : texts.video}${turn}\n- ${OPENING_SCOPE.en} ${rule}`;
+}
+
+/**
+ * A Short's first-turn line (4 Dec 2026, after the tulip Short scored its hook 7.0/10: the gate measured the category's
+ * first turn — `kaliteOlcutleri.firstTurn` — that the writer had never been told). Empty without one.
+ */
+function firstTurnLine(recipe: KategoriTarifi, lang: Lang): string {
+  const t = recipe.kaliteOlcutleri?.firstTurn;
+  if (!t) return "";
+  const cues = t.cues.slice(0, 6).join(", ");
+  const cards = t.cardKinds.join("/");
+  return lang === "tr"
+    ? `\n- İLK DÖNÜŞ (bitmiş videoda ölçülür): bu kategorinin ilk dönüşü (${recipe.kaliteOlcutleri?.ilkDonus ?? t.kind}) ilk ${t.maxSeconds} sn içinde, sorudan hemen sonraki satırda ekranda: onu açıkça söyleyen bir anlatıcı satırı (ör. ${cues})${cards ? `, ya da o satırda bir ${cards} kartı` : ""}${t.pictureCounts ? ", ya da o satırda onun gerçek resmi (\"gorseller\")" : ""}. Arka plan ondan sonra gelir.`
+    : `\n- FIRST TURN (measured on the finished video): this category's first turn (${t.kind}) is on screen within the first ${t.maxSeconds} s, on the line right after the question: a narrator line that says it plainly (e.g. ${cues})${cards ? `, or a ${cards} card on that line` : ""}${t.pictureCounts ? ", or a real picture of it on that line (\"gorseller\")" : ""}. Background comes after it.`;
 }
 
 const CARD_NOTES: Readonly<Record<Lang, Readonly<Record<string, string>>>> = {
