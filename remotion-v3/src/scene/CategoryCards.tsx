@@ -2,7 +2,7 @@ import React from "react";
 import { Easing, interpolate } from "remotion";
 import type { V3InfoCard } from "../../../src/lib/v3/render/RenderPlanTypes";
 import { useCardPalette } from "./CardBackdrop";
-import { chartPlan, fitLabel, formatChartValue, orbitPlan, pointAlong, scalePlan, wobblyPath } from "./cardLayout";
+import { chartPlan, fitLabel, formatChartValue, orbitLabels, orbitPlan, pointAlong, scalePlan, wobblyPath } from "./cardLayout";
 import { yer } from "./LayoutProbe";
 
 /**
@@ -171,21 +171,6 @@ export function ScaleCard({ card, frame, fps, W, H }: CardProps) {
   );
 }
 
-/** A label set away from the centre of an orbit drawing, beside its mark, so it never lies across the orbit's own lines. */
-function OutwardText({ from, at, gap, size, fill, u, children }: { from: { x: number; y: number }; at: { x: number; y: number }; gap: number; size: number; fill?: string; u: number; children: string }) {
-  const dx = at.x - from.x;
-  const dy = at.y - from.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = dx / len;
-  const ny = dy / len;
-  const anchor = nx < -0.5 ? "end" : nx > 0.5 ? "start" : "middle";
-  return (
-    <Text x={at.x + nx * gap} y={at.y + ny * gap + 10 * u} size={size} weight={800} anchor={anchor} {...(fill ? { fill } : {})} u={u}>
-      {children}
-    </Text>
-  );
-}
-
 /** A drawn orbit: rings for the bodies' orbits, the path (an ellipse or a transfer arc) drawn on, the craft riding it. */
 export function OrbitCard({ card, frame, fps, W, H }: CardProps) {
   const pal = useCardPalette();
@@ -199,8 +184,8 @@ export function OrbitCard({ card, frame, fps, W, H }: CardProps) {
   const d = wobblyPath(plan.path, spec.bodies.length + 5, 0.9 * u);
   // The craft starts when the path is drawn and rides it once, slowly, for the rest of the card.
   const ride = interpolate(frame, [card.start + Math.round(fps * ENTER_S), card.end - Math.round(fps * 0.6)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.quad) });
-  const travellerName = spec.craft ?? (spec.path === "ellipse" ? spec.bodies[0]?.label : undefined);
   const craft = pointAlong(plan.path, spec.path === "ellipse" ? ride * 0.999 : ride);
+  const labels = orbitLabels(plan, spec, craft, u, { w: W, h: H });
   return (
     <g>
       <g opacity={ringIn}>
@@ -218,16 +203,16 @@ export function OrbitCard({ card, frame, fps, W, H }: CardProps) {
         {plan.bodies.map((b, i) => (
           <g key={i}>
             <circle cx={b.x} cy={b.y} r={(i === 0 && spec.path === "transfer" ? 15 : 22) * u} fill={i === 0 && spec.path === "transfer" ? PARCHMENT : "#c9c5bd"} stroke={SEPIA} strokeWidth={4 * u} />
-            <OutwardText from={plan.centre} at={b} gap={(i === 0 && spec.path === "transfer" ? 34 : 40) * u} size={30} u={u}>
+            <Text x={labels.bodies[i]!.x} y={labels.bodies[i]!.y} size={30} weight={800} anchor={labels.bodies[i]!.anchor} u={u}>
               {b.label}
-            </OutwardText>
+            </Text>
           </g>
         ))}
       </g>
-      {drawn >= 1 && travellerName ? (
-        <OutwardText from={centre} at={craft} gap={42 * u} size={28} fill="#fff3d6" u={u}>
-          {travellerName}
-        </OutwardText>
+      {drawn >= 1 && labels.craft ? (
+        <Text x={labels.craft.x} y={labels.craft.y} size={28} weight={800} anchor={labels.craft.anchor} fill="#fff3d6" u={u}>
+          {labels.craft.text}
+        </Text>
       ) : null}
       {drawn >= 1 ? (
         <g transform={`translate(${craft.x} ${craft.y})`}>

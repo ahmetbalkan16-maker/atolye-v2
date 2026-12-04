@@ -12,7 +12,7 @@ import { INFO_CARD_KINDS, type Episode, type SceneInfoCard } from "../src/lib/v3
 import { validateEpisode } from "../src/lib/v3/episode/EpisodeValidator";
 import { loadRecipe, RECIPE_CARD_TOKENS, validateRecipe } from "../src/lib/v3/research/CategoryRecipe";
 import { type ScriptBrief, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
-import { chartPlan, fitLabel, formatChartValue, niceTicks, orbitPlan, pointAlong, scalePlan, wobblyPath } from "../remotion-v3/src/scene/cardLayout";
+import { boxOverlap, chartPlan, fitLabel, formatChartValue, labelBox, niceTicks, orbitLabels, orbitPlan, pointAlong, scalePlan, wobblyPath } from "../remotion-v3/src/scene/cardLayout";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -236,6 +236,47 @@ scenario("orbit layout: a transfer arc leaves the inner orbit and arrives on the
   const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
   assert.ok(near(pointAlong(tr.path, 0), tr.path[0]!), "t = 0 is the start");
   assert.ok(near(pointAlong(tr.path, 2), tr.path[tr.path.length - 1]!), "t is clamped to the end");
+});
+
+scenario("orbit labels: the craft's name never lies over a body label, a mark or the centre, at the arc's start, middle and end", () => {
+  const W = 1920;
+  const H = 1080;
+  const u = H / 1080;
+  const centre = { x: W / 2, y: H * 0.56 };
+  const frame = { w: W, h: H };
+  // The fixture still (uzay.json, s1): a Trans-lunar coast, the craft ends on the Moon.
+  const spec = { center: "Earth", craft: "Apollo 13", path: "transfer" as const, bodies: [{ label: "Low Earth orbit", radius: 1 }, { label: "Moon", radius: 6 }] };
+  const plan = orbitPlan(spec, centre, Math.min(W * 0.4, H * 0.3));
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const craft = pointAlong(plan.path, t);
+    const labels = orbitLabels(plan, spec, craft, u, frame);
+    assert.ok(labels.craft, "the craft is named");
+    const box = labelBox(labels.craft!);
+    for (const b of labels.bodies) assert.equal(boxOverlap(box, labelBox(b)), 0, `craft label clear of "${b.text}" at t=${t}`);
+    const centreLabel = labelBox({ text: spec.center, x: centre.x, y: centre.y + 76 * u, anchor: "middle", size: 30 });
+    assert.equal(boxOverlap(box, centreLabel), 0, `craft label clear of the centre's name at t=${t}`);
+    for (const body of plan.bodies) {
+      const r = (body === plan.bodies[0] ? 15 : 22) * u;
+      assert.equal(boxOverlap(box, { x0: body.x - r, y0: body.y - r, x1: body.x + r, y1: body.y + r }), 0, `craft label clear of a body's mark at t=${t}`);
+    }
+    assert.ok(box.x0 >= 0 && box.x1 <= W && box.y0 >= 0 && box.y1 <= H, "inside the frame");
+  }
+  // Same inputs, same places (a pure function of the frame).
+  assert.deepEqual(orbitLabels(plan, spec, pointAlong(plan.path, 1), u, frame), orbitLabels(plan, spec, pointAlong(plan.path, 1), u, frame));
+  // The end of the arc is the Moon's own place: outward alone would have drawn both labels there.
+  const end = orbitLabels(plan, spec, pointAlong(plan.path, 1), u, frame);
+  assert.ok(Math.hypot(end.craft!.x - end.bodies[1]!.x, end.craft!.y - end.bodies[1]!.y) > 0, "the craft label is not on the Moon label's spot");
+  // A craft named like a body is not drawn twice.
+  const same = orbitLabels(plan, { ...spec, craft: "moon" }, pointAlong(plan.path, 1), u, frame);
+  assert.equal(same.craft, null, "one label for one name");
+  // An ellipse's travelling body is the craft, labelled once, clear of the standing bodies all the way round.
+  const eSpec = { center: "Sun", path: "ellipse" as const, eccentricity: 0.6, bodies: [{ label: "Comet", radius: 5 }, { label: "Earth", radius: 1 }, { label: "Mars", radius: 2 }] };
+  const ePlan = orbitPlan(eSpec, centre, Math.min(W * 0.4, H * 0.3));
+  for (let i = 0; i <= 20; i++) {
+    const l = orbitLabels(ePlan, eSpec, pointAlong(ePlan.path, (i / 20) * 0.999), u, frame);
+    assert.ok(l.craft && l.bodies.length === 2, "one craft label, two body labels");
+    for (const b of l.bodies) assert.equal(boxOverlap(labelBox(l.craft!), labelBox(b)), 0, `ellipse craft label clear of "${b.text}" at step ${i}`);
+  }
 });
 
 console.log(`PASS (${scenarios} scenarios)`);
