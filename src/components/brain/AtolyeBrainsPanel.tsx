@@ -125,7 +125,7 @@ export function AtolyeBrainsPanel({ initial, refresh, decide }: {
 
       <section className="bc-dev__section" aria-labelledby="atolye-oneriler">
         <h3 id="atolye-oneriler">Kod Önerileri — Onayını Bekleyenler <span>{view.oneriler.length}</span></h3>
-        <p className="bc-dev__notice bc-dev__notice--warn">Beyinler kodu kendileri değiştiremez. Onayladığın öneri geliştirme kuyruğuna girer; gün içinde geliştirici beyni onu araştırır, her akşam 16:30&apos;dan sonra Claude onu sipariş yokken ayrı bir kopyada yapar, testlerden geçerse &quot;hazır&quot; olur. Reddetmediğin öneri 5 dakika sonra kendiliğinden onaylanır (AYAS ÖNERİYOR gibi); hazır olan değişiklik de &quot;ONAYLA VE UYGULA&quot;yı ya da yine 5 dakikalık itirazsız beklemeyi bekler, kod hattının yasakları ve testleri geçmeden hiçbir şey uygulanmaz.</p>
+        <p className="bc-dev__notice bc-dev__notice--warn">Beyinler kodu kendileri değiştiremez. Onayladığın öneri geliştirme kuyruğuna girer; geliştirici beyni onu araştırır, Claude&apos;un kullanım hakkı varsa sipariş yokken hemen ayrı bir kopyada yapar (hak bitmişse açılınca), testlerden geçerse &quot;hazır&quot; olur. Reddetmediğin öneri 5 dakika sonra kendiliğinden onaylanır (AYAS ÖNERİYOR gibi); hazır olan değişiklik de &quot;ONAYLA VE UYGULA&quot;yı ya da yine 5 dakikalık itirazsız beklemeyi bekler, kod hattının yasakları ve testleri geçmeden hiçbir şey uygulanmaz.</p>
         {view.oneriler.length ? (
           <div className="bc-dev__timeline">
             {view.oneriler.map((o) => (
@@ -204,7 +204,7 @@ function DevelopmentRequest({ pending, error, onSend }: { readonly pending: stri
   return (
     <details className="bc-dev__proposal" data-testid="atolye-dev-request">
       <summary>AYAS&apos;tan geliştirme iste</summary>
-      <p>Ne istediğini yaz (ör. &quot;Gelişim Merkezi&apos;nde araştırma kartlarına tarih ekle&quot;). İş geliştirme kuyruğuna girer; akşam 16:30&apos;dan sonra Claude onu ayrı bir kopyada yazıp test eder, hazır olunca burada &quot;ONAYLA VE UYGULA&quot; ile onayına gelir. Ana sayfa, güvenlik/yetki/yayın düzeneği ve üretim katmanı bu yolla hiç değişmez.</p>
+      <p>Ne istediğini yaz (ör. &quot;Gelişim Merkezi&apos;nde araştırma kartlarına tarih ekle&quot;). İş geliştirme kuyruğuna girer; Claude&apos;un kullanım hakkı varsa hemen ayrı bir kopyada yazıp test eder (hak bitmişse açılınca), hazır olunca burada &quot;ONAYLA VE UYGULA&quot; ile onayına gelir. Ana sayfa, güvenlik/yetki/yayın düzeneği ve üretim katmanı bu yolla hiç değişmez.</p>
       <textarea aria-label="Geliştirme isteği" rows={3} maxLength={4000} value={text} onChange={(e) => { setText(e.target.value); setSent(false); }} />
       {error ? <p className="bc-dev__notice bc-dev__notice--danger" role="alert">{error}</p> : null}
       {sent ? <p className="bc-dev__notice bc-dev__notice--safe" role="status">İstek kuyruğa alındı.</p> : null}
@@ -243,7 +243,7 @@ function DevBrainSection({ g }: { readonly g: NonNullable<AtolyeBrainsView["geli
   return (
     <section className="bc-dev__section" aria-labelledby="atolye-gelistirici" data-testid="atolye-dev-brain">
       <h3 id="atolye-gelistirici">Geliştirici Beyni <span>{LEVEL[g.hazirlik.seviye]}</span></h3>
-      <p className="bc-dev__notice bc-dev__notice--safe">Gün içinde onaylanan işleri araştırır ve tahminini yazar; her akşam 16:30&apos;dan sonra işi Claude yapar, beyin kendi tahminini Claude&apos;un yaptığıyla karşılaştırıp öğrenir. Her yeni commit&apos;te de aynı sınava girer. Boşta geçmiş bir değişikliği kendisi yeniden yazar (yazma sınavı); yeterince geçince Claude yokken onaylı işi kendisi yazabilir — yine de her kontrolden geçmeyen iş tutulmaz, hiçbir şey kendiliğinden canlıya geçmez.</p>
+      <p className="bc-dev__notice bc-dev__notice--safe">Onaylanan işleri araştırır ve tahminini yazar; ardından işi Claude yapar, beyin kendi tahminini Claude&apos;un yaptığıyla karşılaştırıp öğrenir. Her yeni commit&apos;te de aynı sınava girer. Boşta geçmiş bir değişikliği kendisi yeniden yazar (yazma sınavı); yeterince geçince Claude yokken onaylı işi kendisi yazabilir — yine de her kontrolden geçmeyen iş tutulmaz; geçen iş 5 dakikalık itirazsız beklemeden sonra kaydedilip canlıya alınır.</p>
       <p><b>Karne:</b> {g.hazirlik.ozet}</p>
       {g.yazma ? <p data-testid="atolye-dev-writing"><b>Kendi kodu:</b> {g.yazma.ozet}</p> : <p data-testid="atolye-dev-writing"><b>Kendi kodu:</b> henüz yazma sınavına girmedi</p>}
       {g.yazma?.son.length ? <ul className="bc-dev__micro-items">{g.yazma.son.map((w) => <li key={`${w.tarih}${w.gorev}`} className="bc-dev__micro-item"><b>{when(w.tarih)}</b> — yazma sınavı: {w.gorev.slice(0, 90)} — {w.sonuc === "gecti" ? "geçti" : w.sonuc === "kaldi" ? "kaldı" : "sayılmadı"} ({w.turlar} tur)</li>)}</ul> : null}

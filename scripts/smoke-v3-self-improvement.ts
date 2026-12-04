@@ -434,7 +434,7 @@ async function main() {
     assert.ok(!taskPacket(held, { sorunlar: ["Claude kullanım sınırı: x"] }).includes("THROWN AWAY") && !ayasTaskPacket(held, { sorunlar: ["Claude kullanım sınırı: x"] }).includes("THROWN AWAY"));
     assert.deepEqual(forbiddenChanges(["src/lib/v3/mix/X.ts", "scripts\\smoke-v3-mix.ts", "scripts/v3/yapim.ts", "remotion-v3/src/Episode.tsx", "package.json", "src/lib/ayas/A.ts", "app/brain/actions.ts", ".env.v3.local", "scripts/smoke-ayas-x.ts"]), ["package.json", "src/lib/ayas/A.ts", "app/brain/actions.ts", ".env.v3.local", "scripts/smoke-ayas-x.ts"]);
     const night = new Date(2026, 10, 3, 3, 0), day = new Date(2026, 10, 3, 14, 0);
-    assert.deepEqual([developerWindow({}, night).acik, developerWindow({ ATOLYE_V3_GELISTIRICI: "1" }, night).acik, developerWindow({ ATOLYE_V3_GELISTIRICI: "1" }, day).acik, developerWindow({ ATOLYE_V3_GELISTIRICI: "1", ATOLYE_V3_GELISTIRICI_SAAT: "22-6" }, new Date(2026, 10, 3, 23, 0)).acik], [false, true, false, true]);
+    assert.deepEqual([developerWindow({}, night).acik, developerWindow({ ATOLYE_V3_GELISTIRICI: "1" }, night).acik, developerWindow({ ATOLYE_V3_GELISTIRICI: "1", ATOLYE_V3_GELISTIRICI_SAAT: "16:30-7" }, day).acik, developerWindow({ ATOLYE_V3_GELISTIRICI: "1", ATOLYE_V3_GELISTIRICI_SAAT: "22-6" }, new Date(2026, 10, 3, 23, 0)).acik], [false, true, false, true]);
     const packet = taskPacket(p("x", "onaylandi", { baslik: "Crowds that cheer", karar: { tarih: at(2), not: "make it loud" } }), { sorunlar: ["tsc failed"] });
     assert.ok(packet.includes("TITLE: Crowds that cheer") && packet.includes("OWNER'S NOTE: make it loud") && packet.includes("THE LAST ATTEMPT WAS THROWN AWAY BECAUSE: tsc failed") && packet.includes("already does this"));
     assert.ok(DEVELOPER_RULES.includes("Do NOT run git") && DEVELOPER_RULES.includes("Never\n  package.json"));
@@ -584,9 +584,13 @@ async function main() {
     assert.equal(readiness(Array.from({ length: 8 }, () => grade(0.7, 0.5))).seviye, "yaklasiyor");
     assert.equal(readiness(Array.from({ length: READY_WINDOW }, () => grade(0.9, 0.7))).seviye, "hazir");
     assert.match(readiness(Array.from({ length: 8 }, () => grade(0.5, 0.25))).ozet, /^öğreniyor — son 8 işte: değişen dosyaları bulma %50 · andığı dosyalarda doğruluk %25 · arama kapsamı %100$/);
-    // From 16:30 to 7 by default (owner, 3 Nov 2026); whole hours still work.
+    // All day by default (owner, 4 Dec 2026: build an approved job at once while Claude has usage left); the old evening
+    // hours (16:30 to 7) and whole hours still work through ATOLYE_V3_GELISTIRICI_SAAT.
     const on = { ATOLYE_V3_GELISTIRICI: "1" };
-    const clock = (h: number, m: number) => developerWindow(on, new Date(2026, 10, 3, h, m)).acik;
+    const allDay = (h: number, m: number) => developerWindow(on, new Date(2026, 10, 3, h, m)).acik;
+    assert.deepEqual([allDay(0, 0), allDay(7, 0), allDay(12, 0), allDay(16, 29), allDay(23, 59)], [true, true, true, true, true]);
+    const evening = { ...on, ATOLYE_V3_GELISTIRICI_SAAT: "16:30-7" };
+    const clock = (h: number, m: number) => developerWindow(evening, new Date(2026, 10, 3, h, m)).acik;
     assert.deepEqual([clock(16, 29), clock(16, 30), clock(23, 0), clock(6, 59), clock(7, 0), clock(12, 0)], [false, true, true, true, false, false]);
     assert.equal(developerWindow({ ...on, ATOLYE_V3_GELISTIRICI_SAAT: "1-7" }, new Date(2026, 10, 3, 3, 0)).acik, true);
     assert.equal(developerWindow({ ...on, ATOLYE_V3_GELISTIRICI_SAAT: "1-7" }, new Date(2026, 10, 3, 17, 0)).acik, false);

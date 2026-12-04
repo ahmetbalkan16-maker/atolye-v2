@@ -161,16 +161,19 @@ export function forbiddenChanges(files: readonly string[], kapsam: AyasCodeScope
   return norm.filter((f) => !ALLOWED.some((re) => re.test(f)) || HOMEPAGE_SOURCES.some((re) => re.test(f)));
 }
 
-/** The developer's hours by default: from 16:30 in the evening until 7 in the morning. */
-export const DEVELOPER_HOURS = "16:30-7";
+/**
+ * The developer's hours by default: all day (owner, 4 Dec 2026: "atölye beyinlerini onayladığımda claude'da hak varsa
+ * hemen tamamlasın, kaydetsin, canlıya otomatik alsın; yoksa beklesin"). An approved job is built as soon as no V3 order
+ * waits or runs; a job that meets Claude's usage limit waits for it (`waitingForLimit`). Until then: "16:30-7".
+ */
+export const DEVELOPER_HOURS = "0-24";
 /** Jobs one evening builds at most (a guard; the queue rarely holds more). */
 export const EVENING_MAX_JOBS = 10;
 
 /**
- * Whether the developer may work now: switched on (`ATOLYE_V3_GELISTIRICI=1`) and inside its hours. By day the
- * developer brain only researches the queue; every evening from 16:30 (owner, 3 Nov 2026: "her akşam otomatik olarak
- * Claude bunları işleme alsın, 16:30'da") Claude builds what gathered, until the queue is empty or 7 in the morning
- * (`ATOLYE_V3_GELISTIRICI_SAAT="16:30-7"`; whole hours like "1-7" also work).
+ * Whether the developer may work now: switched on (`ATOLYE_V3_GELISTIRICI=1`) and inside its hours — all day
+ * by default (DEVELOPER_HOURS); `ATOLYE_V3_GELISTIRICI_SAAT` narrows them (e.g. the old evening "16:30-7"; whole hours
+ * like "1-7" also work).
  */
 export function developerWindow(env: Readonly<Record<string, string | undefined>>, now = new Date()): { acik: boolean; neden: string } {
   if (env.ATOLYE_V3_GELISTIRICI !== "1") return { acik: false, neden: "geliştirici kapalı (ATOLYE_V3_GELISTIRICI=1 ile açılır)" };

@@ -211,10 +211,10 @@ async function main() {
     const report = await loadAtolyeBrainsView(root);
     assert.equal(report.meclis.beyinler.length, 10);
     assert.equal(report.gelistirici?.hazirlik.seviye, "baslangic");
-    assert.match(brainsReportText(report), /Geliştirici beyni \(gündüz araştırır, akşam 16:30'dan sonra Claude yapar, o da Claude'dan öğrenir\): henüz bir tahmini notlanmadı/);
+    assert.match(brainsReportText(report), /Geliştirici beyni \(işi araştırır, onaylanınca Claude hakkı varsa hemen yapar, o da Claude'dan öğrenir\): henüz bir tahmini notlanmadı/);
     const html = renderToStaticMarkup(createElement(AtolyeBrainsPanel, { initial: report }));
     assert.match(html, /Geliştirici Beyni <span>YENİ BAŞLADI<\/span>/);
-    assert.match(html, /her akşam 16:30&#x27;dan sonra Claude onu sipariş yokken ayrı bir kopyada yapar/);
+    assert.match(html, /Claude&#x27;un kullanım hakkı varsa sipariş yokken hemen ayrı bir kopyada yapar \(hak bitmişse açılınca\)/);
   });
 
   console.log(`PASS (${scenarios} scenarios)`);

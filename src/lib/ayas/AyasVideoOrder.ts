@@ -76,7 +76,7 @@ export function developmentRequestOf(text: string): string | undefined {
 export async function answerDevelopmentRequest(workRoot: string, metin: string, env: Readonly<Record<string, string | undefined>> = process.env): Promise<string> {
   try {
     const p = await requestDevelopment(workRoot, metin.slice(0, 4_000));
-    return `Geliştirme isteğini kuyruğa aldım: "${p.baslik}". Akşam 16:30'dan sonra geliştirici (Claude Code) ayrı bir çalışma kopyasında yazıp test edecek. Hazır olunca Gelişim Merkezi'nde değişen dosyaları ve testleri görüp "ONAYLA VE UYGULA" ile uygularsın; sen onaylamadan hiçbir şey değişmez. Ana sayfaya, güvenlik ve yayın düzenine dokunan değişiklikler yapılmaz; yapılamazsa nedeni Gelişim Merkezi'nde görünür.${ayasScopeEnabled(env) ? "" : " Not: ana AYAS geliştirmesi şu an kapalı (ATOLYE_AYAS_GELISTIRME=0); açılana kadar sırada bekler."}`;
+    return `Geliştirme isteğini kuyruğa aldım: "${p.baslik}". Claude Code'un kullanım hakkı varsa geliştirici onu hemen ayrı bir çalışma kopyasında yazıp test edecek; hak bitmişse açılınca. Hazır olunca Gelişim Merkezi'nde değişen dosyaları ve testleri görüp "ONAYLA VE UYGULA" ile uygularsın; sen onaylamadan hiçbir şey değişmez. Ana sayfaya, güvenlik ve yayın düzenine dokunan değişiklikler yapılmaz; yapılamazsa nedeni Gelişim Merkezi'nde görünür.${ayasScopeEnabled(env) ? "" : " Not: ana AYAS geliştirmesi şu an kapalı (ATOLYE_AYAS_GELISTIRME=0); açılana kadar sırada bekler."}`;
   } catch (e) {
     const code = (e as Error).message;
     if (code === "V3_REQUEST_TOO_SHORT") return "İsteği biraz daha açık yazar mısın? En az bir cümle: ne olsun, nerede (ör. \"Geliştirme isteği: Gelişim Merkezi'nde işlerin tarihini göster\").";
