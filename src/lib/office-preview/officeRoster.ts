@@ -50,7 +50,7 @@ export interface OfficeRosterEntry {
 export type OfficeRoomSlug =
   | "yonetim" | "arastirma" | "radar" | "kurgu" | "mizah" | "kostum" | "kalite" | "tarih" | "ortam" | "yayinci"
   | "analist" | "muhasebe" | "onarim" | "gozcu" | "guvenlik" | "denetci" | "ses" | "gelistirme" | "cirak"
-  | "beceri" | "depo" | "toplanti" | "dinlenme" | "yatakhane";
+  | "beceri" | "depo" | "nis" | "bos" | "toplanti" | "dinlenme" | "yatakhane";
 
 /** The link that drops the owner into the existing AYAS chat with voice started (BrainCoreConsole startConversation). */
 export const AYAS_VOICE_HREF = "/brain?panel=chat&konus=1";
@@ -124,6 +124,11 @@ export const OFFICE_ROSTER: readonly OfficeRosterEntry[] = [
   { id: "depo", reportsTo: "ayas", authority: "okur", roomSlug: "depo", ownerGate: ["Kayıt silme", "Arşivi dışarı verme", "Saklama süresini değiştirme"],
     auditor: { name: "Arşiv denetçisi", questions: ["Her iş eksiksiz kaydedildi mi?", "Eski kayıt sonradan değişti mi?", "Yedek geri yüklenerek denendi mi?"] },
     qualityGate: true, opens: { label: "Sistem paneli", href: "/brain?panel=system" } },
+  // Owner 2026-12-04: the Niche Analyst joins the crew with its own room and bed. Its daily trend report is built
+  // elsewhere; here it only has an office presence. It proposes topics and never orders a video by itself.
+  { id: "nis", reportsTo: "ayas", authority: "okur", roomSlug: "nis", ownerGate: ["Önerilen konudan video siparişi verme"],
+    auditor: { name: "Veri denetçisi", questions: ["Her trend gerçek bir YouTube ölçümüne mi dayanıyor?", "Altı kategori aynı süre aralığında mı karşılaştırıldı?", "Öneri sipariş gibi mi yazıldı?"] },
+    qualityGate: true, opens: PRODUCTION },
 ];
 
 const BY_ID = new Map(OFFICE_ROSTER.map((entry) => [entry.id, entry]));
@@ -169,6 +174,9 @@ export const OFFICE_ROOMS: readonly OfficeRoom[] = [
   { slug: "cirak", name: "Çırak", summary: "Geliştiricinin yanında sınırlı dosya kapsamında kod yazan çırak.", opens: opensOf("cirak") },
   { slug: "beceri", name: "Beceri", summary: "Sistemin deneyiminden yeni beceriler çıkaran ve her birime bağlayan çalışan; her beceri sahibin onayıyla etkinleşir.", opens: opensOf("beceri") },
   { slug: "depo", name: "Depo · Arşiv", summary: "Yapılan her işi kaydeden, saklayan ve bulup getiren çalışan; kayıtlar yalnız eklenir.", opens: opensOf("depo") },
+  { slug: "nis", name: "Niş Analisti", summary: "Günlük niş raporu: altı kategoride şu an en çok izlenenler, ne ve nasıl yapmamız gerektiği; konu önerir, kendi başına video sipariş etmez.", opens: opensOf("nis") },
+  { slug: "bos", name: "Boş Oda", summary: "Gelecekteki çalışanlar için ayrılmış boş oda.",
+    emptyNote: "Bu oda henüz boş; ileride gelecek bir çalışan için ayrıldı." },
   { slug: "toplanti", name: "Toplantı Odası", summary: "Kurul toplantıları; boşta kalan çalışanlar burada toplanır.",
     emptyNote: "Bu odada sabit çalışan yok; boşta kalan çalışanlar sırayla buraya toplantıya gelir." },
   { slug: "dinlenme", name: "Dinlenme", summary: "İşi biten çalışanlar sırayla mola verir; iş yokken harcama sıfırdır.",

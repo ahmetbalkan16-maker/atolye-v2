@@ -20,6 +20,7 @@ import { radarBrain } from "./radar";
 import { guvenlikBrain } from "./guvenlik";
 import { beceriBrain } from "./beceri";
 import { depoBrain } from "./depo";
+import { nisBrain } from "./nis";
 
 export const PREVIEW_BRAINS: readonly PreviewBrainProfile[] = [
   ayasBrain,
@@ -43,6 +44,7 @@ export const PREVIEW_BRAINS: readonly PreviewBrainProfile[] = [
   guvenlikBrain,
   beceriBrain,
   depoBrain,
+  nisBrain,
 ];
 
 export const PREVIEW_BRAIN_BY_ID: Readonly<Record<PreviewBrainId, PreviewBrainProfile>> =

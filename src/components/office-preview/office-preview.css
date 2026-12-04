@@ -94,7 +94,7 @@
 .oop-office-legend span { display:flex; align-items:center; gap:5px; }
 .oop-office-legend i { width:9px; height:9px; border-radius:50%; }
 @media (prefers-reduced-motion: reduce) { .oop-room-tag,.oop-worker-tag { will-change:auto; } }
-/* Owner 2026-11-30 ("hem telefondan hem de PC'den rahatça hepsi gözüksün"): the office is 8 × 5 rooms plus the bedroom, so
+/* Owner 2026-11-30 ("hem telefondan hem de PC'den rahatça hepsi gözüksün"): the office is 10 × 5 rooms plus the bedroom (a taller phone frame keeps the labels readable), so
    the scene sets data-density from the on-screen size of one room (0 wide, 1 narrow, 2 tiny) and the labels shrink with it:
    short room names and name-only tags, then dots only. A sleeper's tag is hidden (its "z z" shows) unless it is selected. */
 .oop-office-overlay .oop-worker-tag.is-asleep:not(.is-selected) { display:none; }
@@ -262,7 +262,7 @@
   .oop-title-line { width:clamp(13px,5vw,35px); }
   .oop-mic-button { width:40px; height:34px; margin-left:1px; gap:2px; }
   .oop-mic-button>span { width:21px; height:21px; font-size:11px; }
-  .oop-office-scene { aspect-ratio:0.78/1; min-height:0; max-height:calc(100svh - 120px); border-radius:11px; }
+  .oop-office-scene { aspect-ratio:0.66/1; min-height:0; max-height:calc(100svh - 120px); border-radius:11px; }
   .oop-office-legend { gap:5px 8px; padding:4px 7px; font-size:10px; }
   .oop-office-legend .oop-legend-hint { display:none; }
   .oop-map-agent { width:32px; }
