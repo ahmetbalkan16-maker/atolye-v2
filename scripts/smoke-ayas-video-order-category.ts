@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     assert.match(report, /kategori cevabı bekliyor/);
     assert.match(report, /Önerim: ekonomi \(Ekonomi\), ikinci aday: tarih-olay \(Tarih: olay/);
     assert.match(report, /iki tarifle eşit uzaklıkta/);
-    for (const id of ["bilim", "ekonomi", "siyaset", "tarih-olay", "tarih-savas", "uzay"]) assert.match(report, new RegExp(`${id} \\(`), id);
+    for (const id of ["bilim", "ekonomi", "siyaset", "tarih-olay", "tarih-savas", "uzay", "icatlar"]) assert.match(report, new RegExp(`${id} \\(`), id);
     assert.doesNotMatch(report, /yapim\.ts/, "the owner cannot use the CLI; the reply must not tell him to");
     assert.match(report, /evet önerdiğin olsun/);
     // and through the real intent path

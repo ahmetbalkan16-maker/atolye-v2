@@ -30,7 +30,7 @@
       }
     },
     "sahneTarifi": { "type": "string", "description": "Türkçe yazar istemine giren genel sahne karışımı (veri, kod değil). İngilizce karşılığı en.sceneRecipe." },
-    "humorDose": { "type": "string", "enum": ["high", "medium", "today"], "description": "Yazarın mizah dozu: high (tarih-olay, ekonomi, siyaset), medium (bilim, uzay), today (tarih-savas: bugünkü ton, istemde değişmez). Kırmızı çizgi (gerçek kurbanlarla şaka yok) war dışı her tarifte istemdedir." },
+    "humorDose": { "type": "string", "enum": ["high", "medium", "today"], "description": "Yazarın mizah dozu: high (tarih-olay, ekonomi, siyaset), medium (bilim, uzay, icatlar), today (tarih-savas: bugünkü ton, istemde değişmez). Kırmızı çizgi (gerçek kurbanlarla şaka yok) war dışı her tarifte istemdedir." },
     "structures": {
       "type": "array",
       "minItems": 2,

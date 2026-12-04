@@ -11,7 +11,7 @@ import type { EpisodeTimeline } from "../src/lib/v3/timeline/Timeline";
 
 const root = process.cwd();
 const contentRoot = join(root, "content", "v3");
-const categories = ["bilim", "ekonomi", "siyaset", "tarih-olay", "tarih-savas", "uzay"] as const;
+const categories = ["bilim", "ekonomi", "siyaset", "tarih-olay", "tarih-savas", "uzay", "icatlar"] as const;
 const scriptsCatalog: PackCatalogEntry[] = [];
 let passed = 0;
 
@@ -33,6 +33,7 @@ function openerLine(id: (typeof categories)[number]): string {
     "tarih-olay": "One wrong order could kill 100 people.",
     "tarih-savas": "One flank can trap 1,000 soldiers.",
     uzay: "One leak could kill 100 astronauts.",
+    icatlar: "One bad spark could burn down 100 workshops.",
   };
   return lines[id];
 }

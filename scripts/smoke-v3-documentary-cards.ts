@@ -35,8 +35,8 @@ function scenario(name: string, run: () => void): void {
   console.log(`PASS: ${name}`);
 }
 
-const NON_WAR = ["ekonomi", "siyaset", "bilim", "uzay", "tarih-olay"] as const;
-const WANT: Record<(typeof NON_WAR)[number], V3CardBackdrop> = { ekonomi: "newsprint", siyaset: "paper", bilim: "notebook", uzay: "stars", "tarih-olay": "paper" };
+const NON_WAR = ["ekonomi", "siyaset", "bilim", "uzay", "tarih-olay", "icatlar"] as const;
+const WANT: Record<(typeof NON_WAR)[number], V3CardBackdrop> = { ekonomi: "newsprint", siyaset: "paper", bilim: "notebook", uzay: "stars", "tarih-olay": "paper", icatlar: "notebook" };
 const raw = (id: string) => JSON.parse(readFileSync(join(contentRoot, "kategoriler", `${id}.json`), "utf8")) as Record<string, unknown>;
 
 scenario("every recipe validates; a non-war recipe carries documentary rules and a card backdrop, war carries neither", () => {
@@ -80,7 +80,7 @@ scenario("the validator refuses an unsound documentary block or backdrop, and an
 
 scenario("the writer prompt carries the documentary paragraph in its own language for economy, science and space; war and no recipe carry none", () => {
   const brief = (kategori: string | undefined, dil: "en" | "tr", sure = 60): ScriptBrief => ({ konu: "Test topic", donem: "1929", ton: "mizahi", dil, hedefSureSn: sure, ...(kategori ? { kategori, kategoriTarifi: loadRecipe(contentRoot, kategori) } : {}) });
-  for (const id of ["ekonomi", "bilim", "uzay"] as const) {
+  for (const id of ["ekonomi", "bilim", "uzay", "icatlar"] as const) {
     const d = recipeDocumentary(loadRecipe(contentRoot, id))!;
     const en = writingPrompt(brief(id, "en"), []);
     assert.ok(en.includes("DOCUMENTARY TELLING"), `${id}/en: heading`);

@@ -61,9 +61,9 @@ scenario("kategoriYukle returns typed tariff for tarih-savas", () => {
   assert.strictEqual(t.harita.kullan, "her-zaman");
 });
 
-scenario("all six category opening recipes reach long-video and Shorts writer prompts", () => {
+scenario("all seven category opening recipes reach long-video and Shorts writer prompts", () => {
   const ids = kategoriListesi(paths.contentRoot);
-  assert.strictEqual(ids.length, 6, `altı kategori bekleniyordu: ${ids.join(", ")}`);
+  assert.strictEqual(ids.length, 7, `yedi kategori bekleniyordu: ${ids.join(", ")}`);
   for (const id of ids) {
     const tariff = kategoriYukle(paths.contentRoot, id);
     assert(tariff.acilis.video?.trim(), `${id}: uzun video açılışı yok`);
@@ -140,6 +140,36 @@ scenario("secKategori maps Apollo 13 to uzay with high confidence", () => {
   const s = secKategori("Apollo 13", "1970", undefined, paths.contentRoot);
   assert.strictEqual(s.kategori, "uzay");
   assert(s.guven >= KATEGORI_GUVEN_ESIGI, `guven çok düşük: ${s.guven}`);
+});
+
+scenario("secKategori puts inventions in icatlar and keeps pure science in bilim and missions in uzay (both directions)", () => {
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    ["The Invention of the Printing Press", "icatlar"],
+    ["Who invented the telephone?", "icatlar"],
+    ["Edison and the light bulb", "icatlar"],
+    ["How the steam engine was invented", "icatlar"],
+    ["Telefonun icadı", "icatlar"],
+    ["Ampulün icadı", "icatlar"],
+    ["Wright brothers first flight", "icatlar"],
+    ["The discovery of the structure of DNA", "bilim"],
+    ["Darwin and evolution", "bilim"],
+    ["Newton and the law of gravity", "bilim"],
+    ["Çernobil reaktör kazası", "bilim"],
+    ["Apollo 11 moon landing", "uzay"],
+    ["Sputnik and the space race", "uzay"],
+    ["Mars rover mission", "uzay"],
+    ["Cannae savaşı", "tarih-savas"],
+    ["Büyük Buhran", "ekonomi"],
+  ];
+  for (const [topic, expected] of cases) {
+    const s = secKategori(topic, undefined, undefined, paths.contentRoot);
+    assert.strictEqual(s.kategori, expected, `${topic}: expected ${expected}, got ${s.kategori} (${s.gerekce})`);
+    assert.strictEqual(s.ask, false, `${topic}: the selector asked the owner (${s.gerekce})`);
+  }
+  // "inventory" and "invention" share letters, not a word: a stock topic is no invention.
+  assert.notStrictEqual(secKategori("Inventory management in a crisis", undefined, undefined, paths.contentRoot).kategori, "icatlar");
+  // The owner's own example topics are near-certain.
+  assert(secKategori("matbaa", undefined, undefined, paths.contentRoot).guven >= 0.9);
 });
 
 scenario("secKategori never falls back to war: an unmatched topic is unknown, guven 0, and must be asked", () => {

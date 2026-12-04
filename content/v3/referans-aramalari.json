@@ -11,7 +11,9 @@
     { "sorgu": "history shorts animation", "tur": "short" },
     { "sorgu": "funny history short animated", "tur": "short" },
     { "sorgu": "tarih shorts animasyon", "tur": "short" },
-    { "sorgu": "historical event explained in 60 seconds animation", "tur": "short" }
+    { "sorgu": "historical event explained in 60 seconds animation", "tur": "short" },
+    { "sorgu": "history of an invention animated documentary inventor", "tur": "uzun" },
+    { "sorgu": "who invented it history short animated", "tur": "short" }
   ],
   "kategori_aramalari": [
     { "kategori": "bilim", "sorgu": "science experiment discovery explained documentary" },
@@ -19,6 +21,7 @@
     { "kategori": "siyaset", "sorgu": "politics explained election government power documentary" },
     { "kategori": "tarih-olay", "sorgu": "historical event revolution turning point documentary explained" },
     { "kategori": "tarih-savas", "sorgu": "history battle siege tactics animated documentary" },
-    { "kategori": "uzay", "sorgu": "space astronomy mission discovery documentary explained" }
+    { "kategori": "uzay", "sorgu": "space astronomy mission discovery documentary explained" },
+    { "kategori": "icatlar", "sorgu": "how an invention came to be inventor failed attempts breakthrough documentary explained" }
   ]
 }

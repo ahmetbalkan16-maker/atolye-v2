@@ -37,6 +37,8 @@ const konular: ReadonlyArray<{ kategori: string; konu: string; donem: string }> 
   { kategori: "bilim", konu: "Çernobil", donem: "1986" },
   { kategori: "uzay", konu: "Apollo 13", donem: "1970" },
   { kategori: "uzay", konu: "Voyager", donem: "1977" },
+  { kategori: "icatlar", konu: "Ampulün icadı", donem: "1879" },
+  { kategori: "icatlar", konu: "Matbaa", donem: "1450" },
 ];
 
 async function main(): Promise<void> {

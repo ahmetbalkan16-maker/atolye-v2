@@ -1,0 +1,109 @@
+{
+  "$schema": "../tarif.schema.json",
+  "id": "icatlar",
+  "tanim": "İcatlar tarihi: bir buluşun nasıl ortaya çıktığı — önceki sorun, mucidin denemeleri ve başarısızlıkları, dönüm anı, rakipler ve patent kavgaları, gündelik hayatın değişimi. Nesnenin kendisi ya da ilk çalıştığı anla açılır.",
+  "ornekKonular": ["matbaa", "ampulün icadı", "telefonu kim icat etti"],
+  "tanimaIpuclari": [
+    "icat*", "icad*", "mucit*", "buluş", "patent*", "matbaa", "telefon", "ampul", "buhar makinesi",
+    "uçağın icadı", "transistör", "telgraf", "daktilo", "fotoğraf makinesi", "dikiş makinesi", "pil", "prototip"
+  ],
+  "keywordsEn": [
+    "invention", "inventors", "the inventor", "an inventor", "invented", "inventing", "patent*", "printing press", "telephone", "light bulb", "lightbulb",
+    "steam engine", "telegraph", "typewriter", "transistor", "phonograph", "sewing machine", "airplane",
+    "first flight", "prototype", "who invented", "how it was invented", "wright brothers", "edison"
+  ],
+  "adRisk": {"default":"safe","caution":"İcat tarihi tam reklam alır; silah ve savaş icatları (barut, dinamit, makineli tüfek) yalnız icadın kendisi ve dünyayı nasıl değiştirdiği üzerinden anlatılır, zarar gören insanlar ya da grafik ayrıntı gösterilmez."},
+  "acilis": {
+    "tur": "ikon-resim",
+    "ilkSatirMin": 1,
+    "aciklama": "İlk karede icadın kendisi ya da ilk çalıştığı an: gerçek nesne, patent çizimi ya da müze fotoğrafı. Soru, bu nesnenin nasıl ortaya çıktığını merak ettirsin. Harita yok.",
+    "video": "İcadı ya da ilk çalıştığı anı önce göster, ardından bunun nasıl mümkün olduğunu merak ettir. Başlığı ilk cümlede tekrarlama; ilk cümle icadın öncesindeki somut sorunu ya da mucidin göze aldığı bahsi kurarken ilk kare gerçek nesneyi, patent çizimini ya da müze fotoğrafını gösterir. Mucidin hayat hikâyesini, denemeleri ve rakipleri sonra anlat; genel atölye ya da fabrika görüntüsüyle başlama.",
+    "shorts": "Anlatıcı ilk satırda soru başlığını kelimesi kelimesine okur; hemen sonraki satır icadın öncesindeki somut sorunu ya da mucidin riske attığı şeyi kurar. İlk karede gerçek nesne, patent çizimi ya da müze fotoğrafı görünür; ilk 3 saniyede yakınlaşma, kesme ya da nesnede anlamlı bir hareket olsun. Cihazın ilk kez çalıştığı an ya da kritik başarısızlık en geç 8. saniyede gösterilir; mucidin geçmişi sonra gelir, harita ve genel atölye stok görüntüsü yok."
+  },
+  "sahneTarifi": "İcadın kendisiyle ya da ilk çalıştığı anla açılır; atölye sahnesi + denemeler zaman çizgisi + maliyet ya da hız karşılaştırması. Sürenin ~%55'i karakterli sahneler (atölye, laboratuvar, patent ofisi, mahkeme salonu), ~%30'u dönem fotoğrafı, patent çizimi ve müze nesnesi, ~%15'i bilgi kartı (denemeler zaman çizgisi, fiyat ya da hız grafiği, ölçek karşılaştırma, sayaç). Harita açılmaz. 'Çalıştı!' anı şakadan önce gelir.",
+  "humorDose": "medium",
+  "structures": [
+    {
+      "name": "problem-attempts-breakthrough",
+      "tr": "1) Kanca: icadın kendisi ya da ilk çalıştığı an ve soru. 2) Öncesindeki sorun sahnesi: insanlar o işi icattan önce nasıl yapıyordu, neden zordu; bir 'sayac' kartı bir rakamı (süre, fiyat, emek) gösterir. 3) Mucidin atölyesi: karakterine uygun bir huy ve ilk deneme. 4) Başarısızlıklar: her biri küçük bir sahne ve kendi espirisi; bir 'chart' kartı denemelerin zaman çizgisini ya da her denemenin sonucunu gösterir. 5) Dönüm anı: 'çalıştı' önce, espri sonra. 6) Rakipler ve patent: kim önce başvurdu, mahkeme ya da ofis sahnesi. 7) Dünya nasıl değişti: dönem fotoğrafı ve 'scale' ya da 'sayac' kartı (öncesi ve sonrası). 8) Kapanış.",
+      "en": "1) Hook: the invention itself or the moment it first worked, and the question. 2) The problem-before scene: how people did that job before the invention and why it was hard; a 'sayac' card shows one number (a time, a price, an effort). 3) The inventor's workshop: a quirk that fits the character, and the first attempt. 4) The failures: each a small scene with its own joke; a 'chart' card shows the timeline of the attempts or the result of each. 5) The breakthrough: the 'it worked' moment first, the joke after. 6) The rivals and the patent: who filed first, a courtroom or office scene. 7) How the world changed: a period photograph and a 'scale' or 'sayac' card (before and after). 8) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":10,"mekan":"…the invention itself or its first working moment…","gorseller":[{"satir":0,"en":"…patent drawing or museum photo…"}]},
+        {"id":"s2-sorun","sure_hedef":16,"mekan":"…how the job was done before…","bilgi_kartlari":[{"tur":"sayac","satir":1}]},
+        {"id":"s3-atolye","sure_hedef":14,"mekan":"…the inventor's workshop and the first attempt…"},
+        {"id":"s4-basarisizlik","sure_hedef":22,"mekan":"…the failed attempts, one short scene each…","bilgi_kartlari":[{"tur":"chart","satir":2}]},
+        {"id":"s5-calisti","sure_hedef":16,"mekan":"…the moment it worked…","gorseller":[{"satir":1,"en":"…the working prototype…"}]},
+        {"id":"s6-patent","sure_hedef":16,"mekan":"…the rivals and the patent office or court…"},
+        {"id":"s7-degisen","sure_hedef":12,"mekan":"…how daily life changed…","bilgi_kartlari":[{"tur":"scale","satir":1}]},
+        {"id":"s8-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    },
+    {
+      "name": "race-for-the-patent",
+      "tr": "Hikâye rakiplerin yarışı olarak ilerler. 1) Kanca: icadın ilk çalıştığı an ve 'Bunu kim önce yaptı?' sorusu. 2) Birinci mucit: sorun, atölye ve ilk büyük başarısızlık. 3) İkinci mucit: aynı soruna başka bir yol, kendi huyu; bir 'liste' kartı iki adayın denediklerini yan yana sıralar. 4) Yarışın sıkıştığı an: başvuru günü, aynı gün ofise giden iki kişi; bir 'sayac' kartı saati ya da günü sayar. 5) Mahkeme ya da ofis sahnesi: karar ve dürüst bir not (kim ne kadar haklıydı). 6) 'chart' kartı: icat sonrası fiyat ya da yayılma eğrisi. 7) Sonra ne oldu: dönem fotoğrafı. 8) Kapanış.",
+      "en": "The story runs as a race between rivals. 1) Hook: the moment it first worked, and the question 'Who did it first?'. 2) The first inventor: the problem, the workshop and the first big failure. 3) The second inventor: another road to the same problem, with their own quirk; a 'liste' card sets what the two tried side by side. 4) The squeeze: the day of the filing, two people reaching the office on the same day; a 'sayac' card counts the hour or the day. 5) The courtroom or office scene: the ruling and an honest note on who was how right. 6) A 'chart' card: the price or the spread after the invention. 7) What came next: a period photograph. 8) Close.",
+      "example": [
+        {"id":"s1-kanca","sure_hedef":8,"mekan":"…the first working moment…","gorseller":[{"satir":0,"en":"…patent drawing or museum photo…"}]},
+        {"id":"s2-birinci","sure_hedef":16,"mekan":"…the first inventor and the first failure…"},
+        {"id":"s3-ikinci","sure_hedef":16,"mekan":"…the second inventor, another road…","bilgi_kartlari":[{"tur":"liste","satir":1}]},
+        {"id":"s4-basvuru","sure_hedef":16,"mekan":"…the day of the filing…","bilgi_kartlari":[{"tur":"sayac","satir":2}]},
+        {"id":"s5-karar","sure_hedef":16,"mekan":"…the courtroom or the patent office…"},
+        {"id":"s6-yayilma","sure_hedef":14,"mekan":"…the spread after the invention…","bilgi_kartlari":[{"tur":"chart","satir":1}],"gorseller":[{"satir":0,"en":"…period photo…"}]},
+        {"id":"s7-sonra","sure_hedef":12,"mekan":"…what came next…"},
+        {"id":"s8-kapanis","sure_hedef":8,"mekan":"…the last quip…"}
+      ]
+    }
+  ],
+  "en": {
+    "opening": {
+      "summary": "In the first frame, the invention itself or the moment it first worked: the real object, a patent drawing or a museum photograph. The question makes the viewer wonder how it came to be. No map.",
+      "video": "Show the invention or the moment it first worked, then make the viewer wonder how that was possible. Do not repeat the title in the first sentence; the first sentence sets up the concrete problem before the invention or the bet the inventor took while the first frame shows the real object, the patent drawing or the museum photograph. Tell the inventor's life, the attempts and the rivals afterwards; do not open with generic workshop or factory footage.",
+      "shorts": "The narrator reads the question title word for word as the first line; the line right after it sets up the concrete problem before the invention or what the inventor put at risk. The real object, a patent drawing or a museum photograph is in the first frame; within 3 seconds a push-in, a cut or a meaningful movement in the object happens. The moment the device first worked, or the critical failure, shows by 8 seconds at the latest; the inventor's background comes later; no map and no generic stock workshop footage."
+    },
+    "sceneRecipe": "Opens on the invention itself or the moment it first worked; a workshop scene plus a timeline of attempts plus a cost or speed comparison. About 55% character scenes (a workshop, a laboratory, a patent office, a courtroom), about 30% period photographs, patent drawings and museum objects, about 15% info cards (a timeline of the attempts, a price or speed chart, a scale comparison, a counter). No map scene. The 'it worked' moment comes before the joke.",
+    "imageSourceNote": "Patent drawings, museum archives and period photographs of the invention and its inventor (Wikimedia Commons, the Library of Congress); the real object first, never a generic gear-and-lightbulb stock image.",
+    "toneNote": "Wonder first — the 'it worked' moment lands before the joke; then affectionate humour about the inventors' stubbornness, rivalries and failed prototypes. Credit every inventor fairly, and never joke about those who were hurt by a machine or a failure."
+  },
+  "harita": { "kullan": "hayir", "birliklerZorunlu": false, "ilkHamleMaxSn": null },
+  "gorsel": { "kaynakOnceligi": ["donem-foto", "cizim", "arsiv-foto", "gazete"], "taninirlik": true, "gorselKaynakNotu": "İcatlar: patent çizimi, müze arşivi ve dönem fotoğrafı (Wikimedia Commons, Library of Congress), icat haberi için 1928 öncesi gazete sayfası; gerçek nesne önce" },
+  "kartlar": ["chart", "scale", "sayac", "liste"],
+  "gecisler": ["kes", "cozul"],
+  "muzikRuhHali": "historical",
+  "kapakStili": "sorgu-baslikli",
+  "kaliteOlcutleri": {
+    "ilkDonus": "ilk çalıştığı an",
+    "tempo": {},
+    "savasKontrolleri": false,
+    "acilisHaritaZorunlu": false,
+    "firstTurn": { "kind":"first-working-moment","maxSeconds":8,"cardKinds":["sayac"],"pictureCounts":true,"cues":["work","first","patent","spark","prototype","fail","switch","flew","lit up","glow","ilk kez","ilk defa","calist","icat","icad","kivilcim","yandi","ucti"] }
+  },
+  "documentary": {
+    "structure": [
+      "Soğuk açılış: icadın kendisi ya da ilk çalıştığı an — nesne, patent çizimi, müze parçası — ve kaynaklı tek rakam.",
+      "Bağlam: kim, nerede, ne zaman; icattan önce o işi insanlar nasıl yapıyordu ve neden zordu.",
+      "Dönüm noktaları zaman sırasıyla, her biri tarihli: deneme, başarısızlık, dönüm anı, patent başvurusu, rakipler; her adımda defter, patent ya da mahkeme kaydı ve kaynağı.",
+      "Sonuç: icat gündelik hayatı nasıl değiştirdi; fiyat, hız ya da yayılma rakamıyla ve bugün nerede durduğuyla.",
+      "Kapanış sorusu: icadın payı hâlâ tartışılan tek soru."
+    ],
+    "evidenceLines": "Patent çizimleri, mucidin defter sayfaları, müze nesneleri ve dönem fotoğrafları kanıt satırlarını taşır; her tarih ve sayı birimi ve kaynağıyla (patent numarası, arşiv, yıl) söylenir, hız ve fiyat kartları yalnız gerçek değerleri gösterir; patent kavgalarında iki tarafın iddiası da kaynağıyla anlatılır.",
+    "reenactment": "Çizili kadro atölyedeki, patent ofisindeki ve mahkeme salonundaki insani anları oynar: ısrar, hata, şaşkınlık, rekabet; kaynakta olmayan konuşma sahnelenmiştir, mucide ait gerçek söz gibi sunulmaz.",
+    "en": {
+      "structure": [
+        "Cold open on the invention itself or the moment it first worked — the object, the patent drawing, the museum piece — with one sourced number.",
+        "Context: who, where, when; how people did that job before the invention and why it was hard.",
+        "Turning points in time order, each dated: the attempt, the failure, the breakthrough, the patent filing, the rivals; every step with its notebook, patent or court record and its source.",
+        "Consequence: how the invention changed daily life, with a price, a speed or a spread figure, and where it stands today.",
+        "Closing question: the one question about the inventor's share that is still argued."
+      ],
+      "evidenceLines": "Patent drawings, the inventor's notebook pages, museum objects and period photographs carry the evidence lines; every date and number is said with its unit and source (a patent number, an archive, a year), speed and price cards show only real values, and in a patent fight both sides' claims are told with their sources.",
+      "reenactment": "The drawn cast acts out the human moments in the workshop, the patent office and the courtroom: stubbornness, mistakes, surprise, rivalry; speech no source records is staged and never presented as the inventor's real words."
+    }
+  },
+  "cardBackdrop": "notebook",
+  "youtube": {
+    "tagHints": ["history of inventions","inventions that changed the world","how it was invented","inventors","history of technology","animated history","who invented it","famous inventors"],
+    "hashtags": ["#Inventions","#HistoryOfTechnology"],
+    "descriptionLine": "An animated documentary on how the inventions that changed daily life came to be: the failed attempts, the rivals and the breakthrough.",
+    "playlist": "Inventions That Changed the World — Animated History"
+  }
+}

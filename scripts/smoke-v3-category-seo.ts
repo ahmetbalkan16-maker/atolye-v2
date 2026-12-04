@@ -37,6 +37,7 @@ const PLAYLISTS: Record<string, string> = {
   siyaset: "Power & Politics — Animated Political History",
   bilim: "Discoveries — Animated History of Science",
   uzay: "Space Race & Beyond — Animated Space History",
+  icatlar: "Inventions That Changed the World — Animated History",
 };
 
 const episode = {

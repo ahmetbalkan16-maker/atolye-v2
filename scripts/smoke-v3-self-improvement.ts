@@ -147,7 +147,7 @@ async function main() {
     assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[1]);
     assert.equal(state.lastVideoId, "abc123");
     for (let i = 1; i < STUDY_CATEGORY_ORDER.length; i++) state = settleCategoryStudy({ ...state, nextIndex: i }, { success: true, videoId: `video${i}`, now: T0 + i * H });
-    assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[0], "the order wraps after all six categories");
+    assert.equal(nextStudyCategory(state), STUDY_CATEGORY_ORDER[0], "the order wraps after all the categories");
     await writeCategoryStudySchedule(root, state);
     assert.deepEqual(await readCategoryStudySchedule(root), state);
     const scheduleFile = path.join(root, "_kutuphane", "gelisim", "category-study.json");
