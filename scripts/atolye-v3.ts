@@ -1375,8 +1375,9 @@ async function main() {
         const takes = sfxLibraryFiles(sfxDir, c.id);
         const n = turn.get(c.id) ?? 0;
         turn.set(c.id, n + 1);
-        const file = periodSfx.get(c.id) ?? takes[n % Math.max(1, takes.length)];
-        return file ? [{ ...c, file }] : [];
+        const designed = periodSfx.get(c.id);
+        const file = designed ?? takes[n % Math.max(1, takes.length)];
+        return file ? [{ ...c, file, ...(designed ? { donem: true as const } : {}) }] : [];
       });
       // The battle behind the narration, fought with the weapons of its age: swords, muskets and cannon, or rifles,
       // machine guns and shells; cries and a distant roar while the tokens fight (owner, 26 Oct 2026).
