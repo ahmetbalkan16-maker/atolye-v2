@@ -24,7 +24,7 @@ export interface LineToAnalyze {
 export type LineSync = Pick<LineAudio, "visemes" | "words" | "lipSync">;
 
 type Cue = { readonly t: number; readonly v: V3Viseme };
-type Word = { readonly text: string; readonly start: number; readonly end: number };
+export type Word = { readonly text: string; readonly start: number; readonly end: number };
 
 const VISEMES = new Set<V3Viseme>(["A", "B", "C", "D", "E", "F", "G", "H", "X"]);
 
@@ -125,6 +125,43 @@ async function sha(file: string): Promise<string> {
   return createHash("sha256").update(await fs.readFile(file)).digest("hex").slice(0, 24);
 }
 
+/** whisper.cpp over `<stage>/<k>-16k.wav` files, one run per language; a failed run leaves its lines out of the map. */
+async function whisperStaged(paths: V3Paths, stage: string, items: readonly { readonly k: string; readonly language: LipSyncLanguage }[], onFail: (message: string) => void): Promise<Map<string, Word[]>> {
+  const heard = new Map<string, Word[]>();
+  for (const language of ["tr", "en"] as const) {
+    const batch = items.filter((x) => x.language === language);
+    if (batch.length === 0) continue;
+    const args = ["-m", paths.whisperModel, "-l", language, "-ml", "1", "-sow", "-oj", "-np", ...batch.flatMap((x) => ["-f", path.join(stage, `${x.k}-16k.wav`)])];
+    try {
+      await runChecked(paths.whisperExe, args, { timeoutMs: 15 * 60_000 });
+      for (const x of batch) {
+        const file = path.join(stage, `${x.k}-16k.wav.json`);
+        heard.set(x.k, existsSync(file) ? parseWhisperWords(JSON.parse(await fs.readFile(file, "utf8"))) : []);
+      }
+    } catch (e) {
+      onFail((e as Error).message.slice(0, 200));
+    }
+  }
+  return heard;
+}
+
+/**
+ * What whisper hears in each line (no Rhubarb, no cache): the voicing step listens for speech the script does not have
+ * (ExtraSpeech). `undefined` for a line whisper could not hear.
+ */
+export async function hearLines(paths: V3Paths, lines: readonly { readonly wav: string; readonly language: LipSyncLanguage }[], log: (s: string) => void = () => {}): Promise<(Word[] | undefined)[]> {
+  const stage = path.join(paths.asciiTemp, `dinle-${process.pid}-${Date.now()}`);
+  await fs.mkdir(stage, { recursive: true });
+  try {
+    const items = lines.map((l, i) => ({ k: String(i), language: l.language }));
+    for (const [i, l] of lines.entries()) await runChecked(paths.ffmpeg, ["-v", "error", "-y", "-i", l.wav, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", path.join(stage, `${i}-16k.wav`)]);
+    const heard = await whisperStaged(paths, stage, items, (m) => log(`whisper dinleyemedi: ${m}`));
+    return items.map((x) => heard.get(x.k));
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
+  }
+}
+
 /** Analyses lines in one batch (whisper loads its model once); results are cached by audio hash and text. */
 export async function analyzeLines(paths: V3Paths, lines: readonly LineToAnalyze[], log: (s: string) => void = () => {}): Promise<LineSync[]> {
   const cacheDir = path.join(paths.workRoot, "_onbellek", "lipsync");
@@ -144,21 +181,7 @@ export async function analyzeLines(paths: V3Paths, lines: readonly LineToAnalyze
   }
 
   // Word timings: one whisper run per language.
-  const heard = new Map<string, Word[]>();
-  for (const language of ["tr", "en"] as const) {
-    const batch = todo.filter((x) => x.l.language === language);
-    if (batch.length === 0) continue;
-    const args = ["-m", paths.whisperModel, "-l", language, "-ml", "1", "-sow", "-oj", "-np", ...batch.flatMap((x) => ["-f", path.join(stage, `${x.k}-16k.wav`)])];
-    try {
-      await runChecked(paths.whisperExe, args, { timeoutMs: 15 * 60_000 });
-      for (const x of batch) {
-        const file = path.join(stage, `${x.k}-16k.wav.json`);
-        heard.set(x.k, existsSync(file) ? parseWhisperWords(JSON.parse(await fs.readFile(file, "utf8"))) : []);
-      }
-    } catch (e) {
-      log(`whisper başarısız, kelimeler orantılı dağıtılacak: ${(e as Error).message.slice(0, 200)}`);
-    }
-  }
+  const heard = await whisperStaged(paths, stage, todo.map((x) => ({ k: x.k, language: x.l.language })), (m) => log(`whisper başarısız, kelimeler orantılı dağıtılacak: ${m}`));
 
   for (const { l, i, k } of todo) {
     const wav = readWavPcm16(await fs.readFile(l.wav));
