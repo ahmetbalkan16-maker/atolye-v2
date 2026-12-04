@@ -17,7 +17,7 @@ import { previewUrls } from "../src/lib/v3/backgrounds/CommonsProvider";
 import { cpuThrottled, healthLine, healthVerdict, waitForPcHealth } from "../src/lib/v3/util/PcHealth";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { CostumePackError, costumesRoot, loadAccessories, svgBody } from "../src/lib/v3/costumes/CostumePackLoader";
-import { autoSlots, autoTransition, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
+import { autoSlots, autoTransition, keepScreenSides, placeScene, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
 import { blankOpening, cameraChangeFrames, MAP_PULSE_S, MAP_PULSE_ZOOM, mapPulse, OPENING_CHANGE_S, OPENING_TEMPO_S, openingBeats, openingTempoGaps, pictureChangeFrames } from "../src/lib/v3/director/Director";
 import { MAP_STAGE_TALL, mapStageFor, outputFrame } from "../src/lib/v3/render/Format";
 import type { Episode, EpisodeScene, MapUnits, SceneMap } from "../src/lib/v3/episode/EpisodeTypes";
@@ -64,7 +64,7 @@ import { narrateMoves, NEXT_MOVE_S, unitWords, wordStem } from "../src/lib/v3/ma
 import { portraitRetry } from "../src/lib/v3/faces/LikenessDesigner";
 import { V3Budget } from "../src/lib/v3/script/V3Budget";
 import { chiefOnPart, colourName, historianOnPart, lessonBlock, qualifyParts, reviewCostumes } from "../src/lib/v3/wardrobe/WardrobeBrain";
-import { buildTimeline, DEFAULT_TIMELINE, fitTimeline, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
+import { buildTimeline, DEFAULT_TIMELINE, edgeSilence, fitTimeline, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
 import { normalizeForSpeech, numberToTurkish, ordinalTurkish } from "../src/lib/v3/tts/TurkishText";
 import { closeWaterFor } from "../src/lib/v3/maps/MapGround";
 
@@ -312,6 +312,19 @@ async function main() {
     assert.ok(Math.abs(fitTimeline(ep, long, DEFAULT_TIMELINE, 57).duration - 57) < 1e-6, "tightened to the ceiling");
     assert.ok(Math.abs(fitTimeline(ep, long, DEFAULT_TIMELINE, 56.2).duration - (56 + 1.59 * MIN_PAUSE_SHARE)) < 1e-6, "never tighter than the floor");
     assert.deepEqual(fitTimeline(ep, long, DEFAULT_TIMELINE, 60), loose, "in time: unchanged");
+    // Comic timing (Mizah brain, 4 Dec 2026): a punchline gets a heard pause of punchlineBeatS, measured on the words.
+    {
+      const said = (duration: number, lead: number, tail: number): LineAudio => ({ ...fakeAudio(duration), words: [{ text: "so", start: lead, end: lead + 0.3 }, { text: "what", start: duration - tail - 0.3, end: duration - tail }] });
+      const joke = { ...ep, sahneler: [{ ...ep.sahneler[0]!, duygu: "komik" as const, satirlar: ep.sahneler[0]!.satirlar.slice(0, 2).map((l, i) => (i === 1 ? { ...l, balon: "Oops." } : { ...l, balon: undefined })) }] };
+      const gapOf = (tl: ReturnType<typeof buildTimeline>) => tl.lines[1]!.start - tl.lines[0]!.end;
+      const usual = joke.sahneler[0]!.satirlar[0]!.karakter === joke.sahneler[0]!.satirlar[1]!.karakter ? DEFAULT_TIMELINE.sameSpeakerGap : DEFAULT_TIMELINE.replyGap;
+      assert.ok(Math.abs(gapOf(buildTimeline(joke, [[said(2, 0.05, 0.05), said(1.5, 0.05, 0.1)]])) - (0.55 - 0.1)) < 1e-9, "tight takes: the gap opens to the beat");
+      assert.ok(Math.abs(gapOf(buildTimeline(joke, [[said(2, 0.05, 0.4), said(1.5, 0.3, 0.1)]])) - usual) < 1e-9, "takes already breathing: the usual gap");
+      assert.ok(Math.abs(gapOf(buildTimeline(joke, [[said(2, 0.05, 0.05), said(1.5, 0.05, 0.1)]], { ...DEFAULT_TIMELINE, punchlineBeatS: 0 })) - usual) < 1e-9, "beat off: unchanged");
+      const plainScene = { ...joke, sahneler: [{ ...joke.sahneler[0]!, duygu: "gerilim" as const }] };
+      assert.ok(Math.abs(gapOf(buildTimeline(plainScene, [[said(2, 0.05, 0.05), said(1.5, 0.05, 0.1)]])) - usual) < 1e-9, "not a comic scene: unchanged");
+      assert.deepEqual(edgeSilence(fakeAudio(2)), { lead: 0, tail: 0 }, "no word timings: nothing measured");
+    }
     // A long video is fitted under the top of its ±10% band too (14 Nov 2026): a Short under its ordered length.
     assert.deepEqual([lengthTopS(180), lengthTopS(1200)], [180, 1320]);
     assert.ok(lengthOk(lengthTopS(1200) - 0.5, 1200) && !lengthOk(lengthTopS(1200) + 0.5, 1200) && lengthOk(lengthTopS(180) - 0.5, 180));
@@ -3570,6 +3583,28 @@ async function main() {
     assert.equal(autoTransition(sc("merak", "İSTANBUL  Sarayı"), sc("merak", "istanbul sarayı ")), "cozul");
     assert.equal(autoTransition(sc("merak", "Kosovo", true), sc("merak", "Balkanlar", true)), "cozul");
     assert.equal(autoTransition(sc("merak", "Roma"), sc("merak", "Rubicon")), "kaydir");
+
+    // Continuity across a cut (180-degree rule): the next scene in the same place, unblocked, keeps the shared characters
+    // on the sides they ended on — mirrored, facings turned — and the writer's own blocking is never touched.
+    const talk = (ids: string[]) => ({ id: "s2", satirlar: ids.map((karakter) => ({ karakter, metin: "…", duygu: "notr" })) }) as unknown as EpisodeScene;
+    const ended = new Map([["caesar", { x: 0.73, facing: "left" as const }], ["brutus", { x: 0.27, facing: "right" as const }]]);
+    const swapped = placeScene(talk(["caesar", "brutus"]), new Set(["caesar", "brutus"]));
+    assert.ok(swapped.get("caesar")!.x < swapped.get("brutus")!.x, "without the rule Caesar speaks first and stands left: the pair swapped sides");
+    assert.equal(keepScreenSides(ended, swapped, {}), true);
+    assert.ok(swapped.get("caesar")!.x > 0.5 && swapped.get("brutus")!.x < 0.5, JSON.stringify([...swapped]));
+    assert.equal(swapped.get("caesar")!.facing, "left");
+    assert.equal(swapped.get("brutus")!.facing, "right");
+    const kept = placeScene(talk(["brutus", "caesar"]), new Set(["caesar", "brutus"]));
+    const before = JSON.stringify([...kept]);
+    assert.equal(keepScreenSides(ended, kept, {}), false, "already in order: unchanged");
+    assert.equal(JSON.stringify([...kept]), before);
+    const blocked = { sahne_duzeni: [{ karakter: "caesar", x: 0.3 }] } as unknown as EpisodeScene;
+    const own = placeScene({ ...talk(["caesar", "brutus"]), ...blocked }, new Set(["caesar", "brutus"]));
+    assert.equal(keepScreenSides(ended, own, blocked), false, "the writer's blocking wins");
+    assert.equal(own.get("caesar")!.x, 0.3);
+    assert.equal(keepScreenSides(undefined, placeScene(talk(["caesar"]), new Set(["caesar"])), {}), false, "no last scene: nothing to keep");
+    const lone = placeScene(talk(["caesar"]), new Set(["caesar"]));
+    assert.equal(keepScreenSides(ended, lone, {}), false, "a lone centred figure is on neither side to swap from");
 
     // The map camera: a key that comes while the camera is still moving turns it from where it is, never jumps back to
     // the last key (the move restarted from the previous target).

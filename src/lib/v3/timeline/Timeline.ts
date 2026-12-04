@@ -45,11 +45,39 @@ export interface TimelineOptions {
   readonly sameSpeakerGap: number;
   /** Title cover before the first scene, seconds (the owner's opening cover; 0 = none). */
   readonly introS?: number;
+  /** The least pause a listener hears before a punchline, measured on the words (see punchlineGap; 0/absent = off). */
+  readonly punchlineBeatS?: number;
 }
 
-export const DEFAULT_TIMELINE: TimelineOptions = { sceneLead: 0.3, sceneTail: 0.45, replyGap: 0.28, sameSpeakerGap: 0.16 };
+export const DEFAULT_TIMELINE: TimelineOptions = { sceneLead: 0.3, sceneTail: 0.45, replyGap: 0.28, sameSpeakerGap: 0.16, punchlineBeatS: 0.55 };
 
-/** Lays every line end to end with natural 150–400 ms gaps. `audio[s][l]` is scene s, line l. */
+/**
+ * Quiet inside a take before its first word and after its last one (whisper's word timings; none known = 0). The gap
+ * between two takes is not what a listener hears: each take keeps its own breath at both ends.
+ */
+export function edgeSilence(a: LineAudio): { readonly lead: number; readonly tail: number } {
+  const first = a.words[0];
+  const last = a.words[a.words.length - 1];
+  if (!first || !last) return { lead: 0, tail: 0 };
+  const clamp = (s: number) => Math.min(Math.max(0, s), a.duration);
+  return { lead: clamp(first.start), tail: clamp(a.duration - last.end) };
+}
+
+/**
+ * The gap to leave before a punchline so the heard pause (the previous take's tail + the gap + this take's lead) is at
+ * least `beatS` (Mizah brain's proposal, owner-approved 4 Dec 2026: measure the phonetic pauses for comic timing — a
+ * joke landing straight on the setup's last word falls flat). Never shorter than the usual `gap`.
+ */
+export function punchlineGap(prev: LineAudio, next: LineAudio, gap: number, beatS: number): number {
+  return Math.max(gap, beatS - edgeSilence(prev).tail - edgeSilence(next).lead);
+}
+
+/** A line the writer marked as a joke's punchline: its speech bubble in a comic scene. */
+function isPunchline(scene: Episode["sahneler"][number], line: Episode["sahneler"][number]["satirlar"][number]): boolean {
+  return scene.duygu === "komik" && Boolean(line.balon?.trim());
+}
+
+/** Lays every line end to end with natural 150–400 ms gaps (longer before a punchline). `audio[s][l]` is scene s, line l. */
 export function buildTimeline(episode: Episode, audio: readonly (readonly LineAudio[])[], opts: TimelineOptions = DEFAULT_TIMELINE): EpisodeTimeline {
   const lines: LineTiming[] = [];
   const scenes: SceneTiming[] = [];
@@ -62,7 +90,11 @@ export function buildTimeline(episode: Episode, audio: readonly (readonly LineAu
     scene.satirlar.forEach((line, li) => {
       const a = audio[si]?.[li];
       if (!a) throw new Error(`TIMELINE_AUDIO_MISSING: sahne ${scene.id} satır ${li}`);
-      if (prevSpeaker !== undefined) t += prevSpeaker === line.karakter ? opts.sameSpeakerGap : opts.replyGap;
+      if (prevSpeaker !== undefined) {
+        const gap = prevSpeaker === line.karakter ? opts.sameSpeakerGap : opts.replyGap;
+        const prev = audio[si]![li - 1]!;
+        t += opts.punchlineBeatS && isPunchline(scene, line) ? punchlineGap(prev, a, gap, opts.punchlineBeatS) : gap;
+      }
       lines.push({ ...a, sceneIndex: si, lineIndex: li, speaker: line.karakter, start: t, end: t + a.duration });
       t += a.duration;
       prevSpeaker = line.karakter;
@@ -89,5 +121,5 @@ export function fitTimeline(episode: Episode, audio: readonly (readonly LineAudi
   const pauses = timeline.duration - (timeline.intro ?? 0) - speech;
   if (pauses <= 0) return timeline;
   const k = Math.max(MIN_PAUSE_SHARE, 1 - (timeline.duration - maxS) / pauses);
-  return buildTimeline(episode, audio, { ...opts, sceneLead: opts.sceneLead * k, sceneTail: opts.sceneTail * k, replyGap: opts.replyGap * k, sameSpeakerGap: opts.sameSpeakerGap * k });
+  return buildTimeline(episode, audio, { ...opts, sceneLead: opts.sceneLead * k, sceneTail: opts.sceneTail * k, replyGap: opts.replyGap * k, sameSpeakerGap: opts.sameSpeakerGap * k, ...(opts.punchlineBeatS ? { punchlineBeatS: opts.punchlineBeatS * k } : {}) });
 }
