@@ -800,7 +800,7 @@ const drift = (i: number): V3Insert["kenBurns"] => (i % 2 === 0 ? { fromZoom: 1.
 /**
  * A scene's cutaways with its further pictures (`gorseller`) added, each over its line (owner, 23 Oct 2026, after DFT
  * Tarih): from just after the line starts until just after it ends, at most `maxS`. Cutaways never overlap — an earlier
- * one gives way when the next begins — and one under 1.2 s is dropped. Two closer than PICTURE_ABUT_S meet: the map or
+ * one gives way when the next begins — and each holds OPENING_HOLD_S (holdPictures). Two closer than PICTURE_ABUT_S meet: the map or
  * set between them showed for 3–7 frames, a flash (as insertWindows keeps back-to-back narrator lines on one picture).
  */
 export function withPictures(own: readonly V3Insert[], pictures: readonly SceneShotPicture[], lineAt: LineAt, local: (sec: number) => number, duration: number, fps: number, maxS: number, notBefore = 0): V3Insert[] {
@@ -815,7 +815,32 @@ export function withPictures(own: readonly V3Insert[], pictures: readonly SceneS
   });
   const all = [...own, ...extra].sort((a, b) => a.start - b.start).map((w) => ({ ...w }));
   for (let i = 0; i + 1 < all.length; i++) if (all[i + 1]!.start < all[i]!.end + Math.round(PICTURE_ABUT_S * fps)) all[i]!.end = all[i + 1]!.start;
-  return all.filter((w) => w.end - w.start >= Math.round(1.2 * fps));
+  return holdPictures(all, duration, fps);
+}
+
+/**
+ * Every cutaway holds at least OPENING_HOLD_S (the tulip Short, 4 Dec 2026: a 1.20 s picture at 51.9 s in s5-sonra —
+ * withPictures kept cutaways down to 1.2 s while the shot rule is 1.5 s): a shorter one grows over the set after it,
+ * up to the next picture (meeting it when less than PICTURE_ABUT_S would be left between them) or the scene's end.
+ * One with no room to grow is dropped; when it met the next picture, that picture starts in its place instead, so no
+ * shorter stretch of the set opens between the two.
+ */
+export function holdPictures(inserts: readonly V3Insert[], duration: number, fps: number): V3Insert[] {
+  const hold = Math.round(OPENING_HOLD_S * fps);
+  const out = inserts.map((w) => ({ ...w }));
+  for (let i = 0; i < out.length; i++) {
+    const w = out[i]!;
+    if (w.end - w.start >= hold) continue;
+    const next = out[i + 1];
+    const limit = Math.min(duration, next?.start ?? duration);
+    if (next && w.end === next.start && limit - w.start < hold) {
+      next.start = w.start;
+      w.end = w.start;
+      continue;
+    }
+    w.end = limit - (w.start + hold) < Math.round(PICTURE_ABUT_S * fps) ? limit : w.start + hold;
+  }
+  return out.filter((w) => w.end - w.start >= hold);
 }
 
 /** Two cutaways closer than this (seconds) meet: what lies between them would only flash. */
