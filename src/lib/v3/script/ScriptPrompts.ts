@@ -217,8 +217,42 @@ const RETENTION_BEATS: Readonly<Record<ScriptLanguage, string>> = {
 export const ANTAGONIST_HUMOUR_RULE =
   "A villain or tyrant may be menacing and absurd at once: play his grand, self-serious beliefs against the grim reality he causes, so the joke is always on his vanity or his logic — never on victims, suffering or death tolls — and every deed and quote stays historically exact, none invented for the laugh.";
 
+/**
+ * Humour follows the topic's tone (owner, 4 Dec 2026: humour must follow the topic, not be the same for every topic; a
+ * serious "ciddi" Short about the Iran war still joked on 27 Nov because the comedy rule went to every brief). "mizahi"
+ * keeps the studio's full comedy rule word for word; "epik" gets sparse, light humour with no quota; "ciddi" gets none.
+ * Every other line of the writer prompt that pushes a joke reads its flavour from here, so one switch covers them all.
+ */
+const HUMOUR_RULE_EN: Readonly<Record<EpisodeTone, string>> = {
+  mizahi: `Comedy in the spirit of the best animated history channels (write your own jokes, never borrow theirs): a deadpan
+   narrator with dry asides ("Now that's embarrassing."), historical figures who talk like modern people (casual,
+   petty, overconfident, bickering), absurd comparisons, understatement, running gags and callbacks — a punchline every
+   10–15 seconds, and the facts still exact. Clever and respectful; no slurs, no profanity, no insults.`,
+  epik: `Humour is sparse and light in this epic: at most an occasional dry aside or ironic understatement where it fits
+   naturally — no joke quota, no running gags, no callbacks — and never over a dramatic moment, a death or a victim. The
+   weight of the story leads; the facts stay exact. Clever and respectful; no slurs, no profanity, no insults.`,
+  ciddi: `This is a serious documentary: NO jokes, gags, punchlines, sarcasm or comic asides anywhere in the script. The
+   narrator is a restrained, respectful documentary voice. Characters may talk in plain, modern, everyday language, but
+   never for laughs. The facts stay exact; no slurs, no profanity, no insults.`,
+};
+const HUMOUR_RULE_TR: Readonly<Record<EpisodeTone, string>> = {
+  mizahi: "Her 20–40 saniyede bir espri ya da ters köşe. Mizah zekice ve saygılı; argo, küfür ve hakaret yok.",
+  epik: "Bu destansı anlatımda mizah seyrek ve hafiftir: yerine oturuyorsa en fazla ara sıra kuru bir yan cümle ya da ironik bir hafife alma — espri kotası, tekrar eden şaka ve geri dönüş şakası yok; dramatik bir anın, bir ölümün ya da bir kurbanın üstüne asla gelmez. Hikâyenin ağırlığı öne çıkar. Argo, küfür ve hakaret yok.",
+  ciddi: "Bu ciddi bir belgesel: senaryonun hiçbir yerinde espri, şaka, ters köşe, iğneleme ya da komik yan cümle YOK. Anlatıcı ölçülü, saygılı bir belgesel sesidir. Karakterler sade, günlük, modern bir dille konuşabilir ama asla güldürmek için değil. Argo, küfür ve hakaret yok.",
+};
+/** The closing invitation is warm and "witty" except in a serious script (the long rule 7 and the Short's last line). */
+function inviteTone(b: ScriptBrief, lang: ScriptLanguage): string {
+  if (b.ton === "ciddi") return lang === "tr" ? "sıcak ve içten" : "warm, sincere";
+  return lang === "tr" ? "sıcak ve esprili" : "warm, witty";
+}
+/** The writer's identity line: "funny but accurate" only for a "mizahi" brief. */
+function writerFlavour(b: ScriptBrief, lang: ScriptLanguage): string {
+  if (lang === "tr") return b.ton === "mizahi" ? "mizahi ama tarihsel olarak doğru" : b.ton === "epik" ? "destansı ve tarihsel olarak doğru" : "ciddi ve tarihsel olarak doğru";
+  return b.ton === "mizahi" ? "funny but historically accurate" : b.ton === "epik" ? "epic and historically accurate" : "serious and historically accurate";
+}
+
 const RULES: Readonly<Record<ScriptLanguage, (b: ScriptBrief, words: number) => string>> = {
-  tr: (b, words) => `Sen Atölye'nin baş senaristisin: kukla/çöp adam karakterlerle anlatılan, mizahi ama tarihsel olarak doğru Türkçe YouTube belgeselleri yazıyorsun.
+  tr: (b, words) => `Sen Atölye'nin baş senaristisin: kukla/çöp adam karakterlerle anlatılan, ${writerFlavour(b, "tr")} Türkçe YouTube belgeselleri yazıyorsun.
 
 GÖREV: Aşağıdaki konu için bölüm senaryosunu TEK bir JSON nesnesi olarak yaz. JSON dışında hiçbir şey yazma.
 
@@ -230,7 +264,7 @@ TON: ${b.ton}
 ANLATIM KURALLARI
 1. Kanca: ilk 10 saniyede bir soru, çatışma ya da şaşırtıcı bilgi; ilk 30 saniyede "bu videoda ne öğreneceksin" vaadi.
 ${isShortBrief(b) ? "" : RETENTION_BEATS.tr}2. Anlatıcı ile karakter diyaloğu karışık; sahnelerin en az %30'unda en az iki satır görünür karakterlere aittir.
-3. Her 20–40 saniyede bir espri ya da ters köşe. Mizah zekice ve saygılı; argo, küfür ve hakaret yok.
+3. ${HUMOUR_RULE_TR[b.ton]}
 4. Kısa cümleler: satır başına ortalama en fazla 14 kelime, hiçbir satır 22 kelimeyi geçmez (satır başına tek fikir); konuşma dili. Hikâye zamanı, açılış kancası ve tek bir köprü satırından ("Dört yıl önce…") sonra yalnız ileri akar; kartta yazan metin aynen konuşulmaz.
 5. Tarihsel doğruluk: anlatıcının her olgusal iddiası "kaynak" alanıyla kaynaklar listesine bağlanır. Tartışmalı bilgi
    "rivayet": true alır ve metinde "rivayete göre", "anlatılır" gibi bir ifade geçer. Karakterlerin uydurma diyalogları
@@ -238,9 +272,9 @@ ${isShortBrief(b) ? "" : RETENTION_BEATS.tr}2. Anlatıcı ile karakter diyaloğu
 6. Yaşayan kişiler saygılı bir karikatürdür; doğrulanmamış suçlama yok.
 7. Son sahnede bir sonraki videoya köprü cümlesi; EN SON satırı ANA KARAKTER (en çok konuşan görünür karakter, son
    sahnede sahnede) kendi üslubuyla söyler: izleyiciyi kanalımız Crowns & Doodles'a abone olmaya davet eden, konuya bağlı,
-   sıcak ve esprili bir cümle (en fazla 16 kelime).
+   ${inviteTone(b, "tr")} bir cümle (en fazla 16 kelime).
 8. YAPAY ZEKÂ KALIPLARI YOK: "tarihin akışını sonsuza dek değiştirdi", "bilmiyorlardı ki", "sahne hazırdı", "sevgili izleyici, bu hikaye bize … öğretiyor", "… bir kanıtıdır", "cesaret, fedakârlık ve direnç" gibi üç soyut isim. Bunun yerine somut yaz: kim, ne yaptı, nerede, hangi sayı ya da nesneyle.`,
-  en: (b, words) => `You are Atölye's head writer: funny but historically accurate American-English YouTube documentaries told with puppet/stick-figure characters.
+  en: (b, words) => `You are Atölye's head writer: ${writerFlavour(b, "en")} American-English YouTube documentaries told with puppet/stick-figure characters.
 
 TASK: Write the episode script for the topic below as ONE JSON object. Output nothing but the JSON. JSON keys stay exactly as in the shape below (they are Turkish); all text the viewer hears or sees ("metin", "balon", "baslik", card texts, the cast's "ad" and "rol") is natural American English, written for an American audience (explain who and where in a few words; no Turkish words they would not know, except names). Character names in their usual English form ("Mehmed II", "Constantine XI", "Halil Pasha").
 
@@ -253,22 +287,19 @@ STORYTELLING RULES
 1. Hook: a question, a conflict or a surprising fact within the first 10 seconds; a clear "what you'll learn" promise within 30 seconds.
 ${isShortBrief(b) ? "" : RETENTION_BEATS.en}2. Mix narrator and character dialogue; in at least 40% of scenes at least two lines belong to visible characters.
    Show, don't only tell: most narrator lines are acted out by the characters on screen (a gesture, a face, a sound
-   effect), and a character often answers the narrator's line with a short quip right after; now and then a character
-   talks back to the narrator.
-3. Comedy in the spirit of the best animated history channels (write your own jokes, never borrow theirs): a deadpan
-   narrator with dry asides ("Now that's embarrassing."), historical figures who talk like modern people (casual,
-   petty, overconfident, bickering), absurd comparisons, understatement, running gags and callbacks — a punchline every
-   10–15 seconds, and the facts still exact. Clever and respectful; no slurs, no profanity, no insults.
-   ${b.ton === "mizahi" ? `${ANTAGONIST_HUMOUR_RULE}\n   ` : ""}Keep it moving: scenes of 8–15 seconds, a new place, framing or visual gag every few seconds.
+   effect)${b.ton === "mizahi" ? `, and a character often answers the narrator's line with a short quip right after; now and then a character
+   talks back to the narrator.` : "; a character may answer the narrator's line in a few plain words."}
+3. ${HUMOUR_RULE_EN[b.ton]}
+   ${b.ton === "mizahi" ? `${ANTAGONIST_HUMOUR_RULE}\n   ` : ""}Keep it moving: scenes of 8–15 seconds, a new place, framing${b.ton === "mizahi" ? " or visual gag" : " or angle"} every few seconds.
 4. Short sentences: at most 14 words per line on average, never more than 22 (one idea per line); conversational. Story time only moves forward after the opening hook and one bridge line ("Four years earlier, …"); text typed on a card or map is never also said word for word.
 5. Accuracy: every factual narrator claim links to the source list through "kaynak". Disputed accounts get "rivayet": true
    and the line says so ("legend has it", "according to some sources"). Invented character dialogue gets "kurgu": true.
    NO invented sources, page numbers or quotations: leave out any citation you are not sure exists.
 6. Living people are drawn as respectful caricatures; no unverified accusations.
 7. The last scene bridges to the next video, and the VERY LAST line is spoken by the MAIN CHARACTER (the visible character
-   with the most lines, on stage in the last scene), in their own voice: a warm, witty invitation to subscribe to our
+   with the most lines, on stage in the last scene), in their own voice: a ${inviteTone(b, "en")} invitation to subscribe to our
    channel Crowns & Doodles, tied to the topic, at most 16 words.
-8. Sound: every scene has at least one "sfx" on a gag, a hit, an entrance or a punchline (see the allowed values).
+8. Sound: every scene has at least one "sfx" on ${b.ton === "mizahi" ? "a gag, a hit, an entrance or a punchline" : "a hit, an entrance or a turning point"} (see the allowed values).
 9. NO AI-SLOP PHRASES: never "not just X, but Y" / "it's not X, it's Y", "a testament to", "serves as a reminder", "delve into", "tapestry", "in the annals of history", "little did they know", "the stage was set", "a pivotal moment", "changed the course of history", "in a world where", "game-changer", "it is worth noting", "rich history", "echoes through history", "let's dive in", "but here's the thing", a closing "and that, dear viewer", a list of three abstract nouns ("courage, sacrifice and resilience"), or a pile of em dashes. Write the plain concrete version: who did what, where, with which number or object.`,
 };
 
@@ -405,14 +436,14 @@ YOUTUBE SHORTS — bu, telefonda akışta dik izlenen ${b.hedefSureSn} saniye ya
   da sayı vardır ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's Fleet?"). En çok
   izlenen soru kalıpları: bir şey nasıl oluştu ya da nasıl bu kadar hızlı büyüdü; bir şey neden OLMADI (X neden
   fethedilemedi); bir şey neden çöktü. EN İLK satır, anlatıcının bu soruyu kelimesi kelimesine söylemesidir — ilk sahnenin
-  üstünde; videonun başlığı da budur. Önünde selam, espri ya da başka cümle yok. Espri sonraki satırlara kalır.
+  üstünde; videonun başlığı da budur. Önünde selam, espri ya da başka cümle yok.${b.ton === "mizahi" ? " Espri sonraki satırlara kalır." : ""}
 ${shortOpeningVisualRule(b, "tr")}
 - Kancadan hemen sonraki satır izleyiciyi tutar: en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle, soruyu cevaplamadan doğrulanmış somut bir tehlike, çelişki ya da yaklaşan sonuç ekler ve içinde bir ad, sayı ya da net bir pay taşır (kim
   ne istiyor, ne ters gitmek üzere). Tarih, saat ya da "yer, tarih" ile AÇILMAZ — "yer_tarih" kartı nerede ve ne zaman
   olduğunu zaten gösteriyor; önemli bir tarih sonraki bir satıra girer. (Kanalın 45–56 sn'lik Short'larında izleyicinin
   yaklaşık yarısı tam bu satırda, 4–12. saniyede kaydırdı.) Bu satırı anlatıcı yerine ANA KARAKTER de rozetinden kendi
-  sesiyle söyleyebilir: kazanmak ya da kaybetmek üzere olduğu şeyi söyleyen kısa, somut bir replik (kanalın en iyi
-  Short'u, Caesar, "Twenty? I've seen farmhands go for more than that!" diye açıldı).
+  sesiyle söyleyebilir: kazanmak ya da kaybetmek üzere olduğu şeyi söyleyen kısa, somut bir replik${b.ton === "mizahi" ? ` (kanalın en iyi
+  Short'u, Caesar, "Twenty? I've seen farmhands go for more than that!" diye açıldı)` : ""}.
 - İlk anlamlı görsel olay ilk 3 sn içinde görünür; bu kamera hareketi, jest, birimin yerleşmesi ya da kategori kanıtının açığa çıkması olabilir. Gerçek olay/çatışma ise ilk 8 sn içinde başlar; kamera hareketini tek başına hamle sayma.
 ${shortStakesMotionRule(b, "tr")}
 - İlk hamleden önce geçmiş YOK: tehlike satırından hemen sonra ilk hamle ya da çatışma ekrandadır (en geç ~8. saniyede:
@@ -435,7 +466,7 @@ ${b.kisaZamanHaritasi ?? ""}${b.hedefSureSn >= SHORT_SHARES_FROM_S ? shortShares
 - Son, başa bağlanır: davetten hemen önceki satır sorunun cevabını tek cümlede, sorunun kendi sözleriyle söyler; video
   başa döndüğünde soru yeniden anlam kazanır.
 - EN SON satırı ANA KARAKTER (en çok konuşan görünür karakter, son sahnede) kendi üslubuyla söyler: izleyiciyi kanalımız
-  Crowns & Doodles'a abone olmaya davet eden, konuya bağlı, sıcak ve esprili bir cümle. Bu satır konuyla ilgili merak
+  Crowns & Doodles'a abone olmaya davet eden, konuya bağlı, ${inviteTone(b, "tr")} bir cümle. Bu satır konuyla ilgili merak
   uyandıran AÇIK bir soruyla başlar — hikâyenin bıraktığı, henüz cevaplanmamış bir soru (ne olacak, kim geri adım atacak,
   bu neyi değiştirdi); kaynak bankasında olmayan bir olay uydurmaz — sonra daveti söyler (toplam en fazla 20 kelime).
   Böylece Short soruyla açılır ve soruyla kapanır.`,
@@ -447,15 +478,14 @@ YOUTUBE SHORT — this is a YouTube Short of ${b.hedefSureSn} seconds or less, w
   with a name or a number in it ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's
   Fleet?"). The questions that draw most: how something was formed or grew so fast; why something did NOT happen (why
   wasn't X conquered); why something collapsed. The VERY FIRST line is the narrator saying exactly that question, word for
-  word, over the first scene; it is also the video's title. No greeting, no joke, nothing before it. The jokes come in
-  the lines after it.
+  word, over the first scene; it is also the video's title. No greeting, no joke, nothing before it.${b.ton === "mizahi" ? " The jokes come in\n  the lines after it." : ""}
 ${shortOpeningVisualRule(b, "en")}
 - The line right after the hook keeps the scroller: what is happening and what is at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words, adding a concrete, verified danger, contradiction or coming consequence with a name, number or clear stake, without answering the question
   (who wants what, what is about to go wrong). It NEVER opens on a date, a time or "place, date" — the "yer_tarih" card
   already shows where and when; a date that matters goes in a later line. (On our 45–56 s Shorts about half the viewers
   swiped away on exactly this line, between 4 and 12 seconds.) Instead of the narrator, the MAIN CHARACTER may say this
-  line from their badge, in their own voice: a short, concrete line of what they are about to win or lose (our best
-  Short, Caesar's, opened on "Twenty? I've seen farmhands go for more than that!").
+  line from their badge, in their own voice: a short, concrete line of what they are about to win or lose${b.ton === "mizahi" ? ` (our best
+  Short, Caesar's, opened on "Twenty? I've seen farmhands go for more than that!")` : ""}.
 - The first meaningful visual event appears within 3 s: camera movement, a gesture, a unit taking position or a category-specific detail being revealed. The actual event/clash starts within 8 s; camera movement alone is not an action.
 ${shortStakesMotionRule(b, "en")}
 - NO backstory before the first action: right after the stakes line the first action or clash is on screen (by about
@@ -479,7 +509,7 @@ ${b.kisaZamanHaritasi ?? ""}${b.hedefSureSn >= SHORT_SHARES_FROM_S ? shortShares
 - The end ties back to the start: the line just before the invitation answers the question in one sentence, in the
   question's own words, so when the Short starts over the question lands again.
 - The VERY LAST line is spoken by the MAIN CHARACTER (the visible character with the most lines, on stage in the last
-  scene), in their own voice: a warm, witty invitation to subscribe to our channel Crowns & Doodles, tied to the topic.
+  scene), in their own voice: a ${inviteTone(b, "en")} invitation to subscribe to our channel Crowns & Doodles, tied to the topic.
   The line OPENS with one intriguing, OPEN question about the topic — one the story leaves unanswered (what happens
   next, who backs down first, what it changed) and that invents no event outside the source bank — then gives the
   invitation, at most 20 words in all ("So who blinks first now? Subscribe to Crowns & Doodles and find out."). So the
@@ -555,12 +585,11 @@ CAST / KADRO
   in the wardrobe (the "gardirop" pack) for every later episode. Order only what the story needs (at most 8 per episode).
 
 SCREEN TEXT — there are NO subtitles. The only words on screen are title cards and the characters' floating speech:
-- "balon": on lines spoken by visible characters only — the words floating over the speaker's head: the punchline or
-  the key phrase of the line, 2–8 words, same language as the line, cut from its own words — never a new sentence or
+- "balon": on lines spoken by visible characters only — the words floating over the speaker's head: ${brief.ton === "mizahi" ? "the punchline or\n  the key phrase" : "the key phrase"} of the line, 2–8 words, same language as the line, cut from its own words — never a new sentence or
   another meaning: the viewer hears the line while reading it (end a shout with "!").
-  Give it to most character lines, always to the funny ones; never to the narrator.
+  Give it to most character lines, always to ${brief.ton === "mizahi" ? "the funny ones" : "the strongest ones"}; never to the narrator.
 - A "kelime" title card (one big word on black, e.g. "CRISIS", "BETRAYAL", "WRONG") two to four times per episode for an
-  emphasis beat or a punchline.
+  emphasis beat${brief.ton === "mizahi" ? " or a punchline" : ""}.
 
 ${sceneKindText(mapMode)}
 
@@ -649,7 +678,7 @@ sahne duygu: ${SCENE_MOODS.join(", ")}
 satir duygu: ${EMOTIONS.join(", ")}
 jest: ${GESTURES.join(", ")}
 hareket: ${MOVES.join(", ")}
-sfx (a sound at the start of the line — use them generously on gags, hits, entrances and punchlines, like the reference channel): ${SFX_IDS.map((id) => `${id} (${SFX_NOTES[id]})`).join(", ")}
+sfx (a sound at the start of the line — use them generously on ${brief.ton === "mizahi" ? "gags, hits, entrances and punchlines" : "hits, entrances and turning points"}, like the reference channel): ${SFX_IDS.map((id) => `${id} (${SFX_NOTES[id]})`).join(", ")}
 efekt: ${EFFECTS.join(", ")}
 oyun (on a narrator line in a character scene — SHOW what it tells: who on stage acts it out while it is said): [{"karakter": a visible cast id, "jest": …, "duygu": …, "efekt": …}], e.g. "The pirates laughed. Caesar laughed louder." → [{"karakter":"pirate","jest":"kutla","duygu":"mutlu"},{"karakter":"caesar","jest":"kutla","duygu":"mutlu","efekt":"parilti"}]
 gecis: ${TRANSITIONS.join(", ")}
@@ -696,10 +725,10 @@ ${previousJson}`;
  * One revision round: a script far from its spoken-word budget would not fill (or would overrun) the target;
  * `extra` carries further requirements the script missed (e.g. too little dialogue).
  */
-export function lengthPrompt(previousJson: string, words: number, target: number, extra: readonly string[] = []): string {
+export function lengthPrompt(previousJson: string, words: number, target: number, extra: readonly string[] = [], ton: EpisodeTone = "mizahi"): string {
   const verb = words < target ? "Expand" : words > target ? "Shorten" : "Keep";
   return `The JSON episode below has ${words} spoken words; the target is about ${target}. ${verb} it to about ${target} words by ${
-    words < target ? "adding lines (more dialogue between visible characters, one more joke) and, if needed, one scene" : "cutting or merging lines"
+    words < target ? `adding lines (more dialogue between visible characters, ${ton === "mizahi" ? "one more joke" : "one more concrete detail"}) and, if needed, one scene` : "cutting or merging lines"
   }. Keep every rule, id, source and the cast; keep the scenes' sure_hedef adding up to hedef_sure_sn.${extra.length ? `\nAlso fix:\n${extra.map((e) => `- ${e}`).join("\n")}` : ""}
 Return the complete JSON object and nothing else.
 

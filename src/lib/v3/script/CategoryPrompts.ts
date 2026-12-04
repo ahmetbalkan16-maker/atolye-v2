@@ -204,7 +204,8 @@ export function categoryStyleRules(brief: ScriptBrief): string {
         : `- ${transitions ? `Sahne "gecis": ${transitions} ağırlıklı. ` : ""}${recipe.muzikRuhHali ? `Sahne "muzik_ruh_hali" "${recipe.muzikRuhHali}" yönünde.` : ""}`.trimEnd(),
     );
   }
-  const dose = x.humorDose === "high" || x.humorDose === "medium" ? DOSE[lang][x.humorDose] : undefined;
+  // The recipe's humour dose is a "mizahi" brief's; a serious or epic one writes under ScriptPrompts' own tone rule (owner, 4 Dec 2026).
+  const dose = brief.ton === "mizahi" && (x.humorDose === "high" || x.humorDose === "medium") ? DOSE[lang][x.humorDose] : undefined;
   const toneNote = en ? twin?.toneNote : undefined;
   const heading = en ? `\n\nSCENE MIX AND TONE — ${recipe.id}` : `\n\nSAHNE KARIŞIMI VE TON — ${recipe.id}`;
   return `${heading}\n${lines.join("\n")}${dose ? `\n- ${dose}` : ""}${toneNote ? `\n- ${toneNote}` : ""}\n- ${RED_LINE[lang]}`;
