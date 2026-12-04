@@ -15,6 +15,7 @@ import { loadAyasAutonomousView } from "@/lib/brain/autonomy/AyasAutonomousView"
 
 import { loadAyasMicroBatchDevelopmentView } from "@/lib/brain/autonomy/AyasMicroBatchDevelopmentView";
 import { loadAyasGoalDevelopmentView } from "@/lib/brain/autonomy/AyasGoalDevelopmentView";
+import { goalDevelopmentForPage } from "@/lib/brain/ui/GoalDevelopmentPageView";
 import { loadAyasResearchEngineStatusView } from "@/lib/brain/autonomy/AyasResearchEngineStatusView";
 import { loadBrainSelfHealSnapshot } from "@/lib/brain/ui/BrainSelfHealConsoleSnapshot";
 import { loadAyasOwnerRecommendationsView } from "@/lib/brain/autonomy/AyasOwnerRecommendationsView";
@@ -65,7 +66,8 @@ export async function AyasConsolePage({ homepage = false, initialPanel = "chat" 
   // Owner-approval model — read-only, AYAS's own already-filtered recommendations. Fail-soft (its own loader never throws).
   const ownerRecommendations = loadAyasOwnerRecommendationsView();
   // Read-only goal + external-research state (M22.14). Fail-soft (its own loader never throws).
-  const goalDevelopment = loadAyasGoalDevelopmentView();
+  // Only the findings the panel shows go to the browser (all 500+ made every page ~2 MB heavier; GoalDevelopmentPageView).
+  const goalDevelopment = goalDevelopmentForPage(loadAyasGoalDevelopmentView());
   // Read-only research-engine (scheduler + source registry) status. Fail-soft (its own loader never throws).
   const researchEngineStatus = loadAyasResearchEngineStatusView();
   // Atölye V3's brains for the Gelişim Merkezi tab — read-only runtime files; the loader never throws.

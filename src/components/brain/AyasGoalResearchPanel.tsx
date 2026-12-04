@@ -5,7 +5,8 @@ import { AyasGraceAutoApprovalNotice } from "./AyasGraceAutoApprovalNotice";
 import { applyAyasUpdateTrialAction, createAndScheduleAyasGoalResearchAction, controlAyasGoalResearchAction, decideAyasModelTrialAction, decideAyasUpdateRadarAction, switchAyasModelAction } from "../../../app/brain/actions";
 import { refreshAyasResearchEngineStatus } from "../../../app/brain/observerActions";
 
-import type { AyasGoalDevelopmentView, AyasGoalDevelopmentEntry } from "@/lib/brain/autonomy/AyasGoalDevelopmentView";
+import type { AyasGoalDevelopmentEntry } from "@/lib/brain/autonomy/AyasGoalDevelopmentView";
+import { PAGE_RESEARCH_FINDINGS, type AyasGoalDevelopmentPageView } from "@/lib/brain/ui/GoalDevelopmentPageView";
 import type { AyasGoalStatus } from "@/lib/brain/autonomy/AyasGoalStore";
 import type { AyasExternalResearchFinding } from "@/lib/brain/autonomy/AyasExternalResearchStore";
 import type { AyasResearchEngineStatusView, AyasResearchEngineSourceView, AyasResearchEngineSourceStatus } from "@/lib/brain/autonomy/AyasResearchEngineStatusView";
@@ -703,7 +704,7 @@ function ResearchSourcesSection({ status }: { readonly status: AyasResearchEngin
   );
 }
 
-export function AyasGoalResearchPanel({ view, researchEngineStatus }: { readonly view: AyasGoalDevelopmentView; readonly researchEngineStatus?: AyasResearchEngineStatusView }) {
+export function AyasGoalResearchPanel({ view, researchEngineStatus }: { readonly view: AyasGoalDevelopmentPageView; readonly researchEngineStatus?: AyasResearchEngineStatusView }) {
   if (!view.connected) return <div className="bc-empty" role="alert"><strong>Hedefler ve Araştırma okunamadı</strong><p>{view.error || "Kalıcı durum deposuna ulaşılamıyor."}</p></div>;
   return (
     <section className="bc-dev" aria-label="AYAS Hedefler ve Araştırma" data-testid="ayas-goal-research-panel">
@@ -719,8 +720,8 @@ export function AyasGoalResearchPanel({ view, researchEngineStatus }: { readonly
           ? view.goals.filter((g) => g.status !== "COMPLETED" && g.status !== "CANCELLED").map((g) => <GoalCard key={g.goalId} goal={g} />)
           : <p className="bc-empty">Şu anda aktif bir hedef yok.</p>}
       </section>
-      <section className="bc-dev__section" aria-labelledby="ayas-research-findings"><h3 id="ayas-research-findings">Bugün Neler Araştırıldı? <span>{view.research.length}</span></h3>
-        {view.research.length ? view.research.slice(0, 20).map((f) => <ResearchFindingCard key={f.findingId} finding={f} />) : <p className="bc-empty">Henüz kaydedilmiş bir dış araştırma bulgusu yok.</p>}
+      <section className="bc-dev__section" aria-labelledby="ayas-research-findings"><h3 id="ayas-research-findings">Bugün Neler Araştırıldı? <span>{view.researchTotal ?? view.research.length}</span></h3>
+        {view.research.length ? view.research.slice(0, PAGE_RESEARCH_FINDINGS).map((f) => <ResearchFindingCard key={f.findingId} finding={f} />) : <p className="bc-empty">Henüz kaydedilmiş bir dış araştırma bulgusu yok.</p>}
       </section>
       {view.goals.some((g) => g.status === "COMPLETED" || g.status === "CANCELLED") ? (
         <section className="bc-dev__section" aria-labelledby="ayas-goals-history"><h3 id="ayas-goals-history">Geçmiş Hedefler <span>{view.goals.filter((g) => g.status === "COMPLETED" || g.status === "CANCELLED").length}</span></h3>

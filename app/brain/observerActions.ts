@@ -13,7 +13,8 @@
 import { loadAyasOwnerPreviewInboxView } from "@/lib/brain/autonomy/AyasOwnerExactPreviewInbox";
 import { type AyasApprovalInboxView } from "@/lib/brain/autonomy/AyasApprovalInboxView";
 import { loadAyasMicroBatchDevelopmentView, type AyasMicroBatchDevelopmentView } from "@/lib/brain/autonomy/AyasMicroBatchDevelopmentView";
-import { loadAyasGoalDevelopmentView, type AyasGoalDevelopmentView } from "@/lib/brain/autonomy/AyasGoalDevelopmentView";
+import { loadAyasGoalDevelopmentView } from "@/lib/brain/autonomy/AyasGoalDevelopmentView";
+import { goalDevelopmentForPage, type AyasGoalDevelopmentPageView } from "@/lib/brain/ui/GoalDevelopmentPageView";
 import { loadAyasResearchEngineStatusView, type AyasResearchEngineStatusView } from "@/lib/brain/autonomy/AyasResearchEngineStatusView";
 import { loadAyasOwnerRecommendationsView, type AyasOwnerRecommendationsView } from "@/lib/brain/autonomy/AyasOwnerRecommendationsView";
 import { reconcileAyasDevelopmentCenterFreshness } from "@/lib/brain/autonomy/AyasDevelopmentCenterReconciliation";
@@ -54,8 +55,8 @@ export async function refreshAyasMicroBatch(): Promise<AyasMicroBatchDevelopment
 // every other refresh in this file: no mutating authority module in this
 // file's import chain (AyasGoalStore/AyasExternalResearchStore expose no
 // execute/approve/gate method at all — see their own smoke tests).
-export async function refreshAyasGoalDevelopment(): Promise<AyasGoalDevelopmentView> {
-  return loadAyasGoalDevelopmentView();
+export async function refreshAyasGoalDevelopment(): Promise<AyasGoalDevelopmentPageView> {
+  return goalDevelopmentForPage(loadAyasGoalDevelopmentView());
 }
 
 // AYAS CONTINUOUS EXTERNAL INTELLIGENCE sprint, Part O — read-only research
