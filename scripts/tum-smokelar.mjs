@@ -8,7 +8,7 @@
 // ASCII junction (see AGENTS.md) and pass there. The 21 Oct 2026 scan: 625 suites, 586 PASS in parallel, all but one of
 // the rest environment or frozen; the one real regression (V3's budget importing the Stage 15K cost governor) was fixed.
 import { spawn } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const arg = (name, fallback) => {
@@ -35,11 +35,24 @@ const ENVIRONMENT = [
   [/Run next build first/, "needs a Next build of this checkout"],
   [/AYAS_STAGE9_REQUIRES_TEMP_ARCHIVE/, "needs the Stage 9 temp-archive harness"],
   [/OWNED_TEMP_PROJECT_REQUIRED/, "the forbidden live project is absent here (data/projects)"],
+  [/F16-A must exclude exactly the 28 transients \(fs 0 - digest 0\)/, "live project data exists only in the canonical repo"],
+  [/espeak: ASCII data dir is used in place/, "TEMP has Ü/İ in it: this espeak case needs an ASCII os.tmpdir(), the storage suites a non-junction one"],
 ];
 
-function run(file, timeoutMs) {
+/**
+ * The same checkout through the ASCII junction (D:\ÜRETİM → D:\URETIM, AGENTS.md): whisper, Piper and espeak cannot open
+ * a path with Ü/İ, so the STT, wake and local-provider suites fail here and pass there (4 Dec 2026: five suites were
+ * listed as real). Undefined when the checkout path has no such letters or the junction is missing.
+ */
+const asciiRepo = (() => {
+  const ascii = repo.replace(/ÜRETİM/g, "URETIM");
+  return ascii !== repo && existsSync(ascii) ? ascii : undefined;
+})();
+const asciiEnv = { ...process.env, TEMP: "D:/URETIM/private/temp", TMP: "D:/URETIM/private/temp" };
+
+function run(file, timeoutMs, cwd = repo, env = process.env) {
   return new Promise((resolve) => {
-    const child = spawn("npx.cmd", ["tsx", path.join("scripts", file)], { cwd: repo, env: process.env, shell: true, windowsHide: true });
+    const child = spawn("npx.cmd", ["tsx", path.join("scripts", file)], { cwd, env, shell: true, windowsHide: true });
     let text = "";
     const keep = (d) => {
       text += d.toString("utf8");
@@ -72,8 +85,11 @@ const final = [];
 for (const r of first) {
   if (r.status === "PASS") final.push({ ...r, kind: "PASS" });
   else {
-    const again = await run(r.file, 360_000);
+    // 15 minutes alone: on a quiet machine some suites take 4–6 minutes (4 Dec 2026: four timed out at 6).
+    const again = await run(r.file, 900_000);
     const why = ENVIRONMENT.find(([re]) => re.test(again.tail ?? ""));
+    const ascii = again.status !== "PASS" && !FROZEN_FAIL.has(r.file) && !why && asciiRepo ? await run(r.file, 900_000, asciiRepo, asciiEnv) : undefined;
+    const passesAscii = ascii?.status === "PASS";
     final.push(
       again.status === "PASS"
         ? { ...again, kind: "PASS_ALONE" }
@@ -81,7 +97,9 @@ for (const r of first) {
           ? { ...again, kind: "FROZEN", note: FROZEN_FAIL.get(r.file) }
           : why
             ? { ...again, kind: "ENVIRONMENT", note: why[1] }
-            : { ...again, kind: "REAL" },
+            : passesAscii
+              ? { ...again, kind: "ENVIRONMENT", note: `passes from the ASCII path ${asciiRepo} (whisper/Piper/espeak cannot open Ü/İ paths)` }
+            : { ...again, kind: "REAL", ...(ascii ? { asciiStatus: ascii.status, asciiTail: ascii.tail } : {}) },
     );
   }
 }

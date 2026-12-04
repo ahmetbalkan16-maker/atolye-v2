@@ -337,6 +337,63 @@ export async function decideProposal(workRoot: string, id: string, durum: "onayl
   return next;
 }
 
+/** The evidence gate's source label (ayasEvidenceGateForDevelopment): "AYAS kanıt filtresi · <brain>". */
+export const BRAIN_PROPOSAL_SOURCE_PREFIX = "AYAS kanıt filtresi";
+
+/** Grace period: the same switch and default as the Gelişim Merkezi's (AYAS_GRACE_AUTO_APPROVE[_MS], min 60 s). */
+export function brainProposalGraceMs(env: Readonly<Record<string, string | undefined>>): number | null {
+  if (env.AYAS_GRACE_AUTO_APPROVE === "0") return null;
+  const raw = Number(env.AYAS_GRACE_AUTO_APPROVE_MS ?? 300_000);
+  return Math.max(60_000, Number.isFinite(raw) ? raw : 300_000);
+}
+
+/** At most this many brain proposals approved in one pass (the developer builds one at a time anyway). */
+export const MAX_BRAIN_GRACE_APPROVALS = 3;
+
+const BRAIN_GRACE_HARM =
+  "Bu otomatik filtre değişikliğin gerçek etkisini veya tüm yan etkilerini değerlendirmez. Onaydan sonra geliştirici onu ayrı bir kopyada yapar; diff, testler ve kod hattının yasakları geçmeden uygulanmaz, uygulama da ayrıca 5 dakika bekler ve reddedilebilir.";
+
+/** Whether a waiting proposal is one of the Atölye brains' own (not Bekçi's, the technology watch's, a skill or the channel analyst's, which keep their own rules). */
+function isBrainProposal(p: DevProposal): boolean {
+  if (!needsOwner(p) || p.kaynakTuru === "istek") return false;
+  return !p.ayasOneriyor || p.ayasOneriyor.kaynak.startsWith(BRAIN_PROPOSAL_SOURCE_PREFIX);
+}
+
+/**
+ * The Atölye brains' proposals get the same grace as AYAS ÖNERİYOR (owner, 4 Dec 2026: "atölye beyinlerine ... orayada
+ * otomatik onay verelim Ayas öneriyordaki gibi"). A proposal put before the owner first gets its deadline (now + grace,
+ * shown on the card: "Reddetmezsen … kendiliğinden onaylanır"), so turning this on gives every card its full wait; once
+ * the deadline passes with no REDDET (a rejection changes the state, so it is never overridden) it is approved into the
+ * development queue. Nothing is built or applied here: the developer, the code lane's refusals and tests, and the
+ * build's own 5-minute grace still follow. Off (AYAS_GRACE_AUTO_APPROVE=0): the deadlines go back to "kapalı".
+ */
+export async function graceApproveBrainProposals(workRoot: string, env: Readonly<Record<string, string | undefined>>, now = new Date()): Promise<{ readonly approved: readonly string[]; readonly scheduled: readonly string[] }> {
+  const grace = brainProposalGraceMs(env);
+  const approved: string[] = [];
+  const scheduled: string[] = [];
+  for (const { file, proposal: p } of await listProposals(workRoot)) {
+    if (p.durum !== "bekliyor" || !isBrainProposal(p)) continue;
+    const deadline = Date.parse(p.ayasOneriyor?.otomatikOnay ?? "");
+    if (grace === null) {
+      if (Number.isFinite(deadline)) await writeProposal(file, { ...p, ayasOneriyor: { ...p.ayasOneriyor!, otomatikOnay: "kapalı" } });
+      continue;
+    }
+    if (!Number.isFinite(deadline)) {
+      const base = p.ayasOneriyor ?? {
+        kaynak: `${BRAIN_PROPOSAL_SOURCE_PREFIX} · ${MEMBER_NAMES[p.beyin] ?? p.beyin}`,
+        yarar: `${p.kaynakTuru === "olcum" ? "Ölçülmüş bulgu" : `${p.sayi} üretimde tekrarlanan fikir`}: ${p.baslik.replace(/\s+/g, " ").trim().slice(0, 150)}`.slice(0, 600),
+      };
+      await writeProposal(file, { ...p, ayasOneriyor: { ...base, zarar: BRAIN_GRACE_HARM, otomatikOnay: new Date(now.getTime() + grace).toISOString() } });
+      scheduled.push(p.id);
+      continue;
+    }
+    if (now.getTime() < deadline || approved.length >= MAX_BRAIN_GRACE_APPROVALS) continue;
+    await decideProposal(workRoot, p.id, "onaylandi", `Atölye beyni önerisi; AYAS önerdi, sahip ${Math.round(grace / 60_000)} dakikada itiraz etmedi`, now);
+    approved.push(p.id);
+  }
+  return { approved, scheduled };
+}
+
 /** Open owner requests at most (queued or being built), so a slip of the hand cannot fill the evening. */
 export const MAX_OPEN_REQUESTS = 5;
 

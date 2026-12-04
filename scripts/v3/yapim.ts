@@ -26,7 +26,7 @@ import { listStudyRequests } from "../../src/lib/v3/council/ReferenceStore";
 import { localDateOf, nicheScoutDue } from "../../src/lib/v3/research/NicheAnalyst";
 import { readLatestNicheReport } from "../../src/lib/v3/research/NicheReportStore";
 import { listLinkRequests, listSearchRequests } from "../../src/lib/ayas/research/AyasLinkRequests";
-import { categoryStudyIsDue, CYCLE_EVERY_H, cycleDue, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
+import { categoryStudyIsDue, CYCLE_EVERY_H, cycleDue, graceApproveBrainProposals, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
 import { answerCategory, type CategoryResolution, categoryChoices, EXIT_CATEGORY_PENDING, listOrders, orderDir, ordersSummary, placeOrder, productionCommand, type ProductionOrder, publishLine, recoverInterrupted, saveOrder, waitForCategory } from "../../src/lib/v3/orders/ProductionOrders";
 import type { GateSummary } from "../../src/lib/v3/council/QualityGate";
 import { previousWorkLine } from "../../src/lib/v3/orders/PreviousWork";
@@ -381,6 +381,11 @@ async function main() {
     })();
     for (;;) {
       await runQueue(paths).catch((e: Error) => console.error(`kuyruk hatası: ${e.message}`));
+      // The brains proposals AYAS put before the owner: approved after the same 5-minute grace as AYAS ÖNERİYOR (owner,
+      // 4 Dec 2026). Every 30 s here, so the card's deadline holds; it only queues work, nothing is built or applied.
+      await graceApproveBrainProposals(paths.workRoot, process.env)
+        .then((r) => { for (const id of r.approved) console.log(`beyin önerisi kendiliğinden onaylandı (sahip itiraz etmedi): ${id}`); })
+        .catch((e: Error) => console.error(`beyin önerileri otomatik onayı hatası: ${e.message}`));
       await idleImprovement(paths).catch((e: Error) => console.error(`gelişim döngüsü hatası: ${e.message}`));
       await hourlyCategoryStudy(paths).catch((e: Error) => console.error(`saatlik kategori video incelemesi hatası: ${e.message}`));
       await hourlyBrainStudy(paths).catch((e: Error) => console.error(`beyinlerin internet çalışması hatası: ${e.message}`));
