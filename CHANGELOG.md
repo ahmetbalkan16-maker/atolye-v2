@@ -1,6 +1,13 @@
+## 2026-12-04 — The Short's question title is read out first again (owner rule of 23 Nov)
+
+- Restored the owner's rule: a Short's `soru` is both the YouTube title and the narrator's first spoken line, word for word; the next line adds a concrete hook. Reverted only the question-title reversal of `81cef9fb`; its map, relief, category-hook and number-clash improvements stay.
+- `QuestionTitle` again reports `ilk-satir-degil` for a first line that is not the question and `questionFirst` inserts the question first, shifting the scene's line cues.
+- The QC row, council finding, writer prompts, channel beats, YouTube package line and schema description say the narrator reads the title again; long videos still never repeat their title as the first line.
+- No video was generated or published.
+
 ## 2026-12-02 — All-category retention openings and closer map detail
 
-- Wired all six category opening recipes into long-form and Shorts script prompts. The title question remains visible while the first narration line adds a grounded stake instead of repeating it; category-specific visual action starts early, with camera, unit movement, and narration aligned where maps are used.
+- Wired all six category opening recipes into long-form and Shorts script prompts. A Short's question title is also its first spoken line, read word for word (owner rule of 23 Nov); the next narration line adds a grounded stake. Category-specific visual action starts early, with camera, unit movement, and narration aligned where maps are used.
 - Added up to three higher-resolution Terrarium relief patches for close camera stops (at or below 2,000 km), blended into the existing map while keeping the current terrain fallback.
 - Tightened opening QC and channel beat guidance. No video was generated or published.
 - Root and Remotion TypeScript, focused smoke suites, and changed-file lint pass. Full ESLint remains blocked by a missing `@ljharb/eslint-config` dependency under `node_modules/es-abstract`. See `docs/v3/2026-12-02-ACILIS-TUTMA-VE-HARITA.md` for the YouTube observation, evidence limits, and handoff.

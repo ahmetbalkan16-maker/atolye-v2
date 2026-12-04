@@ -1,14 +1,13 @@
 import { splitDirections } from "../tts/StageDirections";
-import { episodeNames, hookAnchor } from "./HookFollow";
+import { episodeNames, hookAnchor, shiftLineRefs } from "./HookFollow";
 
 /**
  * A Short's question title (owner, 23 Nov 2026, "bütün planları uygula", after the study of Knowledgia's Shorts — 2.2 M
  * subscribers, median 1.86 M views a Short): all 52 of its titles are a Why/How/What question ("Why wasn't Portugal
  * Conquered by Spain?", 11 M views), and every one opens with the narrator reading that question word for word at 0 s
  * over a labelled map. Its weakest Shorts (Stalingrad 216 k, Dunkirk 50 k) opened on black, mid-story, with no question.
- * So a Short carries `soru`: the YouTube title, a question a viewer would type into search, with a concrete anchor (a
- * name or a number: HookFollow.hookAnchor). Keep that question visible as the title; the first spoken line adds a
- * concrete stake or contradiction instead of reading the title aloud. Pure, no model, no files.
+ * So a Short carries `soru`: the YouTube title and the first spoken line, a question a viewer would type into search,
+ * with a concrete anchor (a name or a number: HookFollow.hookAnchor). Pure, no model, no files.
  */
 
 /** Words a question title may have: Knowledgia's run 5–11 ("Why did the Soviet Union Collapse?"). */
@@ -25,12 +24,7 @@ const wordsOf = (text: string) => text.split(/\s+/).filter((w) => /\p{L}|\d/u.te
 /** A line compared by its words alone (case, punctuation and stage directions left out). */
 const bareWords = (text: string) => wordsOf(fold(splitDirections(text).speech)).map((w) => w.replace(/[^\p{L}\d]+/gu, "")).filter(Boolean).join(" ");
 
-/** Whether spoken text repeats the visible question title word for word. */
-export function repeatsQuestionText(line: string | undefined, question: string | undefined): boolean {
-  return !!line && !!question?.trim() && bareWords(line) === bareWords(question);
-}
-
-export type QuestionFault = "yok" | "soru-degil" | "uzunluk" | "dayanak-yok" | "ilk-satir-yok" | "tekrar";
+export type QuestionFault = "yok" | "soru-degil" | "uzunluk" | "dayanak-yok" | "ilk-satir-degil";
 
 interface Line { readonly karakter?: string; readonly metin?: string }
 interface Scene { readonly id?: string; readonly satirlar?: readonly Line[]; readonly bilgi_kartlari?: readonly { readonly tur?: string; readonly deger?: number }[] }
@@ -63,26 +57,20 @@ function firstSpoken(episode: QuestionEpisode): { readonly scene: number; readon
   return undefined;
 }
 
-/** Whether the first spoken line repeats the visible title (case, punctuation and stage directions aside). */
-export function repeatsQuestion(episode: QuestionEpisode): boolean {
-  const first = firstSpoken(episode);
-  return repeatsQuestionText(first?.metin, episode.soru);
-}
-
-/** @deprecated Use repeatsQuestion: the question stays on screen and should not be read aloud. */
+/** Whether the episode opens by saying its question (the same words; case, punctuation and directions aside). */
 export function opensWithQuestion(episode: QuestionEpisode): boolean {
-  return repeatsQuestion(episode);
+  const first = firstSpoken(episode);
+  return !!first && !!episode.soru?.trim() && bareWords(first.metin) === bareWords(episode.soru);
 }
 
 /**
- * Everything wrong with a Short's question title or opening: its shape, a missing spoken hook, or a spoken repeat of the
- * visible title.
+ * Everything wrong with a Short's question: its own faults (questionTitleFaults) and, when it is a good question, a first
+ * line that does not say it.
  */
 export function questionFaults(episode: QuestionEpisode): QuestionFault[] {
   const own = questionTitleFaults(episode.soru, episodeNames(episode));
   if (own.length) return own;
-  if (!firstSpoken(episode)) return ["ilk-satir-yok"];
-  return repeatsQuestion(episode) ? ["tekrar"] : [];
+  return opensWithQuestion(episode) ? [] : ["ilk-satir-degil"];
 }
 
 /**
@@ -92,7 +80,7 @@ export function questionFaults(episode: QuestionEpisode): QuestionFault[] {
 export function questionProblems(episode: QuestionEpisode): string[] {
   const clash = questionNumberClash(episode);
   const clashAsk = clash
-    ? [`the question says ${clash.question.toLocaleString("en-US")} but the "sayac" card shows ${clash.card.toLocaleString("en-US")} for the same thing: use ONE source-backed figure for that quantity across the title, spoken hook and card; never change the figure — QUESTION TITLE`]
+    ? [`the question says ${clash.question.toLocaleString("en-US")} but the "sayac" card shows ${clash.card.toLocaleString("en-US")} for the same thing: use ONE source-backed figure for that quantity across the title, the first spoken line and the card; never change the figure — QUESTION TITLE`]
     : [];
   const faults = questionFaults(episode);
   if (!faults.length) return clashAsk;
@@ -106,11 +94,9 @@ export function questionProblems(episode: QuestionEpisode): string[] {
           ? `"soru" has ${wordsOf(q ?? "").length} words / ${q?.length ?? 0} characters (${QUESTION_MIN_WORDS}–${QUESTION_MAX_WORDS} words, at most ${QUESTION_MAX_CHARS} characters)`
           : f === "dayanak-yok"
             ? `"soru" ("${q}") has no concrete anchor — no name, no number`
-            : f === "ilk-satir-yok"
-              ? `the Short has no first spoken hook`
-              : `the first spoken line repeats the visible title question ("${q}")`,
+            : `the first spoken line does not say "soru" ("${q}") word for word`,
   );
-  return [...clashAsk, `${what.join("; ")}: keep "soru" as the visible YouTube title question (4–14 words, anchored by a name or number); do not say or restate it in the narration. Give the first spoken line a short, source-grounded, category-specific hook that adds a concrete stake, contradiction or imminent consequence without answering the title; start the relevant visual action immediately — QUESTION TITLE`];
+  return [...clashAsk, `${what.join("; ")}: give the Short a "soru" — the question a viewer would type into search, which the video answers ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's Fleet?"), with a name or a number in it — and make the very first line the narrator saying exactly that question over the opening map; it is also the video's title — QUESTION TITLE`];
 }
 
 /** Whole numbers written in a text ("290,000", "21"); years 1000–2099 written alone are kept too — the caller compares magnitudes. */
@@ -139,11 +125,23 @@ export function questionNumberClash(episode: QuestionEpisode): { readonly questi
 }
 
 /**
- * Kept as a compatibility shim for callers from older scripts. The title question is visible on screen; inserting it into
- * speech would create the redundant opening this rule prevents. Repair asks in questionProblems guide the writer instead.
+ * The last resort when the paid rounds left a good question unsaid (QuestionTitle owner rule): the narrator's line with the
+ * question goes in before the first scene's first line, and that scene's line indexes move one down (HookFollow
+ * shiftLineRefs). Nothing is changed when the question itself is faulty, when it is already said first, or when the
+ * episode has no narrator (an invisible cast member). The caller validates the result.
  */
 export function questionFirst<E extends QuestionEpisode>(episode: E): { readonly episode: E; readonly fix?: string } {
-  return { episode };
+  if (questionTitleFaults(episode.soru, episodeNames(episode)).length || opensWithQuestion(episode)) return { episode };
+  const narrator = (episode.oyuncu_kadrosu ?? []).find((c) => c.gorunur === false)?.id;
+  const scenes = episode.sahneler ?? [];
+  const scene = scenes[0] as (Scene & Record<string, unknown>) | undefined;
+  if (!narrator || !scene) return { episode };
+  const { satirlar, ...parts } = scene;
+  const moved = { ...(shiftLineRefs(parts, -1) as Record<string, unknown>), satirlar: [{ karakter: narrator, metin: episode.soru!.trim() }, ...(satirlar ?? [])] };
+  return {
+    episode: { ...episode, sahneler: scenes.map((s, i) => (i === 0 ? moved : s)) } as E,
+    fix: `${(scene.id as string | undefined) ?? "ilk sahne"}: açılış sorusu ("${episode.soru!.trim()}") ilk satır olarak anlatıcıya eklendi`,
+  };
 }
 
 /** The YouTube title of a Short with a question: the question itself, "#Shorts" after it (within 100 characters). */

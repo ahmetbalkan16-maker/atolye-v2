@@ -105,7 +105,7 @@ export function packagePrompt(episode: Episode, shorts = false, recipe?: Kategor
     ? marked.map((m, i) => `${i + 1}. ${m.baslik}: ${chapterWords(m.index, marked[i + 1]?.index ?? episode.sahneler.length)}`).join("\n")
     : episode.sahneler.map((s, i) => `${i + 1}. ${s.mekan}: ${s.satirlar.map((l) => l.metin).join(" ").slice(0, 220)}`).join("\n");
   return `You publish an animated history ${shorts ? "YouTube Short (watched upright on a phone, a story told on vertical maps, about a minute)" : "video on YouTube"} for an American audience (in the style of OverSimplified).
-VIDEO: "${episode.baslik}" — ${episode.konu} (${episode.donem})${question ? `\nTHE SHORT'S VISIBLE QUESTION TITLE (keep it on screen; the first spoken hook complements it without repeating it): "${question}"` : ""}
+VIDEO: "${episode.baslik}" — ${episode.konu} (${episode.donem})${question ? `\nTHE VIDEO'S QUESTION (its title, read out first): "${question}"` : ""}
 ${long ? "CHAPTERS" : "SCENES"}:
 ${scenes}
 

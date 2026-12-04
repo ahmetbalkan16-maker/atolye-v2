@@ -7,9 +7,9 @@ Tüm kategori türlerinde uzun video ve Shorts açılışlarını izleyiciyi tut
 ## Uygulanan değişiklikler
 
 - Altı kategori tarifinin (`bilim`, `ekonomi`, `siyaset`, `tarih-olay`, `tarih-savas`, `uzay`) video ve Shorts açılışları senaryo üretimine bağlandı. Önceki tarifler JSON'da vardı, ancak prompta ulaşmıyordu.
-- Soru başlığı ekranda kalıyor; ilk sesli cümle aynı soruyu okumak yerine kaynaklarla desteklenen bir sonuç, çelişki veya risk kuruyor. Bilim deney/keşif, ekonomi gerçek karar ve sonucu, siyaset güç değişimi, tarih-olay dönüm anı, savaş taktik hareketi, uzay ise gözlenebilir keşif/ölçek üzerinden açılıyor.
+- Soru başlığı hem YouTube başlığı hem anlatıcının ilk sesli satırıdır: anlatıcı soruyu kelimesi kelimesine okur (owner kuralı, 23 Kasım 2026). Hemen sonraki sesli cümle kaynaklarla desteklenen bir sonuç, çelişki veya risk kurar. Bilim deney/keşif, ekonomi gerçek karar ve sonucu, siyaset güç değişimi, tarih-olay dönüm anı, savaş taktik hareketi, uzay ise gözlenebilir keşif/ölçek üzerinden açılıyor. 2 Aralık'taki "soru ekranda kalır, ses onu okumaz" düzeltmesi 4 Aralık'ta geri alındı; harita, relief ve kategori kancaları korundu.
 - İlk saniyelerde ilgili hareket/görüntü isteniyor; Shorts için anlamlı görsel eylem en geç 3 saniyede başlamalı, gerçek konu hamlesi en geç 8 saniyede görünmeli. Savaş haritalarında kamera başlangıç çerçevesi tarafları ve önemli araziyi okunur tutmalı; birlik hareketi anlatılan eylemle ve kamera yönüyle eşleşmeli.
-- QC, sesli açılışın gecikmesini ve ekrandaki soru başlığının aynen seslendirilmesini yakalıyor. Shorts başlık kelime bütçesi, soru ekranda kalacağı için yeniden ayarlandı.
+- QC, sesli açılışın gecikmesini ve ilk sesli satırın başlıktaki soru olup olmadığını yakalıyor: ilk satır soru değilse `ilk-satir-degil` hatası verilir ve `questionFirst` soruyu ilk satır olarak anlatıcıya ekler. Shorts başlık kelime bütçesi 23 Kasım kuralındaki gibi kaldı.
 - Haritada geniş Natural Earth relief korunuyor. Kamera 2.000 km veya daha yakına indiği durağa, cache'lenen Terrarium yükseklik verisinden en fazla üç daha keskin arazi kırpımı ekleniyor. Katmanlar yumuşak kenarlarla karışıyor; veri yoksa mevcut zemin çizimi çalışmayı sürdürüyor. Harita adları, ülke işaretleri ve birlik simgeleri korunuyor.
 
 ## YouTube gözlemi ve sınırlar
@@ -25,7 +25,7 @@ Tüm kategori türlerinde uzun video ve Shorts açılışlarını izleyiciyi tut
 | 13 sa 14 dk | 312 |
 | yaklaşık 29 sa | 313 |
 
-Bu örnekte ivme yaklaşık 12–15 saat arasında azalıp durmuş; ilk 8 saatte durmuş değil. İncelenen açılışta başlıktaki soru ilk sesli satırda aynen tekrar ediliyor. İlk 5 saniye harita ağırlıklı, belirgin birlik hareketi yaklaşık 8. saniyede başlıyor. Bu, açılışın iyileştirilebilecek bir parçası olduğuna işaret eder; tek başına dağıtımın durmasının kanıtlanmış nedeni değildir. Kanal geçmişi tek bir evrensel durma kalıbı göstermiyor; başka Shorts'larda ilk haftaya yayılan yeni izlenme dalgaları görülüyor.
+Bu örnekte ivme yaklaşık 12–15 saat arasında azalıp durmuş; ilk 8 saatte durmuş değil. İncelenen açılışta başlıktaki soru ilk sesli satırda aynen okunuyor; bu, 23 Kasım sahibi kuralına uygundur ve tek başına kusur sayılmaz. İlk 5 saniye harita ağırlıklı, belirgin birlik hareketi yaklaşık 8. saniyede başlıyor; açılışın iyileştirilebilecek parçası budur. Bu, dağıtımın durmasının kanıtlanmış nedeni değildir. Kanal geçmişi tek bir evrensel durma kalıbı göstermiyor; başka Shorts'larda ilk haftaya yayılan yeni izlenme dalgaları görülüyor.
 
 Retention eğrisi, gösterim kaynağı, “izlemeyi seçti/kaydırdı” oranı ve bu yaşta karşılaştırmalı kanal dağılımı alınamadı. vidIQ/Studio uzantı bağlantısı yoktu ve retention çağrısı boş döndü. Bu Short, yeni kategori açılışları kodlanmadan önce yayımlandığından değişiklik sonrası performans ölçümü sayılmaz. Net nedensellik için uzantı bağlantısı ve yeni açılışla üretilen bir videonun aynı yaşta verisi gerekir.
 

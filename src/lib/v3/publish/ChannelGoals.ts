@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isShorts } from "../render/Format";
 import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookFollowFaults } from "../script/HookFollow";
-import { questionTitleFaults, repeatsQuestionText } from "../script/QuestionTitle";
+import { questionTitleFaults } from "../script/QuestionTitle";
 import { slotDaysText } from "./PublishCalendar";
 
 /**
@@ -160,9 +160,9 @@ export function subscribeTexts(goals: ChannelGoals, dil: "tr" | "en", soru?: str
 export interface QcCheck { readonly ok: boolean; readonly text: string }
 
 /**
- * The first three seconds of a Short, beyond the hook row the pipeline already has: the visible question title is not
- * repeated aloud; a short, concrete spoken hook carries a name, number or stake, something moves on screen early, and no
- * full-screen card opens it.
+ * The first three seconds of a Short, beyond the hook row the pipeline already has (a character within HOOK_S): the
+ * first spoken line is a character's and short, it carries a concrete anchor (a number, a name or a stake: 23 Nov 2026),
+ * something moves on screen early, and no full-screen card opens it.
  * Each is measured from the plan and the timeline; nothing here is a guess about viewers.
  */
 export function openingChecks(goals: ChannelGoals, input: {
@@ -174,8 +174,8 @@ export function openingChecks(goals: ChannelGoals, input: {
   /** The episode's proper names (HookFollow.episodeNames), for the hook's anchor row: a name opening the hook counts. */
   readonly names?: readonly string[];
   /**
-   * The Short's question (Episode.soru): the title is visible, while the spoken line must complement it and carry its own
-   * concrete anchor. Absent: the character hook's rows as before.
+   * The Short's question (Episode.soru; owner, 23 Nov 2026): the first line is then judged as the narrator saying it, and
+   * the anchor row reads the question. Absent: the character hook's rows as before.
    */
   readonly question?: string;
   /** Why the first frames are empty or black (Director.blankOpening); absent when the picture is there from frame 0. */
@@ -205,16 +205,16 @@ export function openingChecks(goals: ChannelGoals, input: {
   const blankRow: QcCheck[] = input.blankMeasured ? [{ ok: !input.blank, text: `İlk kare: ${input.blank ? `BOŞ — ${input.blank}` : "resim ilk kareden ekranda"} (siyah ya da boş açılış hata sayılır)` }] : [];
   const question = input.question?.trim();
   if (question) {
-    // The question stays visible as the title. The first spoken line adds the hook and its own concrete anchor.
-    const repeated = repeatsQuestionText(input.firstLine?.text, question);
+    // A question Short (QuestionTitle): the narrator reads the title question first, the question carries the anchor.
+    const bare = (t: string) => t.toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
+    const said = !!input.firstLine && bare(input.firstLine.text) === bare(question);
     const qFaults = questionTitleFaults(question, input.names);
     return [
       {
-        ok: !!input.firstLine && !repeated && input.firstLine.startS <= rules.kancaSn,
-        text: `İlk 3 sn — sesli kanca: ${input.firstLine ? `${input.firstLine.startS.toFixed(1)} sn'de ${repeated ? "başlık sorusu aynen tekrar ediliyor" : `başlığı tamamlıyor ("${input.firstLine.text.slice(0, 60)}")`}` : "konuşma yok"} (hedef: ${rules.kancaSn} sn içinde, soru başlığını tekrar etmeden)`,
+        ok: said && input.firstLine!.startS <= rules.kancaSn,
+        text: `İlk 3 sn — soru: ${input.firstLine ? `${input.firstLine.startS.toFixed(1)} sn'de ${said ? "anlatıcı başlıktaki soruyu okuyor" : `ilk söz soru DEĞİL ("${input.firstLine.text.slice(0, 60)}")`}` : "konuşma yok"} (hedef: ${rules.kancaSn} sn içinde başlıktaki soru, kelimesi kelimesine)`,
       },
       { ok: !qFaults.length, text: `Soru başlık: "${question}"${qFaults.length ? ` — SORUN: ${qFaults.join(", ")}` : ""} (Why/How/What ile başlar, "?" ile biter, 4–14 kelime, içinde ad ya da sayı)` },
-      ...anchorRow,
       {
         ok: input.firstVisualEventS !== undefined && input.firstVisualEventS <= rules.gorselOlayIlkSn,
         text: `İlk 3 sn — ilk görsel olay ${input.firstVisualEventS === undefined ? "yok" : `${input.firstVisualEventS.toFixed(1)} sn'de`} (hedef ≤ ${rules.gorselOlayIlkSn} sn: hareket, jest ya da kamera)`,

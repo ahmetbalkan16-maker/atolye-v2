@@ -94,7 +94,7 @@ import { slopHits } from "../src/lib/v3/script/SlopCheck";
 import { openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { longOpeningChecks } from "../src/lib/v3/script/LongOpening";
 import { episodeNames, hookFollowLine } from "../src/lib/v3/script/HookFollow";
-import { repeatsQuestion } from "../src/lib/v3/script/QuestionTitle";
+import { opensWithQuestion } from "../src/lib/v3/script/QuestionTitle";
 import type { ScriptBrief, ScriptLanguage, SourceBank } from "../src/lib/v3/script/ScriptPrompts";
 import { inventedPeople, type ArticleLookup } from "../src/lib/v3/research/CastCheck";
 import { researchBankDir, researchDepoInput, researchTopicReusing } from "../src/lib/v3/research/ResearchReuse";
@@ -1543,7 +1543,7 @@ async function main() {
             firstSceneCards: (episode.sahneler[0]?.yazi_karti ?? []).map((k) => k.stil),
             ...(followLine ? { followUp: { text: splitDirections(followLine.metin).speech, byCharacter: !followLine.anlatici } } : {}),
             names: episodeNames(episode),
-            // A question Short keeps its title visible from frame one, never on an empty frame.
+            // A question Short opens on its question (QuestionTitle; owner 23 Nov 2026), never on an empty frame.
             ...(episode.soru ? { question: episode.soru } : {}),
             blankMeasured: true,
             ...((b) => (b ? { blank: b } : {}))(blankOpening(plan)),
@@ -1559,7 +1559,7 @@ async function main() {
       : [];
     const qc = [
       shorts && episode.soru
-        ? row(!repeatsQuestion(episode) && !!timeline.lines[0] && timeline.lines[0].start <= HOOK_S, `Açılış kancası: ${!repeatsQuestion(episode) ? `${timeline.lines[0]?.start.toFixed(1) ?? "?"} sn'de ses başlığı tamamlıyor` : "ilk ses başlık sorusunu aynen tekrar ediyor"} (Short: ilk ${HOOK_S} sn içinde, başlık sorusunu tekrarlamadan)`)
+        ? row(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S, `Açılış sorusu: ${opensWithQuestion(episode) ? `${timeline.lines[0]!.start.toFixed(1)} sn'de anlatıcı "${episode.soru}" diye soruyor` : `ilk söz başlıktaki soru değil ("${episode.soru}")`} (Short: ilk ${HOOK_S} sn içinde başlıktaki soru)`)
         : shorts
         ? row(!!opening && opening.at <= HOOK_S, `Kanca: ${opening ? `${opening.at.toFixed(1)} sn'de ${openingWho} ${opening.kind === "replik" ? "konuşuyor" : "hareket ediyor"}` : "açılış sahnesinde karakter yok"} (Short: ilk ${HOOK_S} sn içinde karakterin repliği ya da hareketi)`)
         : row((timeline.lines[0]?.start ?? 99) < 10, `İlk konuşma ${timeline.lines[0]?.start.toFixed(1)} sn'de (kanca ilk 10 sn içinde)`),
@@ -1629,7 +1629,7 @@ async function main() {
     const rms = lipsync.filter((l) => l.lipSync === "rms").length;
     if (rms) council.find({ beyin: "ses", onem: "uyari", baslik: "ağız senkronu yedekte", ayrinti: `${rms}/${lipsync.length} satır Rhubarb yerine ses düzeyiyle`, oneri: "Rhubarb çalıştırma ortamını kontrol et", tur: "ayar" });
     if (!lengthRight) council.find({ beyin: "kurgu", onem: "uyari", baslik: shorts ? "Short süre sınırı dışında" : "süre hedef dışı", ayrinti: shorts ? `${durationS.toFixed(0)} sn / üst sınır ${target} sn (en az ${Math.round(shortsMinS(target))})` : `${durationS.toFixed(0)} sn / hedef ${target} sn`, oneri: durationS < target ? "senaryoya sahne bazlı satır ekle" : "satırları kısalt", tur: "ayar" });
-    if (shorts && episode.soru && (repeatsQuestion(episode) || (timeline.lines[0]?.start ?? 99) > HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short açılış kancası tekrarlı ya da geç", ayrinti: `başlık: "${episode.soru}"; ilk söz: "${splitDirections(episode.sahneler[timeline.lines[0]?.sceneIndex ?? 0]?.satirlar[timeline.lines[0]?.lineIndex ?? 0]?.metin ?? "").speech.slice(0, 80)}"`, oneri: "başlık sorusunu ekranda tut; ilk sesli satırda başlığı tekrar etmeden kaynaklı, kategoriye özgü bir tehlike ya da sonuç kancası ver", tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
+    if (shorts && episode.soru && !(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short sorusuyla açılmıyor", ayrinti: `ilk söz: "${splitDirections(episode.sahneler[timeline.lines[0]?.sceneIndex ?? 0]?.satirlar[timeline.lines[0]?.lineIndex ?? 0]?.metin ?? "").speech.slice(0, 80)}"`, oneri: `ilk satır anlatıcının "${episode.soru}" sorusu olmalı (QuestionTitle.questionFirst)`, tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (shorts && blankOpening(plan)) council.find({ beyin: "kalite", onem: "uyari", baslik: "Short boş/siyah kareyle açılıyor", ayrinti: blankOpening(plan)!, oneri: "ilk sahne düz kesmeyle ve resimle açılmalı (Director: Short'un ilk geçişi kes)", tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (shorts && !episode.soru && !(opening && opening.at <= HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short kancası geç", ayrinti: opening ? `ilk karakter ${opening.kind === "replik" ? "repliği" : "hareketi"} ${opening.at.toFixed(1)} sn'de (${openingWho})` : "açılış sahnesinde karakter yok", oneri: `ilk satırı bir karaktere ver ya da açılışı karakterli bir sahneyle yap (ilk ${HOOK_S} sn)`, tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (openingPlan && !openingPlan.ok) council.find({ beyin: "kurgu", onem: "eksik", baslik: "Short açılışında kamera/efekt yok", ayrinti: openingPlan.text, oneri: openingFixList.length ? `rötuş turunda eklenir: ${openingFixList.map(openingFixLine).join(" · ")}` : "haritalı ya da boş sahne: senaryoda harita kamerası ya da satıra sfx ver", tur: "veri", yer: openingPlan.eksik.map((x) => x.sahne).join(", ") });

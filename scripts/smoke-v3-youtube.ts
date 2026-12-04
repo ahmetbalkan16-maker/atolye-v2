@@ -72,7 +72,7 @@ function main() {
     assert.equal(p.denetim?.baslik, "Why Did Caesar Cross the Rubicon? #Shorts", "the gate judges the title that goes out");
     assert.deepEqual(p.etiketler, ["why did caesar cross the rubicon", "why did caesar cross rubicon", "julius caesar", "Rubicon"], "the question's wordings first, the model's after, no repeat");
     const prompt = packagePrompt(asking, true);
-    assert.ok(prompt.includes(`THE SHORT'S VISIBLE QUESTION TITLE (keep it on screen; the first spoken hook complements it without repeating it): "Why Did Caesar Cross the Rubicon?"`) && prompt.includes("at least 5 of them are the question as viewers type it") && prompt.includes("answers the question in short"), prompt);
+    assert.ok(prompt.includes(`THE VIDEO'S QUESTION (its title, read out first): "Why Did Caesar Cross the Rubicon?"`) && prompt.includes("at least 5 of them are the question as viewers type it") && prompt.includes("answers the question in short"), prompt);
     // A long video, or a malformed question, keeps the package as before.
     assert.deepEqual(readPackage(answer, asking).basliklar, ["Caesar Crosses the Rubicon", "Rome Panics"], "assert.deepEqual(readPackage(answer, asking).basliklar, [\"Caesar Crosses the Rubicon\", \"Rome Panics\"])");
     assert.deepEqual(readPackage(answer, { ...asking, soru: "The Rubicon" } as Episode, true).basliklar[0], "Caesar Crosses the Rubicon #Shorts", "assert.deepEqual(readPackage(answer, { ...asking, soru: \"The Rubicon\" } as Episode, true).basliklar[0], \"Caesar Crosses the Rubicon #Shorts\")");

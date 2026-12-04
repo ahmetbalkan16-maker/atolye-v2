@@ -27,7 +27,7 @@ import { STATE_COLOURS, TOLD_WORDS } from "../src/lib/v3/maps/MapBuilder";
 import { addToldCrowds, crowdProblems, toldGroups } from "../src/lib/v3/script/CrowdRules";
 import { AMOUNT_COLOURS, addToldStrengths, namesSide, toldAmountCard, toldNumbers, toldStrengthCard } from "../src/lib/v3/script/ToldNumbers";
 import { throatClearingOpening, validateEpisode } from "../src/lib/v3/episode/EpisodeValidator";
-import { repeatsQuestion, questionFaults, questionFirst, questionNumberClash, questionProblems, questionTags, questionTitleFaults, questionVideoTitle } from "../src/lib/v3/script/QuestionTitle";
+import { opensWithQuestion, questionFaults, questionFirst, questionNumberClash, questionProblems, questionTags, questionTitleFaults, questionVideoTitle } from "../src/lib/v3/script/QuestionTitle";
 import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookAnchorProblems, type HookFollowFault, hookFollowFaults, hookFollowLine, hookFollowProblems, splitHookFollow } from "../src/lib/v3/script/HookFollow";
 import { actionLines, backstoryPhrases, backstoryProblems, openingBeforeAction, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { slopHits, slopProblems } from "../src/lib/v3/script/SlopCheck";
@@ -530,10 +530,10 @@ async function main() {
     // river, and a line after the losses.
     for (const needle of ["no other kind shoots", "number of\n    men in \"etiket\"", "\"arazi\"\n    woods, fields and hills", "never the losses on a scene's last line"]) assert.ok(en.includes(needle), `battle drawing rule missing: ${needle}`);
     assert.ok(factCheckPrompt("{}", "en").includes("legend has it"));
-    // A Short keeps its question title visible while speech adds a complementary hook, one chain of events, one big number
-    // and the answer before the invitation; longer videos have no Short title field.
+    // A Short (owner 2 Nov 2026; question first since 23 Nov 2026, after Knowledgia's Shorts): the question title read out
+    // first over a map, one chain of events, one big number, the answer before the invitation; longer has none of it.
     const short = writingPrompt({ konu: "Kosovo", donem: "1389", hedefSureSn: 60, ton: "mizahi", dil: "en" }, CATALOG);
-    assert.ok(short.includes("\"soru\":\"Why … ?\"") && short.includes("THE QUESTION") && short.includes("does not read or paraphrase it") && short.includes("ONE BIG NUMBER") && short.includes("The first scene is a MAP scene"), short.slice(0, 400));
+    assert.ok(short.includes("\"soru\":\"Why … ?\"") && short.includes("THE QUESTION") && /word for\s+word/.test(short) && short.includes("ONE BIG NUMBER") && short.includes("The first scene is a MAP scene"), short.slice(0, 400));
     assert.ok(!en.includes("\"soru\""), "a long video has no question title");
     assert.ok(short.includes("YOUTUBE SHORT") && short.includes("ONE clear chain") && short.includes("MAIN CHARACTER") && short.includes("Crowns & Doodles") && short.includes(`about ${wordBudget({ konu: "", donem: "", hedefSureSn: 60, ton: "mizahi", dil: "en" })} spoken words`), short.slice(0, 400));
     assert.ok(writingPrompt({ konu: "Kosova", donem: "1389", hedefSureSn: 45, ton: "mizahi", dil: "tr" }, CATALOG).includes("YOUTUBE SHORTS"));
@@ -596,7 +596,7 @@ async function main() {
     assert.deepEqual(hookFollowProblems(answered), []);
     // The prompt of a Short says it (both languages); a long video's does not.
     assert.ok(writingPrompt({ konu: "Cannae", donem: "216 BC", hedefSureSn: 60, ton: "mizahi", dil: "en" }, CATALOG).includes(`at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words`));
-    assert.ok(writingPrompt({ konu: "Kosova", donem: "1389", hedefSureSn: 60, ton: "mizahi", dil: "tr" }, CATALOG).includes("İlk kancadan sonraki satır"));
+    assert.ok(writingPrompt({ konu: "Kosova", donem: "1389", hedefSureSn: 60, ton: "mizahi", dil: "tr" }, CATALOG).includes("Kancadan hemen sonraki satır"));
     assert.ok(!writingPrompt({ konu: "Fall of Rome", donem: "476", hedefSureSn: 1500, ton: "epik", dil: "en" }, CATALOG).includes("The line right after the hook"));
     // Through the writer: a 50 s Short's repair round asks for it beside the map shares; the fixed line is kept.
     const longer = (follow: string) => {
@@ -680,13 +680,12 @@ async function main() {
     // round spent on its errors was not told about the opening, the length rounds never were, and the long line stayed.
     const trasimeneDraft = (fixedHook: boolean) => {
       const x = JSON.parse(validJson());
-      // The question stays as the visible title; speech adds a concrete hook instead of repeating it.
+      // Since 23 Nov 2026 a Short opens on its question title, read out by the narrator (QuestionTitle).
       if (fixedHook) x.soru = "Why Did Thirty Thousand Romans Walk Into the Fog?";
       x.sahneler[0].satirlar = [
-        fixedHook ? { karakter: "anlatici", metin: "Thirty thousand Romans have no room to turn.", duygu: "notr", kaynak: ["avunduk-2008"] } : { karakter: "mehmed", metin: "Who needs fog machines when you have nature?", duygu: "kararli", jest: "isaret_et", kurgu: true },
+        fixedHook ? { karakter: "anlatici", metin: "Why did thirty thousand Romans walk into the fog?", duygu: "notr", kaynak: ["avunduk-2008"] } : { karakter: "mehmed", metin: "Who needs fog machines when you have nature?", duygu: "kararli", jest: "isaret_et", kurgu: true },
         { karakter: "anlatici", metin: follow, duygu: "notr", kaynak: ["avunduk-2008"] },
       ];
-      if (fixedHook) x.sahneler[0].kalabalik = [{ ad: "Roman infantry", kostum_paketi: "ottoman-1453", kostum: x.oyuncu_kadrosu[1].kostum, sayi: 30, duzen: "ordu", hareket: { tur: "hucum", satir: 1 } }];
       if (!fixedHook) x.sahneler[1].satirlar.unshift({ karakter: "anlatici", metin: backstory, duygu: "notr", kaynak: ["avunduk-2008"] });
       return x;
     };
@@ -699,14 +698,14 @@ async function main() {
     for (const tag of ["mekan", "QUESTION TITLE", "HOOK FOLLOW-UP", "BACKSTORY FIRST"]) assert.ok(repair.includes(tag), `repair round lacks ${tag}: ${repair.split("JSON:")[0]}`);
     assert.ok(repair.indexOf("QUESTION TITLE") < repair.indexOf("HOOK FOLLOW-UP"), "the question is asked first");
     assert.ok(openai.calls[2]!.prompt.includes("HOOK FOLLOW-UP"), "the length round carries the opening ask");
-    assert.deepEqual(out.episode.sahneler[0]!.satirlar.map((l) => l.metin), ["Thirty thousand Romans have no room to turn.", "Hannibal is about to spring history’s biggest ambush.", "The Romans are walking right into it."]);
+    assert.deepEqual(out.episode.sahneler[0]!.satirlar.map((l) => l.metin), ["Why did thirty thousand Romans walk into the fog?", "Hannibal is about to spring history’s biggest ambush.", "The Romans are walking right into it."]);
     assert.ok(logs.some((m) => /s1-kanca: kancadan sonraki anlatıcı satırı 15 kelimeydi — cümle sınırından ikiye bölündü/.test(m)), logs.join("\n"));
     assert.ok(!logs.some((m) => m.includes("AÇILIŞ SORUNU KALDI")), logs.join("\n"));
     // Prompt-only parts (both languages): no joke hook, an anchor, no backstory before the first action.
     const en = writingPrompt({ konu: "Lake Trasimene", donem: "217 BC", hedefSureSn: 90, ton: "mizahi", dil: "en" }, CATALOG);
-    for (const needle of ["does not read or paraphrase it", "It carries a name, number or concrete stake", "Why Couldn't 290,000 Germans Escape Stalingrad?", "NO backstory before the first action", "\"X crossed the Alps\", \"Rome sent…\" — comes AFTER the first clash, in one line at most"]) assert.ok(en.includes(needle), needle);
+    for (const needle of ["No greeting, no joke, nothing before it", "with a name or a number in it", "Why Couldn't 290,000 Germans Escape Stalingrad?", "NO backstory before the first action", "\"X crossed the Alps\", \"Rome sent…\" — comes AFTER the first clash, in one line at most"]) assert.ok(en.includes(needle), needle);
     const tr = writingPrompt({ konu: "Trasimene", donem: "MÖ 217", hedefSureSn: 90, ton: "mizahi", dil: "tr" }, CATALOG);
-    for (const needle of ["anlatıcı onu okumaz", "İlk hamleden önce geçmiş YOK", "ilk çatışmadan SONRA ve en çok tek satırla"]) assert.ok(tr.includes(needle), needle);
+    for (const needle of ["Önünde selam, espri ya da başka cümle yok", "İlk hamleden önce geçmiş YOK", "ilk çatışmadan SONRA ve en çok tek satırla"]) assert.ok(tr.includes(needle), needle);
   });
 
   await scenario("I5b the first action by ~10 s, on the map itself (owner, 27 Nov 2026, KANCA_ANALIZI: every measured Short lost most viewers at 4.4–9.8 s while nothing happened; the question Shorts passed on a badge quip)", () => {
@@ -715,10 +714,9 @@ async function main() {
     const q = "Why Couldn't 290,000 Axis Troops Escape Stalingrad?";
     const stakes = "6th Army wants Stalingrad; Soviets about to trap them inside.";
     const quip = "Romanians on our flanks — what could go wrong? That always works out well.";
-    // The Stalingrad Short as it went out: the title question was read aloud, the stakes followed, then Paulus' badge
-    // quip at 8.6 s; the pincer appeared at 13.6 s. The title remains visible but is no longer spoken twice.
+    // The Stalingrad Short as it went out (23 Nov 2026): question, stakes, Paulus' badge quip at 8.6 s, the pincer's
+    // arrows only in scene 2 at 13.6 s. Until 27 Nov the quip was its "first action" and it passed.
     const stalingrad = {
-      soru: q,
       oyuncu_kadrosu: cast,
       sahneler: [
         { id: "s1-map-hook", harita: { bolgeler: [{ ad: "Germany", satir: 0 }] }, satirlar: [{ karakter: "anlatici", metin: q }, { karakter: "anlatici", metin: stakes }, { karakter: "paulus", metin: quip }] },
@@ -727,7 +725,7 @@ async function main() {
     };
     const o = openingBeforeAction(stalingrad)!;
     assert.deepEqual([o.sahne, o.satir, o.kelime], ["s2-map-pincer", 1, 7 + 10 + 13], "the arrow on s2's first line is the action, not the quip");
-    assert.match(backstoryProblems(stalingrad)[0]!, /the first action comes at scene "s2-map-pincer" line 1, after 30 spoken words \(~13 s; at most 19, on screen by ~8 s\)[^]*BACKSTORY FIRST$/);
+    assert.match(backstoryProblems(stalingrad)[0]!, /the first action comes at scene "s2-map-pincer" line 1, after 30 spoken words \(~13 s; at most 24, on screen by ~8 s\)[^]*BACKSTORY FIRST$/);
     // The arrow moved into the opening map, on the stakes line: the first action at ~7 s, nothing asked.
     const fixed = { ...stalingrad, sahneler: [{ ...stalingrad.sahneler[0]!, harita: { ...stalingrad.sahneler[0]!.harita, oklar: [{ satir: 1 }] } }, stalingrad.sahneler[1]!] };
     assert.deepEqual([openingBeforeAction(fixed)!.satir, backstoryProblems(fixed)], [2, []]);
@@ -767,7 +765,7 @@ async function main() {
     for (const needle of ["en geç ~8. saniyede", "HARİTA İLK KAREDE NEYİ İZLEDİĞİMİZİ GÖSTERİR", "rozet\n  esprisi ilk hamle SAYILMAZ", "ANA KARAKTER de rozetinden"]) assert.ok(tr.includes(needle), needle);
   });
 
-  await scenario("I6 a Short's question title: keep it visible, give speech a concrete complementary hook, and catch an exact spoken repeat", () => {
+  await scenario("I6 a Short's question title (owner, 23 Nov 2026, after Knowledgia's 52 Shorts — every one a question read out first): its shape, its anchor, said first; the narrator's line put in when the rounds left it out", () => {
     const names = ["Stalingrad", "Paulus"];
     assert.deepEqual(questionTitleFaults("Why Couldn't 290,000 Germans Escape Stalingrad?", names), []);
     assert.deepEqual(questionTitleFaults("How Did Paulus Get Trapped?", names), [], "a name the episode knows is the anchor");
@@ -779,19 +777,20 @@ async function main() {
     const cast = [{ id: "anlatici", ad: "Narrator", gorunur: false }, { id: "paulus", ad: "Friedrich Paulus", gorunur: true }];
     const map = { kamera: [{ satir: 1 }], tarih: [{ satir: 0, metin: "Nov 1942" }] };
     const ep = { soru: "Why Couldn't 290,000 Germans Escape Stalingrad?", oyuncu_kadrosu: cast, sahneler: [{ id: "s1", harita: map, satirlar: [{ karakter: "anlatici", metin: "Paulus is stuck in Stalingrad." }, { karakter: "paulus", metin: "We hold." }] }] };
-    assert.deepEqual(questionFaults(ep), []);
-    assert.deepEqual(questionProblems(ep), []);
-    const echoed = { ...ep, sahneler: [{ id: "s1", harita: map, satirlar: [{ karakter: "anlatici", metin: "Why Couldn't 290,000 Germans Escape Stalingrad?" }, { karakter: "paulus", metin: "We hold." }] }] };
-    assert.deepEqual(questionFaults(echoed), ["tekrar"]);
-    assert.match(questionProblems(echoed)[0]!, /first spoken line repeats the visible title question[^]*do not say or restate it[^]*QUESTION TITLE$/);
-    assert.ok(repeatsQuestion(echoed));
-    const legacy = questionFirst(echoed);
-    assert.equal(legacy.fix, undefined, "the compatibility shim never inserts a repeated title into speech");
-    assert.equal(legacy.episode, echoed);
-    assert.equal(questionFirst(ep).fix, undefined, "a complementary spoken hook needs no change");
-    assert.deepEqual(questionFaults({ ...ep, sahneler: [{ id: "s1", satirlar: [] }] }), ["ilk-satir-yok"]);
-    // Punctuation/case are ignored when catching the exact title spoken aloud.
-    assert.ok(repeatsQuestion({ ...ep, sahneler: [{ id: "s1", satirlar: [{ karakter: "anlatici", metin: "why couldn't 290,000 germans escape Stalingrad" }] }] }));
+    assert.deepEqual(questionFaults(ep), ["ilk-satir-degil"]);
+    assert.match(questionProblems(ep)[0]!, /first spoken line does not say "soru"[^]*QUESTION TITLE$/);
+    const fixed = questionFirst(ep);
+    assert.equal(fixed.fix, `s1: açılış sorusu ("Why Couldn't 290,000 Germans Escape Stalingrad?") ilk satır olarak anlatıcıya eklendi`);
+    const s1 = fixed.episode.sahneler[0]! as unknown as { harita: typeof map; satirlar: { karakter: string; metin: string }[] };
+    assert.deepEqual(s1.satirlar.map((l) => l.karakter), ["anlatici", "anlatici", "paulus"]);
+    assert.equal(s1.satirlar[0]!.metin, ep.soru, "a first line that is not the question is corrected by putting the question first");
+    assert.deepEqual([s1.harita.kamera[0]!.satir, s1.harita.tarih[0]!.satir], [2, 1], "the scene's line cues move one down with the inserted line");
+    assert.ok(opensWithQuestion(fixed.episode) && !questionProblems(fixed.episode).length);
+    assert.equal(questionFirst(fixed.episode).fix, undefined, "said already: nothing more");
+    assert.equal(questionFirst({ ...ep, soru: "The Trap" }).fix, undefined, "a faulty question is never put in the narrator's mouth");
+    assert.equal(questionFirst({ ...ep, oyuncu_kadrosu: [cast[1]!] }).fix, undefined, "no narrator, no line");
+    // Said with other punctuation or case still counts.
+    assert.ok(opensWithQuestion({ ...ep, sahneler: [{ id: "s1", satirlar: [{ karakter: "anlatici", metin: "why couldn't 290,000 germans escape Stalingrad" }] }] }));
     assert.equal(questionVideoTitle("Why Couldn't 290,000 Germans Escape Stalingrad?"), "Why Couldn't 290,000 Germans Escape Stalingrad? #Shorts");
     assert.deepEqual(questionTags("Why Did the Soviets Trap the 6th Army?"), ["why did the soviets trap the 6th army", "why did soviets trap 6th army"]);
   });

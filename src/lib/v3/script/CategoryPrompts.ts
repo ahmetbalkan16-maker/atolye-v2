@@ -39,8 +39,8 @@ export function openingTexts(recipe: KategoriTarifi, lang: Lang): { readonly sum
 
 /** The sentence that bounds the opening block to the opening scene (same words as the war block, kept in one place). */
 export const OPENING_SCOPE: Readonly<Record<Lang, string>> = {
-  tr: "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta soru başlık olarak ekranda kalır; ilk sesli satır onu tekrarlamaz, somut bir tehlike/çelişki/sonuç ekler ve görüntüye eşlik eder. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir; başlık ilk cümlede tekrar edilmez.",
-  en: "This governs the opening scene only. In a Short, the question stays on screen as the title; the first spoken line adds a concrete danger, contradiction or consequence without repeating it, and matches the image. In a long video, put the hook and stakes or outcome before dates and background; do not repeat the title as the first line.",
+  tr: "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta ilk anlatıcı satırı soru olarak kalır ve ilk hamle mevcut erken hamle kuralına uyar. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir; başlık ilk cümlede tekrar edilmez.",
+  en: "This governs the opening scene only. In a Short, keep the question as the first spoken line and keep the existing early-action rule. In a long video, put the hook and stakes or outcome before dates and background; do not repeat the title as the first line.",
 };
 
 const MAP_RULE: Readonly<Record<Lang, Readonly<Record<"geo" | "none", string>>>> = {
