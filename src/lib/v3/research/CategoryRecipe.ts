@@ -76,7 +76,7 @@ export interface RecipeDocumentary extends RecipeDocumentaryText {
   readonly en: RecipeDocumentaryText;
 }
 
-/** The recipe fields the base interface does not know (all optional there; required below for a non-war recipe). */
+/** The recipe fields the base interface does not know (all optional there; `youtube` is required for every recipe, the rest for a non-war one). */
 export interface RecipeExtras {
   readonly youtube?: RecipeYoutube;
   readonly documentary?: RecipeDocumentary;
@@ -144,12 +144,12 @@ export function pickStructure(recipe: KategoriTarifi | undefined, topic: string)
 }
 
 /**
- * The YouTube package fields of a recipe, undefined for war and for no recipe (their package stays as the studio always
- * wrote it, byte for byte). Only a non-war recipe carries them; validateRecipe checks their shape.
+ * The YouTube package fields of a recipe, undefined only when there is no recipe (a recipe-less production's package stays
+ * as the studio always wrote it, byte for byte). Every recipe carries them since the owner gave war its block too
+ * (4 Dec 2026: "Battles & Empires — Animated War History"); validateRecipe checks their shape.
  */
 export function recipeYoutube(recipe: KategoriTarifi | undefined): RecipeYoutube | undefined {
-  if (!recipe || mapModeOf(recipe) === "war") return undefined;
-  return recipeExtras(recipe).youtube;
+  return recipe ? recipeExtras(recipe).youtube : undefined;
 }
 
 /**
@@ -181,9 +181,12 @@ function firstTurnProblems(fileId: string, quality: Record<string, unknown> | un
   return out;
 }
 
-/** The problems of a recipe's `youtube` block (shape only; the playlist names are the owner's, kept in docs/v3/08_YOUTUBE_KANALI.md). */
-function youtubeProblems(fileId: string, y: unknown, required: boolean): string[] {
-  if (y === undefined) return required ? [`${fileId}: "youtube" (tagHints, hashtags, descriptionLine, playlist) is required for a category that is not war`] : [];
+/**
+ * The problems of a recipe's `youtube` block (shape only). Every recipe carries one, war included since the owner's
+ * 4 Dec 2026 decision; the playlist names are the owner's, kept in docs/v3/08_YOUTUBE_KANALI.md.
+ */
+function youtubeProblems(fileId: string, y: unknown): string[] {
+  if (y === undefined) return [`${fileId}: "youtube" (tagHints, hashtags, descriptionLine, playlist) is required for every category`];
   if (!isRecord(y)) return [`${fileId}: "youtube" must be an object`];
   const out: string[] = [];
   const hints = y.tagHints;
@@ -230,9 +233,10 @@ function documentaryProblems(fileId: string, r: Record<string, unknown>, war: bo
 
 /**
  * The problems of a recipe as raw JSON, empty when it is sound. Checked: the id equals the file's name; the base fields
- * the selector needs; the enums (opening kind, map use, humour dose); card, picture-source and transition tokens;
- * and, for every recipe that is not war, the pieces the writer prompt reads (the English twin, a humour dose, at least
- * two scene structures, the YouTube package fields, the documentary rules and the card backdrop). `fileId` is the name of the file without ".json".
+ * the selector needs; the enums (opening kind, map use, humour dose); card, picture-source and transition tokens; the
+ * YouTube package fields every recipe carries; and, for every recipe that is not war, the pieces the writer prompt reads
+ * (the English twin, a humour dose, at least two scene structures, the documentary rules and the card backdrop). `fileId`
+ * is the name of the file without ".json".
  */
 export function validateRecipe(raw: unknown, fileId: string): string[] {
   const out: string[] = [];
@@ -273,7 +277,7 @@ export function validateRecipe(raw: unknown, fileId: string): string[] {
   else if (typeof r.kaliteOlcutleri.savasKontrolleri !== "boolean") out.push(`${fileId}: kaliteOlcutleri.savasKontrolleri must be true or false`);
   if (r.humorDose !== undefined && !(DOSES as readonly unknown[]).includes(r.humorDose)) out.push(`${fileId}: humorDose ${JSON.stringify(r.humorDose)} is not one of ${DOSES.join("|")}`);
   const mode = mapModeOf(r as unknown as KategoriTarifi);
-  out.push(...youtubeProblems(fileId, r.youtube, mode !== "war"));
+  out.push(...youtubeProblems(fileId, r.youtube));
   out.push(...documentaryProblems(fileId, r, mode === "war"));
   if (mode === "war") {
     if (r.humorDose !== "today") out.push(`${fileId}: a war recipe must say "humorDose": "today" (its tone is the studio's own)`);

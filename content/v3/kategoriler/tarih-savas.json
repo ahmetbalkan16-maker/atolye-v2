@@ -34,5 +34,11 @@
     "tempo": { "ilkHamleMaxSn": 8, "ikiTarafGosterilmesi": true },
     "savasKontrolleri": true,
     "acilisHaritaZorunlu": true
+  },
+  "youtube": {
+    "tagHints": ["military history","war history","animated history","battle explained","history documentary","ancient warfare","medieval history","empires"],
+    "hashtags": ["#MilitaryHistory","#History"],
+    "descriptionLine": "An animated documentary on the battles and empires that changed history.",
+    "playlist": "Battles & Empires — Animated War History"
   }
 }

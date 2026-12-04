@@ -32,7 +32,7 @@ export interface YoutubePackage {
   readonly sabitYorum?: string;
   /**
    * The category's two description lines (owner, 3 Dec 2026): what this kind of episode is, and "Playlist: <title>"; placed
-   * before the credits. Absent for war, for no category and in older packages (their description stays as it was).
+   * before the credits. Absent for no category and in older packages (their description stays as it was).
    */
   readonly kategoriSatirlari?: string;
   /** The channel playlist this video belongs to (the category recipe's `youtube.playlist`); absent as above. */
@@ -43,7 +43,7 @@ export interface YoutubePackage {
 
 /**
  * The block placed in the description before the credits: the category's sentence and playlist line and a blank line, or
- * nothing for a package without a category (war, no recipe, older packages).
+ * nothing for a package without a category (no recipe, older packages).
  */
 export function categoryDescriptionBlock(paket: Pick<YoutubePackage, "kategoriSatirlari"> | undefined): string {
   return paket?.kategoriSatirlari ? `${paket.kategoriSatirlari}\n\n` : "";
@@ -56,8 +56,8 @@ export interface PackageOptions {
 }
 
 /**
- * The description lines of a non-war category: its one sentence and the playlist, placed before the credits (owner, 3 Dec
- * 2026). Undefined for war and for no recipe.
+ * The description lines of a category: its one sentence and the playlist, placed before the credits (owner, 3 Dec 2026).
+ * Undefined for no recipe.
  */
 export function categoryDescriptionLines(recipe: KategoriTarifi | undefined): string | undefined {
   const y = recipeYoutube(recipe);
@@ -150,8 +150,8 @@ export function readPackage(text: string, episode: Episode, shorts = false, opti
   const denetim = asked ? { ...pair.denetim, baslik: asked, sorunlar: askedIssues, ceza: askedIssues.reduce((n, i) => n + (i.agirlik === "HARD" ? 10 : 1), 0), yenidenSiralandi: true } : pair.denetim;
   const modelTags = list(v.etiketler, 15, 100);
   const baseTags = question ? [...new Map([...questionTags(question), ...modelTags].map((t) => [t.toLowerCase(), t] as const)).values()].slice(0, 15) : list(v.etiketler, 15, 40);
-  // A non-war category: the recipe's evergreen search terms always reach the tags (the model's own tags first, room kept for
-  // them), and the generic "history animation" is dropped, which would mislabel an economy or space video.
+  // A category: the recipe's evergreen search terms always reach the tags (the model's own tags first, room kept for
+  // them), and the generic "history animation" is dropped, which would mislabel a video of another subject.
   const withHints = category
     ? (() => {
         const own = baseTags.filter((t) => t.toLowerCase() !== "history animation");

@@ -31,6 +31,7 @@ const adRules = loadAdRules(contentRoot);
 
 /** The playlist titles of docs/v3/08_YOUTUBE_KANALI.md ("Çok kategorili kanal"), the owner's, typed into Studio by hand. */
 const PLAYLISTS: Record<string, string> = {
+  "tarih-savas": "Battles & Empires — Animated War History",
   "tarih-olay": "Heists, Hoaxes & Turning Points",
   ekonomi: "Money & Markets — Animated Economic History",
   siyaset: "Power & Politics — Animated Political History",
@@ -63,16 +64,11 @@ const war = loadRecipe(contentRoot, "tarih-savas");
 const recipeOf = (id: string): KategoriTarifi => loadRecipe(contentRoot, id);
 
 function main() {
-  scenario("every non-war recipe carries a valid youtube block with the owner's playlist name; war has none", () => {
+  scenario("every recipe carries a valid youtube block with the owner's playlist name", () => {
     for (const id of recipeIds(contentRoot)) {
       const raw = JSON.parse(readFileSync(path.join(contentRoot, "kategoriler", `${id}.json`), "utf8")) as Record<string, unknown>;
       assert.deepEqual(validateRecipe(raw, id), [], id);
       const y = recipeYoutube(recipeOf(id));
-      if (id === "tarih-savas") {
-        assert.equal(y, undefined, "war keeps today's package");
-        assert.equal(raw.youtube, undefined);
-        continue;
-      }
       assert.ok(y, `${id} has youtube`);
       assert.equal(y.playlist, PLAYLISTS[id], `${id}: playlist equals the channel playlist title`);
       assert.ok(y.tagHints.length >= 6 && y.tagHints.length <= 10, `${id}: 6–10 tag hints`);
@@ -80,10 +76,10 @@ function main() {
       assert.equal(Object.keys(raw).pop(), "youtube", `${id}: youtube is the last key of the recipe`);
       assert.ok(!y.tagHints.some((t) => /history animation/i.test(t)));
     }
-    assert.deepEqual(Object.keys(PLAYLISTS).sort(), recipeIds(contentRoot).filter((id) => id !== "tarih-savas").sort());
+    assert.deepEqual(Object.keys(PLAYLISTS).sort(), recipeIds(contentRoot).sort());
   });
 
-  scenario("validateRecipe refuses a missing or malformed youtube block on a non-war recipe", () => {
+  scenario("validateRecipe refuses a missing or malformed youtube block on any recipe, war included", () => {
     const good = JSON.parse(readFileSync(path.join(contentRoot, "kategoriler", "ekonomi.json"), "utf8")) as Record<string, unknown>;
     const without = { ...good };
     delete without.youtube;
@@ -94,23 +90,42 @@ function main() {
     assert.ok(validateRecipe({ ...good, youtube: { ...y, tagHints: ["a", "b"] } }, "ekonomi").some((p) => p.includes("youtube.tagHints")), "two hints");
     assert.ok(validateRecipe({ ...good, youtube: { ...y, descriptionLine: "" } }, "ekonomi").some((p) => p.includes("descriptionLine")), "empty line");
     assert.ok(validateRecipe({ ...good, youtube: { ...y, playlist: "" } }, "ekonomi").some((p) => p.includes("youtube.playlist")), "empty playlist");
-    assert.deepEqual(validateRecipe(JSON.parse(readFileSync(path.join(contentRoot, "kategoriler", "tarih-savas.json"), "utf8")) as Record<string, unknown>, "tarih-savas"), []);
+    const warRaw = JSON.parse(readFileSync(path.join(contentRoot, "kategoriler", "tarih-savas.json"), "utf8")) as Record<string, unknown>;
+    assert.deepEqual(validateRecipe(warRaw, "tarih-savas"), []);
+    const warWithout = { ...warRaw };
+    delete warWithout.youtube;
+    assert.ok(validateRecipe(warWithout, "tarih-savas").some((p) => p.includes('"youtube"')), "war without the block");
+    assert.ok(validateRecipe({ ...warRaw, youtube: { ...(warRaw.youtube as Record<string, unknown>), hashtags: ["#MilitaryHistory"] } }, "tarih-savas").some((p) => p.includes("youtube.hashtags")), "war with one hashtag");
   });
 
-  scenario("war and no recipe: the prompt and the package are byte for byte what the studio always wrote", () => {
+  scenario("no recipe: the prompt and the package are byte for byte what the studio always wrote", () => {
     for (const shorts of [false, true]) {
-      assert.equal(packagePrompt(episode, shorts, war), packagePrompt(episode, shorts), "prompt");
       assert.match(packagePrompt(episode, shorts), /"history animation"\)\.\n- "hashtagler": 3 hashtags without spaces, starting with "#"\./);
       const plain = readPackage(answer, episode, shorts);
-      assert.deepEqual(readPackage(answer, episode, shorts, { recipe: war }), plain, "package with the war recipe");
       assert.deepEqual(readPackage(answer, episode, shorts, { adRules }), plain, "package with clean words and the ad rules");
       assert.equal(plain.kategoriSatirlari, undefined);
       assert.equal(plain.oynatmaListesi, undefined);
       assert.equal(categoryDescriptionBlock(plain), "");
+      assert.equal(categoryDescriptionLines(undefined), undefined);
     }
     assert.deepEqual(readPackage(answer, episode).hashtagler, ["#TestEvent", "#History", "#Shorts"]);
     assert.deepEqual(readPackage(answer, episode, true).hashtagler, ["#Shorts", "#TestEvent", "#History"]);
     assert.ok(readPackage(answer, episode).etiketler.includes("history animation"));
+  });
+
+  scenario("war: its package gets the war tag hints, the MilitaryHistory hashtags and the Battles & Empires playlist", () => {
+    const y = recipeYoutube(war)!;
+    assert.deepEqual(y.hashtags, ["#MilitaryHistory", "#History"]);
+    assert.equal(y.playlist, "Battles & Empires — Animated War History");
+    const prompt = packagePrompt(episode, false, war);
+    for (const hint of y.tagHints) assert.ok(prompt.includes(hint), `prompt names the war hint "${hint}"`);
+    const p = readPackage(answer, episode, false, { recipe: war });
+    assert.ok(y.tagHints.filter((h) => p.etiketler.includes(h)).length >= 6, "the war terms are in the tags");
+    assert.deepEqual(p.hashtagler, ["#TestEvent", "#MilitaryHistory", "#History"]);
+    assert.equal(p.kategoriSatirlari, `${y.descriptionLine}\nPlaylist: Battles & Empires — Animated War History`);
+    assert.equal(p.oynatmaListesi, "Battles & Empires — Animated War History");
+    assert.equal(categoryDescriptionBlock(p), `${y.descriptionLine}\nPlaylist: Battles & Empires — Animated War History\n\n`);
+    assert.equal(categoryDescriptionLines(war), p.kategoriSatirlari);
   });
 
   for (const id of Object.keys(PLAYLISTS)) {
