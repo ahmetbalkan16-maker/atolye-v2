@@ -10,8 +10,9 @@ import { GPU_PAUSE_C, GPU_START_C, unloadOllama, waitForCoolGpu } from "../util/
 import { runChecked } from "../util/Proc";
 import { PythonLineServer } from "../util/PythonLineServer";
 import type { V3Paths } from "../V3Paths";
-import { hornProblems } from "./AudioQuality";
+import { decodeMono, hornProblems } from "./AudioQuality";
 import { measurePiece, type PieceStats } from "./MusicComposer";
+import { SCREECH_RATE, screechOf } from "./ScreechDetector";
 
 /**
  * The sound designer (Efektçi; owner approval 20 Oct 2026, "integrated, usable without Claude or Codex, reliable"),
@@ -336,7 +337,8 @@ export class SfxDesigner {
       await fs.mkdir(this.paths.asciiTemp, { recursive: true });
       const pcm = await this.samples8k(file);
       // A repeated blow is kept as its pattern: only its single take was one blow.
-      const problems = [...(req.impact && !req.repeat ? impactProblems(pcm, 8000) : []), ...hornProblems(pcm, 8000)];
+      // The screech check is new too (tulip-mania Short, 4 Dec 2026): a kept screechy take is refused here, never deleted.
+      const problems = [...(req.impact && !req.repeat ? impactProblems(pcm, 8000) : []), ...hornProblems(pcm, 8000), ...screechOf(await decodeMono(this.paths, file, SCREECH_RATE), req.kind)];
       if (problems.length) return { problems: problems.map((p) => `kütüphanedeki ses ${p}`), take: true };
       return { file, cached: true };
     }
@@ -393,7 +395,8 @@ export class SfxDesigner {
     const pcm = await this.samples8k(tmp);
     const contrast = req.percussive ? onsetContrastDb(pcm, 8000) : undefined;
     // No effect or bed may come out a held tone (owner, 13 Nov 2026: "savaş borazanı sesi ... hala videonun bazı yerlerinde").
-    const problems = [...soundProblems(stats, req, contrast), ...(req.impact ? impactProblems(pcm, 8000) : []), ...hornProblems(pcm, 8000)];
+    // Nor a screech or whistle (owner, 4 Dec 2026, "gıcırtı" at 22–26 s of a Short: a paper rustle with a bright hiss and no body).
+    const problems = [...soundProblems(stats, req, contrast), ...(req.impact ? impactProblems(pcm, 8000) : []), ...hornProblems(pcm, 8000), ...screechOf(await decodeMono(this.paths, tmp, SCREECH_RATE), req.kind)];
     if (problems.length) {
       await fs.rm(tmp, { force: true });
       await fs.writeFile(refused, `${JSON.stringify({ model: MOSS_SFX_MODEL_ID, ...req, problems, stats, created: new Date().toISOString() }, null, 2)}\n`);
