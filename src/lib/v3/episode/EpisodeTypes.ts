@@ -118,6 +118,12 @@ export interface CastEntry {
    * never a reason to reject a script: an unknown or missing one is read from the role and name.
    */
   readonly koken?: string;
+  /**
+   * The character's social class (DefaultLook.SOCIAL_CLASSES: "halk", "esnaf", "asil"; Kostüm brain proposal, 4 Dec 2026:
+   * medieval dress was divided by class): an invented character's skin leans to the weathered end of their people's range
+   * (outdoor labour) or the pale end (indoor wealth). Optional; an unknown or missing one changes nothing.
+   */
+  readonly sinif?: string;
 }
 
 export interface SceneBackgroundQuery {

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
-import { ageOf, bareLegs, defaultFace, faceFor, isFemale, ORIGIN_TONES, originOf, periodYear, SKIN_TONES } from "../src/lib/v3/costumes/DefaultLook";
+import { ageOf, bareLegs, defaultFace, faceFor, isFemale, ORIGIN_TONES, originOf, periodYear, SKIN_TONES, socialClassOf } from "../src/lib/v3/costumes/DefaultLook";
 import type { CastEntry, Episode } from "../src/lib/v3/episode/EpisodeTypes";
 import { figureScaleFor, SHORT_FIGURE_SCALE } from "../src/lib/v3/render/Format";
 
@@ -94,6 +94,27 @@ scenario("a character's people sets their skin range: the script's koken first, 
   assert.equal(originOf({ rol: "Spanish conquistador", ad: "Pizarro" }), "akdeniz", "assert.equal(originOf({ rol: \"Spanish conquistador\", ad: \"Pizarro\" }), \"akdeniz\")");
   assert.equal(originOf({ rol: "Osmanlı yeniçerisi" }), "orta-dogu", "assert.equal(originOf({ rol: \"Osmanlı yeniçerisi\" }), \"orta-dogu\")");
   assert.equal(originOf({ rol: "Romalı lejyoner" }), "akdeniz", "assert.equal(originOf({ rol: \"Romalı lejyoner\" }), \"akdeniz\")");
+});
+
+scenario("a social class leans the skin inside the people's range: halk weathered, asil pale, esnaf and none unchanged", () => {
+  const index = (t: string) => SKIN_TONES.indexOf(t as (typeof SKIN_TONES)[number]);
+  assert.equal(socialClassOf({ sinif: " Asil " }), "asil", "case and spaces are forgiven");
+  assert.equal(socialClassOf({ sinif: "king" }), undefined, "an unknown class is no class");
+  for (let i = 0; i < 40; i++) {
+    const id = `k${i}`;
+    const whole = ORIGIN_TONES["akdeniz"];
+    const halk = index(defaultFace({ id, koken: "akdeniz", sinif: "halk" }).ten!);
+    const asil = index(defaultFace({ id, koken: "akdeniz", sinif: "asil" }).ten!);
+    assert.ok(halk >= whole[2]! && whole.includes(halk as never), `halk stays in the darker half of its people's range: ${halk}`);
+    assert.ok(asil <= whole[1]! && whole.includes(asil as never), `asil stays in the paler half of its people's range: ${asil}`);
+    assert.equal(defaultFace({ id, koken: "akdeniz", sinif: "esnaf" }).ten, defaultFace({ id, koken: "akdeniz" }).ten, "esnaf is the whole range, as before");
+    assert.equal(defaultFace({ id, sinif: "nonsense" }).ten, defaultFace({ id }).ten, "an unknown class changes nothing");
+  }
+  const tones = (s: string) => new Set(Array.from({ length: 60 }, (_, i) => defaultFace({ id: `z${i}`, koken: "akdeniz", sinif: s }).ten!));
+  assert.ok(Math.max(...[...tones("asil")].map(index)) < Math.min(...[...tones("halk")].map(index)), "the classes separate");
+  const cast = [entry({ id: "lord", koken: "akdeniz", sinif: "asil" }), entry({ id: "farmer", koken: "akdeniz", sinif: "halk" })];
+  const skins = toRenderCast(cast, "kukla").map((m) => index(m.costume.look!.skin!));
+  assert.ok(skins[0]! <= 2 && skins[1]! >= 3, `the cast mapper hands the class on: ${skins.join(",")}`);
 });
 
 scenario("whole words only: Hannibal is not Han China, a hunter not a Hun, a romantic poet not a Roman", () => {

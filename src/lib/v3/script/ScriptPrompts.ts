@@ -23,7 +23,7 @@ import { briefMapMode, categoryStyleRules, nonWarOpeningBlock, nonWarShortShares
 import { mapBlocksText, sceneKindText } from "./ScriptMapPrompts";
 import { SHORT_SHARES_FROM_S } from "./MapRules";
 import { HOOK_FOLLOW_MAX_WORDS } from "./HookFollow";
-import { ORIGINS } from "../costumes/DefaultLook";
+import { ORIGINS, SOCIAL_CLASSES } from "../costumes/DefaultLook";
 
 /**
  * Prompt templates for the V3 script writer and its fact-check pass. Allowed values are read from the episode
@@ -570,6 +570,10 @@ CAST / KADRO
 - "koken": EVERY visible character's people, one of ${ORIGINS.join(", ")} (a Roman or Greek is "akdeniz", a Persian or
   an Ottoman Turk "orta-dogu", an Inca or Aztec "amerika-yerli", a Carthaginian "kuzey-afrika", a Dutchman or German
   "kuzey-avrupa"). Their face and skin are drawn for it, so two peoples meeting in a scene look like who they were.
+- "sinif": EVERY visible character's social class, one of ${SOCIAL_CLASSES.join(", ")} (halk: peasants, labourers, common
+  soldiers; esnaf: merchants, craftsmen, townsfolk; asil: nobles, rulers, high clergy). Dress follows it as the period
+  divided it: plain undyed or cheap-dyed cloth and no trim for halk, good cloth for esnaf, costly dyes, furs and trim for
+  asil — so a lord and a farmer in one scene never look alike.
 - NEVER invent a real-sounding person: a commander, admiral, pilot or minister you cannot name from the sources is an
   unnamed role ("Italian Admiral", "Swordfish Pilot"), and an invented character gets a role or a first name only,
   never a rank and a full name. Every "portre" article is checked; a made-up one stops the script (the Taranto Short's
@@ -691,7 +695,7 @@ JSON SHAPE (an example — fill every value for this topic):
  "kaynaklar":[{"id":"yazar-yil","kunye":"Author, Title, Publisher, Year"}],
  "oyuncu_kadrosu":[
   {"id":"anlatici","ad":"…","rol":"…","kostum_paketi":"","renk":"#333333","ses_id":"${brief.dil === "en" ? "en-anlatici" : "anlatici"}","konusma_tarzi":"…","gorunur":false},
-  {"id":"karakter-1","ad":"…","rol":"…","kostum_paketi":"ottoman-1453","renk":"#b3263a","ses_id":"${brief.sesler?.[0]?.id ?? "karakter-1"}","konusma_tarzi":"…","gorunur":true,"koken":"orta-dogu",
+  {"id":"karakter-1","ad":"…","rol":"…","kostum_paketi":"ottoman-1453","renk":"#b3263a","ses_id":"${brief.sesler?.[0]?.id ?? "karakter-1"}","konusma_tarzi":"…","gorunur":true,"koken":"orta-dogu","sinif":"asil",
    "kostum":{"giysi":"kaftan","renkler":{"ana":"#b3263a","ikincil":"#e8b23a","ic":"#f3d27a","sus":"#e8b23a"},"bas":"padisah-kavugu","sakal":"sakal-genc","ayakkabi":"sari-mest"}}],
  "sahneler":[
   {"id":"s1-kanca","sure_hedef":12,"mekan":"…","arka_plan_sorgusu":{"tr":"…","en":"…","wiki":"…","ara":["…"],"tasarim":"…","tur":"set"},"ortam":{"zaman":"gece","manzara":"nehir_kiyisi","uslup":"roma","hava":"sis","isik":"mesale"},"duygu":"merak","muzik_ruh_hali":"gizemli","gecis":"kes",

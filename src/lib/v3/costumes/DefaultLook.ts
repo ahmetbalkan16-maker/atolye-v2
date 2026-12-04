@@ -66,6 +66,20 @@ export function originOf(c: { readonly koken?: string; readonly rol?: string; re
   return ORIGIN_WORDS.find(([, en, turkish]) => en.test(text) || turkish?.test(text))?.[0];
 }
 
+/**
+ * Social classes a script may name (Kostüm brain proposal, 4 Dec 2026: "medieval attire was strictly divided by social
+ * classes"): "halk" labourers, peasants and common soldiers; "esnaf" merchants, craftsmen and townsfolk; "asil" nobles,
+ * rulers and high clergy. The dress itself comes from the catalog's rank notes; here the class only leans the skin inside
+ * the character's people's range — outdoor work weathers it, indoor wealth keeps it pale.
+ */
+export const SOCIAL_CLASSES = ["halk", "esnaf", "asil"] as const;
+export type SocialClass = (typeof SOCIAL_CLASSES)[number];
+
+export function socialClassOf(c: { readonly sinif?: string }): SocialClass | undefined {
+  const given = c.sinif?.trim().toLowerCase();
+  return SOCIAL_CLASSES.find((k) => k === given);
+}
+
 // Soft shapes only: "uzun" and "genis" read as a box on an invented face (kept for likenesses, which follow a portrait).
 const MALE_SHAPES: readonly V3FaceShape[] = ["oval", "yuvarlak", "kare", "oval"];
 const FEMALE_SHAPES: readonly V3FaceShape[] = ["oval", "yuvarlak"];
@@ -92,6 +106,8 @@ export interface LookCues {
   readonly ad?: string;
   /** The script's people (ORIGINS); none: read from the role and name. */
   readonly koken?: string;
+  /** The script's social class (SOCIAL_CLASSES); none or unknown: the whole range. */
+  readonly sinif?: string;
   readonly ses_id?: string;
   readonly kostum?: Pick<CastCostume, "giysi" | "sakal" | "biyik" | "sac">;
 }
@@ -118,10 +134,15 @@ function browOf(c: LookCues, age: V3Age): string {
   return c.kostum?.sac?.renk ?? "#4a3423";
 }
 
-/** The skin tone in the character's people's range (by id within it), the middle range for an unknown people. */
+/**
+ * The skin tone in the character's people's range (by id within it), the middle range for an unknown people. A "halk"
+ * character takes the darker half of it, an "asil" the paler half (ranges run light to deep); "esnaf" and none: all of it.
+ */
 function skinOf(c: LookCues, h: number): string {
   const origin = originOf(c);
-  const range: readonly number[] = origin ? ORIGIN_TONES[origin] : UNKNOWN_TONES;
+  const whole: readonly number[] = origin ? ORIGIN_TONES[origin] : UNKNOWN_TONES;
+  const social = socialClassOf(c);
+  const range = social === "halk" ? whole.slice(whole.length >> 1) : social === "asil" ? whole.slice(0, Math.ceil(whole.length / 2)) : whole;
   return SKIN_TONES[range[(h >>> 9) % range.length]!]!;
 }
 
