@@ -119,7 +119,15 @@ function stop() {
       // nothing to undo
     }
   }
-  for (const p of [keyFile, v3Copy, runtimeRoot, authorityRoot, path.join(out, "chrome-profile")]) rmSync(p, { recursive: true, force: true });
+  // Headless Chrome can hold its profile for a moment after the sweep ends (EPERM, 4 Dec 2026): retry, and never let the
+  // cleanup turn a clean audit into a failed one — a left-over profile only costs disk in the temp area.
+  for (const p of [keyFile, v3Copy, runtimeRoot, authorityRoot, path.join(out, "chrome-profile")]) {
+    try {
+      rmSync(p, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    } catch (e) {
+      console.log(`temizlik: silinemedi (${p}): ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 process.on("exit", stop);
 process.on("SIGINT", () => process.exit(130));
