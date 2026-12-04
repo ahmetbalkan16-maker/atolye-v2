@@ -169,7 +169,7 @@ async function main() {
   });
 
   await scenario("C the Short beat map: 0–3 s question stays, the rest keeps its share; the writer gets it for a Short only", () => {
-    // The title question stays visible in the first beat; the voice adds a complementary hook.
+    // Since 23 Nov 2026 (owner, after Knowledgia's Shorts): a ~60 s reference, the question title read out at 0–3 s.
     assert.deepEqual(shortBeats(goals, 45).map((b) => [b.id, b.basSn, b.bitSn]), [["soru", 0, 3], ["baglam", 3, 5], ["ilk_hamle", 5, 7], ["neden", 7, 23], ["doruk", 23, 38], ["final", 38, 45]]);
     assert.deepEqual(shortBeats(goals, 60).map((b) => [b.id, b.basSn, b.bitSn]), [["soru", 0, 3], ["baglam", 3, 6], ["ilk_hamle", 6, 8], ["neden", 8, 30], ["doruk", 30, 50], ["final", 50, 60]], "the 60 s default is the map itself");
     // The 90 s default (owner, 23 Nov 2026): the hook, the stakes and the first action keep their seconds — scaled as
@@ -184,7 +184,7 @@ async function main() {
     assert.ok(b30.every((b, i) => b.bitSn > b.basSn && (i === 0 || b.basSn === b30[i - 1]!.bitSn)), "assert.ok(b30.every((b, i) => b.bitSn > b.basSn && (i === 0 || b.basSn === b30[i - 1]!.bitSn)))");
     assert.equal(shortBeats(goals, 60).at(-1)!.bitSn, 60, "assert.equal(shortBeats(goals, 60).at(-1)!.bitSn, 60)");
     const rule = shortBeatRule(goals, 45, "en");
-    assert.match(rule, /^- BEAT MAP \(approximate; the story's own flow comes first\): 0–3 s the question title stays visible from frame one; the first spoken hook adds a concrete danger/);
+    assert.match(rule, /^- BEAT MAP \(approximate; the story's own flow comes first\): 0–3 s the question: the narrator reads the video's question title word for word/);
     assert.match(rule, /38–45 s the answer in one sentence in the question's own words/);
     const brief = { konu: "Caesar and the pirates", donem: "75 BC", ton: "mizahi" as const, dil: "en" as const };
     assert.ok(writingPrompt({ ...brief, hedefSureSn: 45, kisaZamanHaritasi: rule }, []).includes(rule), "assert.ok(writingPrompt({ ...brief, hedefSureSn: 45, kisaZamanHaritasi: rule }, []).includes(rule))");
@@ -266,7 +266,7 @@ async function main() {
     assert.match(openingChecks(goals, { ...base, followUp: { text: "On August 2nd, 216 BC, nobody listens to me!", byCharacter: true } })[4]!.text, /karakter cevap veriyor/);
     // The beat map no longer asks for a "who, where and when" set-up line after the hook.
     assert.doesNotMatch(shortBeatRule(goals, 45, "en"), /set up who, where and when/);
-    assert.match(shortBeatRule(goals, 45, "en"), /3–5 s advance the hook with new information, never a restatement: clarify what is happening and what is at stake in at most 12 words/);
+    assert.match(shortBeatRule(goals, 45, "en"), /3–5 s the stakes in one short line \(at most 12 words/);
     const scene = (id: string, extra: Record<string, unknown> = {}) => ({ id, muzik_ruh_hali: "playful", satirlar: [{ jest: "point", sfx: "pop" }], kamera: [{ tip: "zoom", t: 0 }], gecis: "wipe", ...extra });
     assert.equal(scenePlanCheck([scene("s1"), scene("s2")]).ok, true, "assert.equal(scenePlanCheck([scene(\"s1\"), scene(\"s2\")]).ok, true)");
     const gaps = scenePlanCheck([scene("s1"), scene("s2", { kamera: undefined, gecis: undefined, satirlar: [{}] }), scene("s3", { kamera: undefined, satirlar: [{}], harita: { kamera: [{}], ordular: [{}] } })]);
@@ -294,20 +294,18 @@ async function main() {
     // A name opening the hook counts once the episode knows it; a stake word counts as well.
     assert.match(openingChecks(goals, { firstLine: { text: "Hannibal never loses.", byCharacter: true, startS: 0.4 }, firstSceneCards: [], names })[1]!.text, /ad \("Hannibal"\)/);
     assert.match(openingChecks(goals, { firstLine: { text: "Nobody walks out of this fog.", byCharacter: true, startS: 0.4 }, firstSceneCards: [] })[1]!.text, /tehlike\/sonuç \("nobody"\)/);
-    // A question Short keeps the title on screen; the spoken line adds an anchored hook, and an empty/black frame is a fault.
+    // A question Short (owner, 23 Nov 2026, after Knowledgia's Shorts): the narrator reads the title question first; an
+    // empty or black first frame is a fault.
     const q = "Why Couldn't 290,000 Germans Escape Stalingrad?";
-    const asked = openingChecks(goals, { firstLine: { text: "The Stalingrad pocket closes before Paulus can leave.", byCharacter: false, startS: 0.2 }, firstVisualEventS: 0.5, firstSceneCards: [], question: q, names: ["Stalingrad", "Paulus"], blankMeasured: true });
-    assert.deepEqual(asked.map((c) => c.ok), [true, true, true, true, true, true], asked.map((c) => c.text).join("\n"));
-    assert.match(asked[0]!.text, /^İlk 3 sn — sesli kanca: 0\.2 sn'de başlığı tamamlıyor/);
-    assert.match(asked[5]!.text, /^İlk kare: resim ilk kareden ekranda/);
-    const echoed = openingChecks(goals, { firstLine: { text: "Why couldn't 290,000 Germans escape Stalingrad?", byCharacter: false, startS: 0.2 }, firstVisualEventS: 0.5, firstSceneCards: [], question: q, names: ["Stalingrad"], blankMeasured: true });
-    assert.deepEqual(echoed.map((c) => c.ok), [false, true, true, true, true, true]);
-    assert.match(echoed[0]!.text, /başlık sorusu aynen tekrar ediliyor/);
-    const notAsked = openingChecks(goals, { firstLine: { text: "Paulus is stuck.", byCharacter: false, startS: 0.2 }, firstVisualEventS: 0.5, firstSceneCards: [], question: "The Trap", names: ["Paulus"], blankMeasured: true, blank: "ilk çekim geçişle (murekkep) giriyor — ilk kareler boş" });
-    assert.deepEqual(notAsked.map((c) => c.ok), [true, false, true, true, true, false]);
-    assert.match(notAsked[0]!.text, /başlığı tamamlıyor \("Paulus is stuck\."\)/);
+    const asked = openingChecks(goals, { firstLine: { text: "Why couldn't 290,000 Germans escape Stalingrad?", byCharacter: false, startS: 0.2 }, firstVisualEventS: 0.5, firstSceneCards: [], question: q, names: ["Stalingrad"], blankMeasured: true });
+    assert.deepEqual(asked.map((c) => c.ok), [true, true, true, true, true], asked.map((c) => c.text).join("\n"));
+    assert.match(asked[0]!.text, /^İlk 3 sn — soru: 0\.2 sn'de anlatıcı başlıktaki soruyu okuyor/);
+    assert.match(asked[4]!.text, /^İlk kare: resim ilk kareden ekranda/);
+    const notAsked = openingChecks(goals, { firstLine: { text: "Paulus is stuck.", byCharacter: false, startS: 0.2 }, firstVisualEventS: 0.5, firstSceneCards: [], question: "The Trap", blankMeasured: true, blank: "ilk çekim geçişle (murekkep) giriyor — ilk kareler boş" });
+    assert.deepEqual(notAsked.map((c) => c.ok), [false, false, true, true, false]);
+    assert.match(notAsked[0]!.text, /ilk söz soru DEĞİL \("Paulus is stuck\."\)/);
     assert.match(notAsked[1]!.text, /SORUN: soru-degil/);
-    assert.match(notAsked[5]!.text, /^İlk kare: BOŞ — ilk çekim geçişle/);
+    assert.match(notAsked[4]!.text, /^İlk kare: BOŞ — ilk çekim geçişle/);
     assert.equal(openingChecks(goals, { firstSceneCards: [] }).some((c) => c.text.startsWith("İlk kare")), false, "no blank row unless measured");
   });
 

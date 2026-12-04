@@ -363,8 +363,8 @@ function categoryOpeningRules(brief: ScriptBrief): string {
   const frameLabel = brief.dil === "tr" ? "İlk kare" : "First frame";
   const formatLabel = brief.dil === "tr" ? (short ? "Shorts" : "Uzun video") : (short ? "Short" : "Long video");
   const rules = brief.dil === "tr"
-    ? "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta soru başlık olarak ekranda kalır; ilk sesli satır onu tekrarlamaz, somut bir tehlike/çelişki/sonuç ekler ve görüntüye eşlik eder. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir; başlık ilk cümlede tekrar edilmez."
-    : "This governs the opening scene only. In a Short, the question stays on screen as the title; the first spoken line adds a concrete danger, contradiction or consequence without repeating it, and matches the image. In a long video, put the hook and stakes or outcome before dates and background; do not repeat the title as the first line.";
+    ? "Bu yönerge yalnızca açılış sahnesini belirler. Shorts'ta ilk anlatıcı satırı soru olarak kalır ve ilk hamle mevcut erken hamle kuralına uyar. Uzun videoda kanca ve tehlike/sonuç, tarih ve arka plan bilgisinden önce gelir; başlık ilk cümlede tekrar edilmez."
+    : "This governs the opening scene only. In a Short, keep the question as the first spoken line and keep the existing early-action rule. In a long video, put the hook and stakes or outcome before dates and background; do not repeat the title as the first line.";
   const mapRule = brief.dil === "tr"
     ? recipe.acilis.tur === "harita" ? "Savaş açılışı harita üzerinde olur." : "Açılış türü harita değildir; ilk sahneyi kategori görüntüsüyle aç, haritayı yalnız hikâye gerektiğinde kullan."
     : recipe.acilis.tur === "harita" ? "Open this battle on its map." : "This opener is not a map; use the category image first and bring in a map only where the story needs one.";
@@ -379,8 +379,8 @@ function categoryOpeningRules(brief: ScriptBrief): string {
  * before it answers the first line (19 Nov 2026, retention beats — see RETENTION_BEATS). Since 23 Nov 2026 (owner, after the
  * Lake Trasimene Short's joke hook and its Alps backstory at 8–19 s) the hook carries a concrete anchor, never a joke
  * (HookFollow.hookAnchor), and no background comes before the first action (ShortOpening.backstoryProblems). Since the
- * same day's study of Knowledgia's Shorts (owner: "bütün planları uygula") the question remains the visible title while
- * a concrete spoken hook complements it (QuestionTitle), the Short is told on vertical maps (~90%) and shows one big number.
+ * same day's study of Knowledgia's Shorts (owner: "bütün planları uygula") the hook is the Short's question title read
+ * out first by the narrator over a map (QuestionTitle), the Short is told on vertical maps (~90%) and shows one big number.
  * Since 27 Nov 2026 (owner: "insanları çekecek başlangıçlar yapmamız gerekiyor"; docs/v3/KANCA_ANALIZI_2026-11-27.md) the
  * first meaningful visual event appears by 3 s, the actual action by 8 s, and a map move is visible on the map itself (a
  * badge's quip is not one); the stakes line may be the
@@ -394,12 +394,10 @@ YOUTUBE SHORTS — bu, telefonda akışta dik izlenen ${b.hedefSureSn} saniye ya
   yazacağı, bu Short'un cevapladığı soru; 4–14 kelime, Why/How/What/When/Who ile başlar, "?" ile biter, içinde bir ad ya
   da sayı vardır ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's Fleet?"). En çok
   izlenen soru kalıpları: bir şey nasıl oluştu ya da nasıl bu kadar hızlı büyüdü; bir şey neden OLMADI (X neden
-  fethedilemedi); bir şey neden çöktü. "Soru" ilk kareden ekranda duran video başlığıdır; anlatıcı onu okumaz veya başka
-  sözlerle yeniden sormaz. İlk sesli satır en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle soruya YENİ bir şey ekler:
-  doğrulanmış somut tehlike, çelişki ya da yaklaşan sonuç. Merak uyandırır, cevabı hemen vermez; ad/sayı/sonuç dayanağı
-  taşır. Selam ve konu dışı espriyle açılmaz.
+  fethedilemedi); bir şey neden çöktü. EN İLK satır, anlatıcının bu soruyu kelimesi kelimesine söylemesidir — ilk sahnenin
+  üstünde; videonun başlığı da budur. Önünde selam, espri ya da başka cümle yok. Espri sonraki satırlara kalır.
 ${shortOpeningVisualRule(b, "tr")}
-- İlk kancadan sonraki satır yeni bilgiyle ilerletir: ilk cümleyi tekrarlamaz; en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle ne olduğu ve neyin tehlikede olduğunu netleştirir (kim
+- Kancadan hemen sonraki satır izleyiciyi tutar: en fazla ${HOOK_FOLLOW_MAX_WORDS} kelimeyle, soruyu cevaplamadan doğrulanmış somut bir tehlike, çelişki ya da yaklaşan sonuç ekler ve içinde bir ad, sayı ya da net bir pay taşır (kim
   ne istiyor, ne ters gitmek üzere). Tarih, saat ya da "yer, tarih" ile AÇILMAZ — "yer_tarih" kartı nerede ve ne zaman
   olduğunu zaten gösteriyor; önemli bir tarih sonraki bir satıra girer. (Kanalın 45–56 sn'lik Short'larında izleyicinin
   yaklaşık yarısı tam bu satırda, 4–12. saniyede kaydırdı.) Bu satırı anlatıcı yerine ANA KARAKTER de rozetinden kendi
@@ -438,12 +436,11 @@ YOUTUBE SHORT — this is a YouTube Short of ${b.hedefSureSn} seconds or less, w
   viewer would type into search, which this Short answers; 4–14 words, opening with Why/How/What/When/Who, ending in "?",
   with a name or a number in it ("Why Couldn't 290,000 Germans Escape Stalingrad?", "How Did 21 Biplanes Sink Italy's
   Fleet?"). The questions that draw most: how something was formed or grew so fast; why something did NOT happen (why
-  wasn't X conquered); why something collapsed. Keep "soru" visible from frame one as the video's title; the narrator
-  does not read or paraphrase it. The first spoken line adds a NEW, source-grounded danger, contradiction or imminent
-  consequence in at most ${HOOK_FOLLOW_MAX_WORDS} words. It carries a name, number or concrete stake, creates curiosity
-  without giving away the answer, and contains no greeting or unrelated joke.
+  wasn't X conquered); why something collapsed. The VERY FIRST line is the narrator saying exactly that question, word for
+  word, over the first scene; it is also the video's title. No greeting, no joke, nothing before it. The jokes come in
+  the lines after it.
 ${shortOpeningVisualRule(b, "en")}
-- The next line advances the hook with new information, never a restatement: what is happening and what is at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words
+- The line right after the hook keeps the scroller: what is happening and what is at stake in at most ${HOOK_FOLLOW_MAX_WORDS} words, adding a concrete, verified danger, contradiction or coming consequence with a name, number or clear stake, without answering the question
   (who wants what, what is about to go wrong). It NEVER opens on a date, a time or "place, date" — the "yer_tarih" card
   already shows where and when; a date that matters goes in a later line. (On our 45–56 s Shorts about half the viewers
   swiped away on exactly this line, between 4 and 12 seconds.) Instead of the narrator, the MAIN CHARACTER may say this

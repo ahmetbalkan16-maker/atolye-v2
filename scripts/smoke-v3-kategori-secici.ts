@@ -73,7 +73,7 @@ scenario("all six category opening recipes reach long-video and Shorts writer pr
     const longPrompt = writingPrompt({ ...base, hedefSureSn: 600 }, []);
     assert(shortPrompt.includes(tariff.acilis.shorts!), `${id}: Shorts yönergesi prompta girmedi`);
     assert(longPrompt.includes(tariff.acilis.video!), `${id}: video yönergesi prompta girmedi`);
-    assert(shortPrompt.includes("Soru başlığı ilk kareden") && shortPrompt.includes("ilk sesli satır") && shortPrompt.includes("tekrarlamadan"), `${id}: Shorts açılışı başlık sorusunu tekrar ediyor`);
+    assert(shortPrompt.includes("EN İLK satır, anlatıcının bu soruyu kelimesi kelimesine söylemesidir") && shortPrompt.includes("videonun başlığı da budur"), `${id}: Shorts açılışında anlatıcı soru başlığını okumuyor`);
     assert(shortPrompt.includes("İlk anlamlı görsel olay ilk 3 sn içinde") && shortPrompt.includes("Gerçek olay/çatışma ise ilk 8 sn içinde"), `${id}: erken görsel hareket/hamle kuralı yok`);
     assert(longPrompt.includes("başlık ilk cümlede tekrar edilmez"), `${id}: uzun video açılışında başlık tekrarı engellenmiyor`);
     if (tariff.acilis.tur !== "harita") assert(!shortPrompt.includes("İlk sahne bir HARİTA sahnesidir"), `${id}: açılış gereksiz yere harita istiyor`);
@@ -85,7 +85,7 @@ scenario("all six category opening recipes reach long-video and Shorts writer pr
     assert(englishShort.includes(twin?.shorts ?? tariff.acilis.shorts!), `${id}: English Shorts yönergesi prompta girmedi`);
     assert(englishLong.includes(twin?.video ?? tariff.acilis.video!), `${id}: English video yönergesi prompta girmedi`);
     if (twin) assert(!englishShort.includes(tariff.acilis.shorts!) && !englishLong.includes(tariff.acilis.video!), `${id}: English prompta Türkçe tarif metni var`);
-    assert(englishShort.includes("does not read or paraphrase it") && englishShort.includes("first meaningful visual event appears within 3 s"), `${id}: English Shorts hook rule missing`);
+    assert(englishShort.includes("The VERY FIRST line is the narrator saying exactly that question") && englishShort.includes("first meaningful visual event appears within 3 s"), `${id}: English Shorts question-title rule missing`);
     assert(englishLong.includes("do not repeat the title as the first line"), `${id}: English long-video title-repeat rule missing`);
   }
 });

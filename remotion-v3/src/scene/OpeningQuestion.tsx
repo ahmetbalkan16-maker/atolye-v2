@@ -7,10 +7,10 @@ export const OPENING_QUESTION_S = 3.6;
 const FADE_S = 0.35;
 
 /**
- * The native vertical Short's visible title from frame 0 (owner, 26 Nov 2026, review of the Stalingrad Short
- * bolGvK1B9m0): keep the question legible over the opening image while the narration adds a separate, complementary hook.
- * Drawn above every shot — a tall map or a stage — in the upper third, under the place card and date stamp, then faded out
- * so the map is free again.
+ * The native vertical Short's question on screen from frame 0 (owner, 26 Nov 2026, review of the Stalingrad Short
+ * bolGvK1B9m0: the question was read out first but shown only in the stage bands at the very end; the opening was a bare
+ * map). Knowledgia's Shorts show the question in big letters while it is spoken. Drawn above every shot — a tall map or a
+ * stage — in the upper third, under the place card and date stamp, then faded out so the map is free again.
  */
 export function OpeningQuestion({ text }: { text: string }) {
   const frame = useCurrentFrame();
