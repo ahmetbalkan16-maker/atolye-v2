@@ -69,19 +69,19 @@ scenario("INFO_CARD_KINDS lists the three category cards and the recipe tokens a
 });
 
 scenario("the validator accepts a sound chart, scale and orbit card", () => {
-  assert.equal(cardErrors(chart()), "");
-  assert.equal(cardErrors(chart({ style: "bar", unit: undefined, source: undefined })), "");
-  assert.equal(cardErrors(scale()), "");
+  assert.equal(cardErrors(chart()), "", "assert.equal(cardErrors(chart()), \"\")");
+  assert.equal(cardErrors(chart({ style: "bar", unit: undefined, source: undefined })), "", "assert.equal(cardErrors(chart({ style: \"bar\", unit: undefined, source: undefined })), \"\")");
+  assert.equal(cardErrors(scale()), "", "assert.equal(cardErrors(scale()), \"\")");
   assert.equal(cardErrors(scale({ items: [{ label: "Sand", size: 0.5, unit: "mm" }, { label: "Cell", size: 20, unit: "µm" }, { label: "Virus", size: 100, unit: "nm" }] })), "", "mixed length units convert");
-  assert.equal(cardErrors(orbit()), "");
-  assert.equal(cardErrors(orbit({ path: "ellipse", eccentricity: 0.7, bodies: [{ label: "Comet", radius: 5 }], craft: undefined })), "");
+  assert.equal(cardErrors(orbit()), "", "assert.equal(cardErrors(orbit()), \"\")");
+  assert.equal(cardErrors(orbit({ path: "ellipse", eccentricity: 0.7, bodies: [{ label: "Comet", radius: 5 }], craft: undefined })), "", "assert.equal(cardErrors(orbit({ path: \"ellipse\", eccentricity: 0.7, bodies: [{ label: \"Comet\", radius: 5 }], craft: undefined })), \"\")");
 });
 
 scenario("chart: 2..12 points, finite numbers, labels of at most 40 characters, a known style", () => {
   assert.match(cardErrors(chart({ points: points(1) })), /points: 2–12 nokta/);
   assert.match(cardErrors(chart({ points: points(13) })), /points: 2–12 nokta/);
-  assert.equal(cardErrors(chart({ points: points(2) })), "");
-  assert.equal(cardErrors(chart({ points: points(12) })), "");
+  assert.equal(cardErrors(chart({ points: points(2) })), "", "assert.equal(cardErrors(chart({ points: points(2) })), \"\")");
+  assert.equal(cardErrors(chart({ points: points(12) })), "", "assert.equal(cardErrors(chart({ points: points(12) })), \"\")");
   assert.match(cardErrors(chart({ points: [{ label: "a", value: 1 }, { label: "b", value: Number.NaN }] })), /points\[1\]\.value/);
   assert.match(cardErrors(chart({ points: [{ label: "a", value: 1 }, { label: "b", value: Number.POSITIVE_INFINITY }] })), /points\[1\]\.value/);
   assert.match(cardErrors(chart({ points: [{ label: "a", value: 1 }, { label: "b", value: "7" }] })), /points\[1\]\.value/);
@@ -115,12 +115,12 @@ scenario("orbit: a centre, 1..3 bodies, a known path; a transfer needs two clear
 
 scenario("units: lengths convert to metres, other units must match, the log scale starts above a ratio of 50", () => {
   const km = scaleBases([{ size: 1, unit: "km" }, { size: 5, unit: "m" }]);
-  assert.deepEqual("bases" in km ? km.bases : null, [1000, 5]);
+  assert.deepEqual("bases" in km ? km.bases : null, [1000, 5], "assert.deepEqual(\"bases\" in km ? km.bases : null, [1000, 5])");
   const au = scaleBases([{ size: 1, unit: "AU" }, { size: 1, unit: "ly" }]);
   assert.ok("bases" in au && au.bases[1]! / au.bases[0]! > 60_000, "a light year is about 63,000 AU");
-  assert.ok("problem" in scaleBases([{ size: 1, unit: "kg" }, { size: 1, unit: "m" }]));
-  assert.equal(scaleUsesLog([1, 50]), false);
-  assert.equal(scaleUsesLog([1, 50.5]), true);
+  assert.ok("problem" in scaleBases([{ size: 1, unit: "kg" }, { size: 1, unit: "m" }]), "assert.ok(\"problem\" in scaleBases([{ size: 1, unit: \"kg\" }, { size: 1, unit: \"m\" }]))");
+  assert.equal(scaleUsesLog([1, 50]), false, "assert.equal(scaleUsesLog([1, 50]), false)");
+  assert.equal(scaleUsesLog([1, 50.5]), true, "assert.equal(scaleUsesLog([1, 50.5]), true)");
 });
 
 scenario("the writer prompt describes chart, scale and orbit only for the categories that list them; war and no-recipe prompts carry none", () => {
@@ -159,13 +159,13 @@ scenario("recipes list the new kinds where the plan wants them and validate; the
 scenario("the Director puts the cards on the shot with their data", () => {
   const lines = [0, 1].map((i) => ({ lineIndex: i, start: i * 90, end: i * 90 + 80 }));
   const cards = infoCardsOf({ bilgi_kartlari: [chart() as unknown as SceneInfoCard, scale({ items: [{ label: "Moon", size: 3474, unit: "km" }, { label: "Sun", size: 1.39e6, unit: "km" }] }) as unknown as SceneInfoCard, orbit() as unknown as SceneInfoCard] }, lines, 30, 1000);
-  assert.deepEqual(cards.map((c) => c.kind), ["chart", "scale", "orbit"]);
-  assert.equal(cards[0]!.points!.length, 5);
-  assert.equal(cards[0]!.chartStyle, "line");
-  assert.equal(cards[0]!.unit, "USD");
-  assert.deepEqual(cards[1]!.scaleItems!.map((m) => [m.label, m.base, m.text]), [["Moon", 3_474_000, "3,474 km"], ["Sun", 1.39e9, "1,390,000 km"]]);
-  assert.equal(cards[2]!.orbit!.path, "transfer");
-  assert.equal(cards[2]!.orbit!.bodies.length, 2);
+  assert.deepEqual(cards.map((c) => c.kind), ["chart", "scale", "orbit"], "assert.deepEqual(cards.map((c) => c.kind), [\"chart\", \"scale\", \"orbit\"])");
+  assert.equal(cards[0]!.points!.length, 5, "assert.equal(cards[0]!.points!.length, 5)");
+  assert.equal(cards[0]!.chartStyle, "line", "assert.equal(cards[0]!.chartStyle, \"line\")");
+  assert.equal(cards[0]!.unit, "USD", "assert.equal(cards[0]!.unit, \"USD\")");
+  assert.deepEqual(cards[1]!.scaleItems!.map((m) => [m.label, m.base, m.text]), [["Moon", 3_474_000, "3,474 km"], ["Sun", 1.39e9, "1,390,000 km"]], "assert.deepEqual(cards[1]!.scaleItems!.map((m) => [m.label, m.base, m.text]), [[\"Moon\", 3_474_000, \"3,474 km\"], [\"Sun\", 1.39e9, \"1,390,000 km\"]])");
+  assert.equal(cards[2]!.orbit!.path, "transfer", "assert.equal(cards[2]!.orbit!.path, \"transfer\")");
+  assert.equal(cards[2]!.orbit!.bodies.length, 2, "assert.equal(cards[2]!.orbit!.bodies.length, 2)");
 });
 
 scenario("chart layout: round ticks, marks in order, a bar starts at zero, a line stays inside the plot, long series letter only the extremes", () => {
@@ -177,19 +177,19 @@ scenario("chart layout: round ticks, marks in order, a bar starts at zero, a lin
   assert.ok(bars.marks[1]!.y < bars.marks[0]!.y, "the larger bar is taller");
   const line = chartPlan(points(12).map((p, i) => ({ ...p, value: [5, 9, 2, 14, 7, 7, 1, 20, 3, 8, 11, 6][i]! })), "line", box);
   assert.ok(line.marks.every((m) => m.y > box.y && m.y < box.y + box.h), "a line never touches the plot's frame");
-  assert.ok(line.marks.every((m, i, a) => i === 0 || m.x > a[i - 1]!.x));
+  assert.ok(line.marks.every((m, i, a) => i === 0 || m.x > a[i - 1]!.x), "assert.ok(line.marks.every((m, i, a) => i === 0 || m.x > a[i - 1]!.x))");
   assert.deepEqual(line.lettered, [0, 6, 7, 11], "first, lowest, highest and last of twelve");
   assert.equal(chartPlan(points(6), "line", box).lettered.length, 6, "a short series letters every point");
   const flat = chartPlan([{ label: "a", value: 4 }, { label: "b", value: 4 }], "line", box);
   assert.ok(Number.isFinite(flat.marks[0]!.y) && flat.ticks.length >= 2, "a flat series still has a range");
   const neg = chartPlan([{ label: "a", value: -5 }, { label: "b", value: 10 }], "bar", box);
   assert.ok(neg.marks[0]!.y > neg.marks[0]!.baseY, "a negative bar hangs below the zero line");
-  assert.equal(formatChartValue(1_200_000), "1.2M");
-  assert.equal(formatChartValue(1_000_000), "1M");
-  assert.equal(formatChartValue(12.5, "%"), "12.5%");
-  assert.equal(formatChartValue(0.39, "USD"), "0.39 USD");
-  assert.equal(fitLabel("abcdefghij", 50, 20), "abcd…");
-  assert.equal(fitLabel("ab", 50, 20), "ab");
+  assert.equal(formatChartValue(1_200_000), "1.2M", "assert.equal(formatChartValue(1_200_000), \"1.2M\")");
+  assert.equal(formatChartValue(1_000_000), "1M", "assert.equal(formatChartValue(1_000_000), \"1M\")");
+  assert.equal(formatChartValue(12.5, "%"), "12.5%", "assert.equal(formatChartValue(12.5, \"%\"), \"12.5%\")");
+  assert.equal(formatChartValue(0.39, "USD"), "0.39 USD", "assert.equal(formatChartValue(0.39, \"USD\"), \"0.39 USD\")");
+  assert.equal(fitLabel("abcdefghij", 50, 20), "abcd…", "assert.equal(fitLabel(\"abcdefghij\", 50, 20), \"abcd…\")");
+  assert.equal(fitLabel("ab", 50, 20), "ab", "assert.equal(fitLabel(\"ab\", 50, 20), \"ab\")");
   assert.equal(wobblyPath([{ x: 0, y: 0 }, { x: 10, y: 0 }], 3, 1), wobblyPath([{ x: 0, y: 0 }, { x: 10, y: 0 }], 3, 1), "the wobble is deterministic");
 });
 
@@ -197,10 +197,10 @@ scenario("scale layout: linear circles are proportional, a huge ratio goes logar
   const box = { x: 100, y: 200, w: 1600, h: 440 };
   const item = (label: string, base: number) => ({ label, base, text: `${base}` });
   const lin = scalePlan([item("Earth", 12742), item("Moon", 3474), item("Mars", 6779)], box, 20);
-  assert.equal(lin.log, false);
+  assert.equal(lin.log, false, "assert.equal(lin.log, false)");
   assert.ok(Math.abs(lin.marks[1]!.r / lin.marks[0]!.r - 3474 / 12742) < 1e-9, "diameters follow the sizes");
   const log = scalePlan([item("Sand", 5e-4), item("Cell", 2e-5), item("Virus", 1e-7)], box, 20);
-  assert.equal(log.log, true);
+  assert.equal(log.log, true, "assert.equal(log.log, true)");
   assert.ok(log.marks[0]!.r > log.marks[1]!.r && log.marks[1]!.r > log.marks[2]!.r && log.marks[2]!.r >= 20, "ordered by size, never under the smallest radius");
   for (const plan of [lin, log]) {
     const bottoms = plan.marks.map((m) => Math.round(m.cy + m.r));
@@ -209,7 +209,7 @@ scenario("scale layout: linear circles are proportional, a huge ratio goes logar
     assert.ok(plan.marks.every((m, i, a) => i === 0 || m.cx - m.r >= a[i - 1]!.cx + a[i - 1]!.r), "circles do not overlap");
   }
   const same = scalePlan([item("A", 5), item("B", 5)], box, 20);
-  assert.equal(same.marks[0]!.r, same.marks[1]!.r);
+  assert.equal(same.marks[0]!.r, same.marks[1]!.r, "assert.equal(same.marks[0]!.r, same.marks[1]!.r)");
 });
 
 scenario("orbit layout: a transfer arc leaves the inner orbit and arrives on the outer one; an ellipse keeps its focus at the centre", () => {
@@ -221,8 +221,8 @@ scenario("orbit layout: a transfer arc leaves the inner orbit and arrives on the
   assert.ok(Math.abs(dist(first) - 50) < 0.01 && first.x > centre.x, "starts at the inner radius, on the right");
   assert.ok(Math.abs(dist(last) - 300) < 0.01 && last.x < centre.x, "ends at the outer radius, on the left");
   assert.ok(tr.path.every((p) => dist(p) >= 49.9 && dist(p) <= 300.1), "the arc stays between the two orbits");
-  assert.deepEqual(tr.rings.map((r) => Math.round(r.r)), [50, 300]);
-  assert.deepEqual(tr.bodies.map((b) => b.label), ["Parking", "Moon"]);
+  assert.deepEqual(tr.rings.map((r) => Math.round(r.r)), [50, 300], "assert.deepEqual(tr.rings.map((r) => Math.round(r.r)), [50, 300])");
+  assert.deepEqual(tr.bodies.map((b) => b.label), ["Parking", "Moon"], "assert.deepEqual(tr.bodies.map((b) => b.label), [\"Parking\", \"Moon\"])");
   const swapped = orbitPlan({ bodies: [{ label: "Moon", radius: 6 }, { label: "Parking", radius: 1 }], path: "transfer" }, centre, 300);
   assert.ok(Math.abs(dist(swapped.path[0]!) - 50) < 0.01, "the inner orbit is the start whatever the order given");
   const el = orbitPlan({ bodies: [{ label: "Comet", radius: 5 }, { label: "Earth", radius: 1 }], path: "ellipse", eccentricity: 0.6 }, centre, 300);

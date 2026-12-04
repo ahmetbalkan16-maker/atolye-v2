@@ -55,22 +55,22 @@ async function main() {
     const first = createAyasAutonomyObserver({ stateFile, now: () => "2026-09-15T12:00:00.000Z" });
     first.observe({ now: "2026-09-15T12:00:00.000Z", branch: "wip/test", head: "abc123", repoClean: true, graphifyFresh: true, machineAction: "ALLOW", gaps: [] });
     const persisted = JSON.parse(fs.readFileSync(stateFile, "utf8")) as Record<string, unknown>;
-    assert.equal(persisted.lastObservationHead, "abc123");
-    assert.equal(persisted.lastObservationBranch, "wip/test");
-    assert.equal(persisted.lastObservationGraphifyFresh, true);
+    assert.equal(persisted.lastObservationHead, "abc123", "assert.equal(persisted.lastObservationHead, \"abc123\")");
+    assert.equal(persisted.lastObservationBranch, "wip/test", "assert.equal(persisted.lastObservationBranch, \"wip/test\")");
+    assert.equal(persisted.lastObservationGraphifyFresh, true, "assert.equal(persisted.lastObservationGraphifyFresh, true)");
     const second = createAyasAutonomyObserver({ stateFile });
-    assert.equal(second.state.lastObservationHead, "abc123");
+    assert.equal(second.state.lastObservationHead, "abc123", "assert.equal(second.state.lastObservationHead, \"abc123\")");
   });
 
   await scenario("paused observations still record the HEAD they saw", () => {
     const observer = createAyasAutonomyObserver();
     observer.observe({ now: "2026-09-15T12:00:00.000Z", branch: "wip/test", head: "def456", repoClean: false, graphifyFresh: false, machineAction: "ALLOW", gaps: [] });
-    assert.equal(observer.state.phase, "PAUSED_DIRTY_REPO");
-    assert.equal(observer.state.lastObservationHead, "def456");
-    assert.equal(observer.state.lastObservationGraphifyFresh, false);
+    assert.equal(observer.state.phase, "PAUSED_DIRTY_REPO", "assert.equal(observer.state.phase, \"PAUSED_DIRTY_REPO\")");
+    assert.equal(observer.state.lastObservationHead, "def456", "assert.equal(observer.state.lastObservationHead, \"def456\")");
+    assert.equal(observer.state.lastObservationGraphifyFresh, false, "assert.equal(observer.state.lastObservationGraphifyFresh, false)");
     observer.observe({ now: "2026-09-15T12:05:00.000Z", branch: "wip/test", head: "fed789", repoClean: true, graphifyFresh: true, machineAction: "PAUSE", gaps: [] });
-    assert.equal(observer.state.phase, "PAUSED_MACHINE_HEALTH");
-    assert.equal(observer.state.lastObservationHead, "fed789");
+    assert.equal(observer.state.phase, "PAUSED_MACHINE_HEALTH", "assert.equal(observer.state.phase, \"PAUSED_MACHINE_HEALTH\")");
+    assert.equal(observer.state.lastObservationHead, "fed789", "assert.equal(observer.state.lastObservationHead, \"fed789\")");
   });
 
   await scenario("a state file written before the HEAD binding existed still loads", () => {
@@ -78,11 +78,11 @@ async function main() {
     const stateFile = path.join(workspace, "observer-state.json");
     fs.writeFileSync(stateFile, JSON.stringify({ schemaVersion: "1", phase: "OBSERVING", updatedAt: "2026-09-15T12:00:00.000Z", heartbeatCount: 7, lastObservationAt: "2026-09-15T12:00:00.000Z" }));
     const observer = createAyasAutonomyObserver({ stateFile });
-    assert.equal(observer.state.heartbeatCount, 7);
-    assert.equal(observer.state.lastObservationHead, undefined);
+    assert.equal(observer.state.heartbeatCount, 7, "assert.equal(observer.state.heartbeatCount, 7)");
+    assert.equal(observer.state.lastObservationHead, undefined, "assert.equal(observer.state.lastObservationHead, undefined)");
     observer.observe({ now: "2026-09-15T12:05:00.000Z", branch: "wip/test", head: "abc123", repoClean: true, graphifyFresh: true, machineAction: "ALLOW", gaps: [] });
-    assert.equal(observer.state.heartbeatCount, 8);
-    assert.equal(observer.state.lastObservationHead, "abc123");
+    assert.equal(observer.state.heartbeatCount, 8, "assert.equal(observer.state.heartbeatCount, 8)");
+    assert.equal(observer.state.lastObservationHead, "abc123", "assert.equal(observer.state.lastObservationHead, \"abc123\")");
   });
 
   await scenario("corrupt observer state file fails loudly", () => {
@@ -122,12 +122,12 @@ async function main() {
 
   await scenario("continuous observer dispatches only the isolated hourly category-study command behind health, clean-tree and fresh-Graphify gates", () => {
     const src = read("scripts/ayas-autonomy-daemon.ts");
-    assert.ok(src.includes('path.join(root, "scripts", "v3", "gelisim.ts")'));
-    assert.ok(src.includes('script, "kategori-izle"'));
-    assert.ok(src.includes("if (!gate.continuous)"));
-    assert.ok(src.includes('gate.machineAction !== "ALLOW"'));
-    assert.ok(src.includes('git(["status", "--porcelain"])'));
-    assert.ok(src.includes("graphifyFresh(currentHead)"));
+    assert.ok(src.includes('path.join(root, "scripts", "v3", "gelisim.ts")'), "assert.ok(src.includes('path.join(root, \"scripts\", \"v3\", \"gelisim.ts\")'))");
+    assert.ok(src.includes('script, "kategori-izle"'), "assert.ok(src.includes('script, \"kategori-izle\"'))");
+    assert.ok(src.includes("if (!gate.continuous)"), "assert.ok(src.includes(\"if (!gate.continuous)\"))");
+    assert.ok(src.includes('gate.machineAction !== "ALLOW"'), "assert.ok(src.includes('gate.machineAction !== \"ALLOW\"'))");
+    assert.ok(src.includes('git(["status", "--porcelain"])'), "assert.ok(src.includes('git([\"status\", \"--porcelain\"])'))");
+    assert.ok(src.includes("graphifyFresh(currentHead)"), "assert.ok(src.includes(\"graphifyFresh(currentHead)\"))");
     assert.ok(src.includes("const CATEGORY_STUDY_CHECK_MS = 5 * 60_000"), "the observer cheaply rechecks after a new order or owner setting change");
     assert.ok(!src.includes('path.join(root, "scripts", "v3", "yapim.ts")'), "never starts the video-production watcher");
     const study = read("scripts/v3/gelisim.ts");

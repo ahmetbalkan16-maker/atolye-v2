@@ -41,26 +41,26 @@ async function main(): Promise<void> {
     const root = tmp("a");
     await seed(root);
     const all = await allLessons(root, "kurgu");
-    assert.equal(all.length, 5);
-    assert.equal(all.find((l) => l.bolum === "war-1")!.category, "tarih-savas");
-    assert.equal(all.find((l) => l.bolum === "old")!.category, undefined);
-    assert.equal("category" in JSON.parse(readFileSync(path.join(memoryDir(root), "kurgu.jsonl"), "utf8").split("\n")[1]!), true);
+    assert.equal(all.length, 5, "assert.equal(all.length, 5)");
+    assert.equal(all.find((l) => l.bolum === "war-1")!.category, "tarih-savas", "assert.equal(all.find((l) => l.bolum === \"war-1\")!.category, \"tarih-savas\")");
+    assert.equal(all.find((l) => l.bolum === "old")!.category, undefined, "assert.equal(all.find((l) => l.bolum === \"old\")!.category, undefined)");
+    assert.equal("category" in JSON.parse(readFileSync(path.join(memoryDir(root), "kurgu.jsonl"), "utf8").split("\n")[1]!), true, "assert.equal(\"category\" in JSON.parse(readFileSync(path.join(memoryDir(root), \"kurgu.jsonl\"), \"utf8\").split(\"\\n\")[1]!), true)");
   });
 
   await scenario("recall without a category is exactly as before: every lesson", async () => {
     const root = tmp("b");
     await seed(root);
     const r = await recall(root, "kurgu", { tur: ["kural", "ders"], limit: 10 });
-    assert.equal(r.length, 5);
+    assert.equal(r.length, 5, "assert.equal(r.length, 5)");
   });
 
   await scenario("recall with a category reads that category and the uncategorised ones, never another category's; the owner's rules always stay", async () => {
     const root = tmp("c");
     await seed(root);
     const war = texts(await recall(root, "kurgu", { tur: ["kural", "ders"], limit: 10, category: "tarih-savas" }));
-    assert.ok(war.includes("War lesson: open on the army's move."));
+    assert.ok(war.includes("War lesson: open on the army's move."), "assert.ok(war.includes(\"War lesson: open on the army's move.\"))");
     assert.ok(war.includes("Old uncategorised lesson about pacing."), "the old uncategorised lesson is kept");
-    assert.ok(war.includes("Any-category lesson: keep the first line short."));
+    assert.ok(war.includes("Any-category lesson: keep the first line short."), "assert.ok(war.includes(\"Any-category lesson: keep the first line short.\"))");
     assert.ok(war.includes("Standing owner rule: never leave a scene to the narrator alone."), "rules are never filtered by category");
     assert.ok(!war.includes("Science lesson: show the wow moment first."), "another category's lesson is left out");
     const none = texts(await recall(root, "kurgu", { tur: "ders", limit: 10, category: "ekonomi" }));
@@ -71,7 +71,7 @@ async function main(): Promise<void> {
     const root = tmp("d");
     await remember(root, { bolum: "war-1", beyin: "kurgu", tur: "ders", konu: "senaryo", metin: "Older war lesson.", category: "tarih-savas" });
     await remember(root, { bolum: "any-1", beyin: "kurgu", tur: "ders", konu: "senaryo", metin: "Newer shared lesson." });
-    assert.deepEqual(texts(await recall(root, "kurgu", { tur: "ders", limit: 1, category: "tarih-savas" })), ["Older war lesson."]);
+    assert.deepEqual(texts(await recall(root, "kurgu", { tur: "ders", limit: 1, category: "tarih-savas" })), ["Older war lesson."], "assert.deepEqual(texts(await recall(root, \"kurgu\", { tur: \"ders\", limit: 1, category: \"tarih-savas\" })), [\"Older war lesson.\"])");
     assert.deepEqual(texts(await recall(root, "kurgu", { tur: "ders", limit: 1 })), ["Newer shared lesson."], "without a category the newest wins as before");
   });
 
@@ -79,11 +79,11 @@ async function main(): Promise<void> {
     const root = tmp("e");
     await seed(root);
     const mixed = await lessonMix(root, "kurgu", { konu: "senaryo pacing army", category: "tarih-savas" });
-    assert.ok(!mixed.includes("Science lesson: show the wow moment first."));
-    assert.ok(mixed.length >= 2);
+    assert.ok(!mixed.includes("Science lesson: show the wow moment first."), "assert.ok(!mixed.includes(\"Science lesson: show the wow moment first.\"))");
+    assert.ok(mixed.length >= 2, "assert.ok(mixed.length >= 2)");
     const critic = await criticBriefing(root, "kurgu", "senaryo", undefined, "bilim");
-    assert.ok(critic.includes("Science lesson: show the wow moment first."));
-    assert.ok(!critic.includes("War lesson: open on the army's move."));
+    assert.ok(critic.includes("Science lesson: show the wow moment first."), "assert.ok(critic.includes(\"Science lesson: show the wow moment first.\"))");
+    assert.ok(!critic.includes("War lesson: open on the army's move."), "assert.ok(!critic.includes(\"War lesson: open on the army's move.\"))");
     const plain = await criticBriefing(root, "kurgu", "senaryo");
     assert.ok(plain.includes("War lesson: open on the army's move.") || plain.includes("Science lesson: show the wow moment first."), "without a category nothing is filtered");
   });
@@ -91,12 +91,12 @@ async function main(): Promise<void> {
   await scenario("the production's category comes from kategori-cozumu.json; a placeholder is none, a broken file is loud", async () => {
     const dir = tmp("f");
     assert.equal(await readProductionCategory(dir), undefined, "no file");
-    assert.equal(await readProductionCategory(undefined), undefined);
+    assert.equal(await readProductionCategory(undefined), undefined, "assert.equal(await readProductionCategory(undefined), undefined)");
     writeFileSync(path.join(dir, "kategori-cozumu.json"), JSON.stringify({ kategori: "tarih-savas", guven: 0.9 }));
-    assert.equal(await readProductionCategory(dir), "tarih-savas");
+    assert.equal(await readProductionCategory(dir), "tarih-savas", "assert.equal(await readProductionCategory(dir), \"tarih-savas\")");
     writeFileSync(path.join(dir, "kategori-cozumu.json"), JSON.stringify({ kategori: "tarif.schema" }));
-    assert.equal(await readProductionCategory(dir), undefined);
-    assert.ok(!CATEGORY_ID.test("Bad Id") && CATEGORY_ID.test("uzay-1"));
+    assert.equal(await readProductionCategory(dir), undefined, "assert.equal(await readProductionCategory(dir), undefined)");
+    assert.ok(!CATEGORY_ID.test("Bad Id") && CATEGORY_ID.test("uzay-1"), "assert.ok(!CATEGORY_ID.test(\"Bad Id\") && CATEGORY_ID.test(\"uzay-1\"))");
     writeFileSync(path.join(dir, "kategori-cozumu.json"), "{ nope");
     await assert.rejects(readProductionCategory(dir), /V3_CATEGORY_UNREADABLE/);
   });
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
   await scenario("a measured video carries its category; old records without one still read", async () => {
     const root = tmp("g");
     const parsed = parsePerformanceInput({ videoId: "q8JW_i5Gt0M", sureSn: 44, olcumAni: "48s", olcumTarihi: "2026-11-20", category: "tarih-savas", metrikler: { goruntuleme: 1000 } });
-    assert.equal(parsed.category, "tarih-savas");
+    assert.equal(parsed.category, "tarih-savas", "assert.equal(parsed.category, \"tarih-savas\")");
     assert.equal(parsePerformanceInput({ videoId: "q8JW_i5Gt0M", sureSn: 44, olcumAni: "48s", metrikler: {} }).category, undefined, "optional");
     assert.equal(parsePerformanceInput({ videoId: "q8JW_i5Gt0M", sureSn: 44, olcumAni: "48s", category: "Bad Id!", metrikler: {} }).category, undefined, "a malformed label is dropped");
     await savePerformance(root, parsed);
@@ -112,11 +112,11 @@ async function main(): Promise<void> {
     const old = { ...parsePerformanceInput({ videoId: "AAAAAAAAAAA", sureSn: 30, olcumAni: "7g", olcumTarihi: "2026-11-01", metrikler: {} }) };
     await savePerformance(root, old);
     const listed = await listPerformance(root);
-    assert.equal(listed.length, 2);
-    assert.deepEqual(listed.map((r) => r.category).sort((a, b) => String(a).localeCompare(String(b))), ["tarih-savas", undefined]);
+    assert.equal(listed.length, 2, "assert.equal(listed.length, 2)");
+    assert.deepEqual(listed.map((r) => r.category).sort((a, b) => String(a).localeCompare(String(b))), ["tarih-savas", undefined], "assert.deepEqual(listed.map((r) => r.category).sort((a, b) => String(a).localeCompare(String(b))), [\"tarih-savas\", undefined])");
     const api = analyticsRecord({ video: { videoId: "q8JW_i5Gt0M", title: "t", durationS: 44, publishedAt: "2026-11-18T10:00:00Z", views: 5 } as never, moment: { olcumAni: "48s", endDate: "2026-11-20" }, category: "bilim" });
-    assert.equal(api.category, "bilim");
-    assert.equal(analyticsRecord({ video: { videoId: "q8JW_i5Gt0M", title: "t", durationS: 44, publishedAt: "2026-11-18T10:00:00Z", views: 5 } as never, moment: { olcumAni: "48s", endDate: "2026-11-20" } }).category, undefined);
+    assert.equal(api.category, "bilim", "assert.equal(api.category, \"bilim\")");
+    assert.equal(analyticsRecord({ video: { videoId: "q8JW_i5Gt0M", title: "t", durationS: 44, publishedAt: "2026-11-18T10:00:00Z", views: 5 } as never, moment: { olcumAni: "48s", endDate: "2026-11-20" } }).category, undefined, "assert.equal(analyticsRecord({ video: { videoId: \"q8JW_i5Gt0M\", title: \"t\", durationS: 44, publishedAt: \"2026-11-18T10:00:00Z\", views: 5 } as never, moment: { olcumAni: \"48s\", endDate: \"2026-11-20\" } }).category, undefined)");
   });
 
   await scenario("lessons taught from a measured video carry its category (judge and retention), uncategorised records teach as before", async () => {
@@ -135,13 +135,13 @@ async function main(): Promise<void> {
     const root = tmp("h");
     await judgeAndTeach({ workRoot: root, goals, record: record("tarih-savas"), others: [] });
     const lessons = await allLessons(root, "kurgu");
-    assert.ok(lessons.length >= 1);
-    assert.ok(lessons.every((l) => l.category === "tarih-savas"));
+    assert.ok(lessons.length >= 1, "assert.ok(lessons.length >= 1)");
+    assert.ok(lessons.every((l) => l.category === "tarih-savas"), "assert.ok(lessons.every((l) => l.category === \"tarih-savas\"))");
     const plain = tmp("i");
     await judgeAndTeach({ workRoot: plain, goals, record: record(), others: [] });
-    assert.ok((await allLessons(plain, "kurgu")).every((l) => l.category === undefined));
+    assert.ok((await allLessons(plain, "kurgu")).every((l) => l.category === undefined), "assert.ok((await allLessons(plain, \"kurgu\")).every((l) => l.category === undefined))");
     const found = await teachRetention(root, { ...record("tarih-savas"), tutma: [] } as VideoPerformanceRecord);
-    assert.ok(Array.isArray(found));
+    assert.ok(Array.isArray(found), "assert.ok(Array.isArray(found))");
   });
 
   await scenario("the producer labels its own lessons and recalls by category", () => {
