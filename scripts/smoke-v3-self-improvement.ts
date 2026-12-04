@@ -34,6 +34,8 @@ import {
   cycleDue,
   cycleLine,
   decideProposal,
+  graceApproveBrainProposals,
+  MAX_BRAIN_GRACE_APPROVALS,
   harvestReport,
   lastDone,
   listProposals,
@@ -219,6 +221,42 @@ async function main() {
     await proposeDevelopment(explicitRoot, { beyin: "sef", baslik: "Measured security control needs a narrower check", neden: "A recurring measured security finding needs a narrowly scoped check.", kaynak: "bekci:needs-1", kaynakTuru: "olcum", kapsam: "ayas", ayasOneriyor: explicitReview }, new Date(T0));
     await proposeDevelopment(explicitRoot, { beyin: "sef", baslik: "Measured security control needs a narrower check", neden: "A recurring measured security finding needs a narrowly scoped check.", kaynak: "bekci:needs-1-repeat", kaynakTuru: "olcum", kapsam: "ayas" }, new Date(T0 + H));
     assert.deepEqual((await listProposals(explicitRoot))[0]!.proposal.ayasOneriyor, explicitReview, "an explicit authorized grace review is preserved on repeat");
+  });
+
+  await scenario("B3 the brains' proposals get AYAS ÖNERİYOR's 5-minute grace: deadline first, approval after, a rejection never overridden, others keep their own rules", async () => {
+    const g = mkdtempSync(path.join(os.tmpdir(), "v3-brain-grace-"));
+    const env = {};
+    const measured = { beyin: "ses" as const, neden: "Episode QC measured dialogue 8 dB below the target under battle ambience; the mix balance code is the only repair path.", kaynakTuru: "olcum" as const };
+    await proposeDevelopment(g, { ...measured, baslik: "Mixer hides measured dialogue", kaynak: "ep-1" }, new Date(T0));
+    await proposeDevelopment(g, { ...measured, beyin: "kurgu", baslik: "Cuts land before the line ends", kaynak: "ep-2" }, new Date(T0));
+    await proposeDevelopment(g, { beyin: "ortam", baslik: "Single unmeasured idea", neden: "Only one production raised this so far, so it stays an idea.", kaynak: "ep-3" }, new Date(T0));
+    await proposeDevelopment(g, { beyin: "sef", baslik: "Security check from Bekçi", neden: "A measured finding with its own grace and runner.", kaynak: "bekci:x", kaynakTuru: "olcum", ayasOneriyor: { kaynak: "Bekçi (güvenlik beyni)", yarar: "y", zarar: "z", otomatikOnay: "kapalı" } }, new Date(T0));
+    const first = await graceApproveBrainProposals(g, env, new Date(T0 + H));
+    assert.equal(first.approved.length, 0, "never approved on first sight: the card shows its deadline first");
+    assert.equal(first.scheduled.length, 2, "both owner-facing brain proposals get a deadline; the idea and Bekçi's do not");
+    const byTitle = async (t: string) => (await listProposals(g)).find((x) => x.proposal.baslik === t)!.proposal;
+    const mixer = await byTitle("Mixer hides measured dialogue");
+    assert.equal(mixer.ayasOneriyor?.otomatikOnay, new Date(T0 + H + 300_000).toISOString());
+    assert.match(mixer.ayasOneriyor?.zarar ?? "", /5 dakika bekler/);
+    assert.equal((await byTitle("Security check from Bekçi")).ayasOneriyor?.otomatikOnay, "kapalı", "Bekçi keeps its own runner");
+    await decideProposal(g, (await byTitle("Cuts land before the line ends")).id, "reddedildi", undefined, new Date(T0 + H + 60_000));
+    assert.deepEqual((await graceApproveBrainProposals(g, env, new Date(T0 + H + 299_000))).approved, [], "not before the deadline");
+    const later = await graceApproveBrainProposals(g, env, new Date(T0 + H + 301_000));
+    assert.deepEqual(later.approved, [mixer.id], "approved after the grace; the rejected one stays rejected");
+    const approved = await byTitle("Mixer hides measured dialogue");
+    assert.equal(approved.durum, "onaylandi");
+    assert.match(approved.karar?.not ?? "", /itiraz etmedi/);
+    assert.equal((await byTitle("Cuts land before the line ends")).durum, "reddedildi");
+    assert.equal((await byTitle("Single unmeasured idea")).durum, "bekliyor");
+    assert.ok(MAX_BRAIN_GRACE_APPROVALS >= 1 && MAX_BRAIN_GRACE_APPROVALS <= 5);
+
+    const off = mkdtempSync(path.join(os.tmpdir(), "v3-brain-grace-off-"));
+    await proposeDevelopment(off, { ...measured, baslik: "Mixer hides measured dialogue", kaynak: "ep-1" }, new Date(T0));
+    await graceApproveBrainProposals(off, env, new Date(T0));
+    const stopped = await graceApproveBrainProposals(off, { AYAS_GRACE_AUTO_APPROVE: "0" }, new Date(T0 + 24 * H));
+    assert.deepEqual(stopped.approved, [], "switched off: never approved");
+    assert.equal((await listProposals(off))[0]!.proposal.ayasOneriyor?.otomatikOnay, "kapalı", "switched off: the card says so again");
+    assert.equal((await listProposals(off))[0]!.proposal.durum, "bekliyor");
   });
 
   await scenario("C a report's wants: the manager's developments and code findings, not the repair brain's own", async () => {

@@ -125,7 +125,7 @@ export function AtolyeBrainsPanel({ initial, refresh, decide }: {
 
       <section className="bc-dev__section" aria-labelledby="atolye-oneriler">
         <h3 id="atolye-oneriler">Kod Önerileri — Onayını Bekleyenler <span>{view.oneriler.length}</span></h3>
-        <p className="bc-dev__notice bc-dev__notice--warn">Beyinler kodu kendileri değiştiremez. Onayladığın öneri geliştirme kuyruğuna girer; gün içinde geliştirici beyni onu araştırır, her akşam 16:30&apos;dan sonra Claude onu sipariş yokken ayrı bir kopyada yapar, testlerden geçerse &quot;hazır&quot; olur. Hazır değişiklik ancak sen &quot;ONAYLA VE UYGULA&quot;ya bastığında commit&apos;lenir, gönderilir ve canlıya alınır; kendiliğinden hiçbir şey canlıya geçmez.</p>
+        <p className="bc-dev__notice bc-dev__notice--warn">Beyinler kodu kendileri değiştiremez. Onayladığın öneri geliştirme kuyruğuna girer; gün içinde geliştirici beyni onu araştırır, her akşam 16:30&apos;dan sonra Claude onu sipariş yokken ayrı bir kopyada yapar, testlerden geçerse &quot;hazır&quot; olur. Reddetmediğin öneri 5 dakika sonra kendiliğinden onaylanır (AYAS ÖNERİYOR gibi); hazır olan değişiklik de &quot;ONAYLA VE UYGULA&quot;yı ya da yine 5 dakikalık itirazsız beklemeyi bekler, kod hattının yasakları ve testleri geçmeden hiçbir şey uygulanmaz.</p>
         {view.oneriler.length ? (
           <div className="bc-dev__timeline">
             {view.oneriler.map((o) => (
