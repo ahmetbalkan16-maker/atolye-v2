@@ -4,8 +4,11 @@ import { MIN_FIT_SCORE } from "../backgrounds/BackgroundJudge";
 import { PRODUCTION_STEPS } from "../orders/ProductionOrders";
 import type { DebateEntry } from "./Council";
 import { type DirectorDecision, editLine, editsStep } from "./DirectorCouncil";
+import { type LayoutFix, layoutFixLine, layoutFixStep } from "./LayoutRepair";
 import type { OpeningFix } from "./OpeningRetouch";
+import { type WidenFix, widenFixLine, widenFixStep } from "./PictureWiden";
 import { type ShowFix, showFixLine, showFixStep } from "./ShowTold";
+import { type SoundFix, soundFixLine, soundFixStep } from "./SoundRepair";
 
 /**
  * The retouch brain (Rötuş beyni, owner direction 20 Oct 2026: "hand these fixes to the helper brains, so that they
@@ -17,6 +20,9 @@ import { type ShowFix, showFixLine, showFixStep } from "./ShowTold";
  * - a set the judge left under its bar is redrawn with fresh seeds;
  * - a narrator line the picture critic found unshown gets a period picture or a one-word card, and a counter card that
  *   contradicts its line is taken off (ShowTold, ScriptDataCheck; 4 Dec 2026).
+ * - text printed over text is moved to a later line of its scene or dropped (LayoutRepair), a period picture the search did
+ *   not find is searched again with broader words (PictureWiden), and the sound findings that have a deterministic fix are
+ *   made — a line voiced again, a deeper cut of the beds, a moved loudness target (SoundRepair; 4 Dec 2026, second pass).
  * Nothing here changes code, and there are never more than MAX_RETOUCH_ROUNDS rounds, so a production always ends.
  */
 export const MAX_RETOUCH_ROUNDS = 2;
@@ -30,7 +36,7 @@ export interface RetouchPlan {
   /** The round this plan starts (1 = the first retouch). */
   readonly tur: number;
   /** The earliest step to run again. */
-  readonly adim: "gardirop" | "ses" | "gorsel" | "render";
+  readonly adim: "gardirop" | "ses" | "gorsel" | "render" | "miks";
   readonly kisiler: readonly { readonly castId: string; readonly kisi: string; readonly puan: number; readonly farklar: readonly string[] }[];
   readonly setler: readonly { readonly sahne: string; readonly neden: string }[];
   /** AYAS's fixes from the director's council (DirectorCouncil), applied to the script before the round runs. */
@@ -39,6 +45,12 @@ export interface RetouchPlan {
   readonly acilis?: readonly OpeningFix[];
   /** Pictures and cards for lines told but not shown, and counter cards taken off (ShowTold), applied to the script before the round runs. */
   readonly gosterme?: readonly ShowFix[];
+  /** Text over text: the later card moved to a later line or dropped (LayoutRepair), applied to the script before the round runs. */
+  readonly yerlesim?: readonly LayoutFix[];
+  /** Pictures the search did not find, searched again with broader words (PictureWiden), applied to the script before the round runs. */
+  readonly genisletme?: readonly WidenFix[];
+  /** Sound fixes (SoundRepair): lines voiced again, a deeper bed cut, a moved loudness target; kept in `ses-rotus.json`, read by the "ses" and "miks" steps. */
+  readonly ses?: SoundFix;
 }
 
 const stepIndex = (s: RetouchPlan["adim"]) => PRODUCTION_STEPS.indexOf(s);
@@ -52,7 +64,7 @@ export function withDirector(plan: RetouchPlan | undefined, round: number, decis
   if (!step) return plan;
   const sets = decision.duzeltmeler.flatMap((e) => (e.tur === "set" && !plan?.setler.some((s) => s.sahne === e.sahne) ? [{ sahne: e.sahne, neden: `AYAS: ${e.neden || "set değişiyor"}` }] : []));
   const adim = plan && stepIndex(plan.adim) <= stepIndex(step) ? plan.adim : step;
-  return { tur: plan?.tur ?? round + 1, adim, kisiler: plan?.kisiler ?? [], setler: [...(plan?.setler ?? []), ...sets], yonetmen: decision, ...(plan?.acilis?.length ? { acilis: plan.acilis } : {}), ...(plan?.gosterme?.length ? { gosterme: plan.gosterme } : {}) };
+  return { tur: plan?.tur ?? round + 1, adim, kisiler: plan?.kisiler ?? [], setler: [...(plan?.setler ?? []), ...sets], yonetmen: decision, ...(plan?.acilis?.length ? { acilis: plan.acilis } : {}), ...(plan?.gosterme?.length ? { gosterme: plan.gosterme } : {}), ...(plan?.yerlesim?.length ? { yerlesim: plan.yerlesim } : {}), ...(plan?.genisletme?.length ? { genisletme: plan.genisletme } : {}), ...(plan?.ses ? { ses: plan.ses } : {}) };
 }
 
 export interface RetouchInput {
@@ -72,6 +84,12 @@ export interface RetouchInput {
    * round by themselves, from "gorsel" when a picture is searched, else from "render".
    */
   readonly gosterme?: readonly ShowFix[];
+  /** Overlapping texts' fixes (LayoutRepair.planLayoutFixes): they open a round by themselves, from "render". */
+  readonly yerlesim?: readonly LayoutFix[];
+  /** Widened picture searches (PictureWiden.planPictureWiden): they open a round by themselves, from "gorsel". */
+  readonly genisletme?: readonly WidenFix[];
+  /** Sound fixes (SoundRepair.planSoundFixes): they open a round by themselves, from "ses" when a line is voiced again, else from "miks". */
+  readonly ses?: SoundFix;
 }
 
 export function planRetouch(input: RetouchInput): RetouchPlan | undefined {
@@ -84,8 +102,14 @@ export function planRetouch(input: RetouchInput): RetouchPlan | undefined {
     .map((s) => ({ sahne: s.sahne, neden: s.secim ? `hakem ${s.secim.puan}/10, dönem ${s.secim.donem ?? "?"}/10${s.secim.sorun ? ` — ${s.secim.sorun}` : ""}` : "hakem puanı yok" }));
   const acilis = input.acilis ?? [];
   const gosterme = input.gosterme ?? [];
-  if (!kisiler.length && !setler.length && !acilis.length && !gosterme.length) return undefined;
-  return { tur: input.round + 1, adim: kisiler.length ? "gardirop" : setler.length || showFixStep(gosterme) === "gorsel" ? "gorsel" : "render", kisiler, setler, ...(acilis.length ? { acilis } : {}), ...(gosterme.length ? { gosterme } : {}) };
+  const yerlesim = input.yerlesim ?? [];
+  const genisletme = input.genisletme ?? [];
+  const ses = input.ses && (input.ses.tekrar.length || input.ses.kisDb !== undefined || input.ses.hedefLufs !== undefined) ? input.ses : undefined;
+  if (!kisiler.length && !setler.length && !acilis.length && !gosterme.length && !yerlesim.length && !genisletme.length && !ses) return undefined;
+  // The earliest step any of the fixes needs; a Short's opening fixes and the card fixes alone only need the render.
+  const steps: (RetouchPlan["adim"] | undefined)[] = [kisiler.length ? "gardirop" : undefined, setler.length ? "gorsel" : undefined, showFixStep(gosterme), widenFixStep(genisletme), layoutFixStep(yerlesim), ses ? soundFixStep(ses) : undefined, acilis.length ? "render" : undefined];
+  const adim = steps.filter((s): s is RetouchPlan["adim"] => s !== undefined).sort((a, b) => stepIndex(a) - stepIndex(b))[0] ?? "render";
+  return { tur: input.round + 1, adim, kisiler, setler, ...(acilis.length ? { acilis } : {}), ...(gosterme.length ? { gosterme } : {}), ...(yerlesim.length ? { yerlesim } : {}), ...(genisletme.length ? { genisletme } : {}), ...(ses ? { ses } : {}) };
 }
 
 /**
@@ -319,6 +343,9 @@ export function retouchDebate(plan: RetouchPlan): DebateEntry[] {
     ...(plan.yonetmen?.duzeltmeler.length ? [{ rol: "AYAS (yönetmen)", metin: plan.yonetmen.duzeltmeler.map(editLine).join(" · ") }] : []),
     ...(plan.acilis?.length ? [{ rol: "Kurgu beyni", metin: `Short açılışında kamera/efekt eksik: ${plan.acilis.map((x) => [x.kamera ? `${x.sahne} kamera (${x.kamera.hedef ?? ""} yakın çekim, ${x.kamera.t.toFixed(1)}. sn)` : "", x.sfx ? `${x.sahne}#${x.sfx.satir} ${x.sfx.sfx} efekti` : ""].filter(Boolean).join(", ")).join(" · ")}` }] : []),
     ...(plan.gosterme?.length ? [{ rol: "Kurgu beyni", metin: `Anlatılan ekranda görünmüyordu ya da kart anlatımla çelişiyordu: ${plan.gosterme.map(showFixLine).join(" · ")}` }] : []),
-    { rol: "Rötuş beyni", metin: `${plan.tur}. rötuş turu: ${[plan.kisiler.length ? `${plan.kisiler.length} kişi farklarla yeniden tasarlanacak` : "", plan.setler.length ? `${plan.setler.length} set yeni tohumlarla yeniden çizilecek` : "", plan.yonetmen?.duzeltmeler.length ? `AYAS'ın ${plan.yonetmen.duzeltmeler.length} düzeltmesi uygulanacak` : "", plan.acilis?.length ? `Short açılışına ${plan.acilis.length} sahnede kamera/efekt eklenecek` : "", plan.gosterme?.length ? `${plan.gosterme.length} satıra görsel/kart eklenecek ya da çelişen kart kalkacak` : ""].filter(Boolean).join(", ")}; üretim "${plan.adim}" adımından bir kez yeniden çalışacak` },
+    ...(plan.yerlesim?.length ? [{ rol: "Kalite beyni", metin: `Yazılar üst üste biniyordu: ${plan.yerlesim.map(layoutFixLine).join(" · ")}` }] : []),
+    ...(plan.genisletme?.length ? [{ rol: "Ortam beyni", metin: `Dönem görseli bulunamadı, arama genişletilecek: ${plan.genisletme.map(widenFixLine).join(" · ")}` }] : []),
+    ...(plan.ses ? [{ rol: "Ses beyni", metin: `Ses bulgusu düzeltilecek: ${soundFixLine(plan.ses)}` }] : []),
+    { rol: "Rötuş beyni", metin: `${plan.tur}. rötuş turu: ${[plan.kisiler.length ? `${plan.kisiler.length} kişi farklarla yeniden tasarlanacak` : "", plan.setler.length ? `${plan.setler.length} set yeni tohumlarla yeniden çizilecek` : "", plan.yonetmen?.duzeltmeler.length ? `AYAS'ın ${plan.yonetmen.duzeltmeler.length} düzeltmesi uygulanacak` : "", plan.acilis?.length ? `Short açılışına ${plan.acilis.length} sahnede kamera/efekt eklenecek` : "", plan.gosterme?.length ? `${plan.gosterme.length} satıra görsel/kart eklenecek ya da çelişen kart kalkacak` : "", plan.yerlesim?.length ? `${plan.yerlesim.length} kart üst üste binmesin diye kaydırılacak ya da kalkacak` : "", plan.genisletme?.length ? `${plan.genisletme.length} dönem görseli aramasının sözcükleri genişletilecek` : "", plan.ses ? "ses düzeltmesi yapılacak" : ""].filter(Boolean).join(", ")}; üretim "${plan.adim}" adımından bir kez yeniden çalışacak` },
   ];
 }

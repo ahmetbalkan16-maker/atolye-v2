@@ -11,6 +11,7 @@ import { runChecked } from "../util/Proc";
 import type { V3Paths } from "../V3Paths";
 import { cleanAudioFile, declickClip, decodeMono, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S, fadeClipEdges, hornProblems, ticks } from "./AudioQuality";
 import { BED_CLOSE_MAX_SHARE, parseMomentary, type VoiceOverBed, VOICE_OVER_BED_MIN_LU, voiceOverBed } from "../council/QualityGate";
+import { BED_TRIM_RETOUCH_MAX_DB, LOUDNESS_RANGE } from "../council/SoundRepair";
 
 /**
  * V3 audio mix: dialogue and effects are placed sample-exactly in Node, music beds are cut, looped and
@@ -442,6 +443,14 @@ export interface MixInput {
   readonly ambience?: readonly { readonly start: number; readonly end: number; readonly file: string }[];
   /** The battle bed (BattleBed.renderBattleBed): one stereo file as long as the episode, ducked gently under speech. */
   readonly battle?: string;
+  /**
+   * A retouch round's floor for the beds' cut in dB (SoundRepair, `ses-rotus.json`): the narrator was still not clear over
+   * the bed after the mixer's own cut, so the beds are cut at least this much (never above BED_TRIM_RETOUCH_MAX_DB).
+   * Absent: the mixer's own pass alone, as before.
+   */
+  readonly bedTrimFloorDb?: number;
+  /** A retouch round's loudness target in LUFS (SoundRepair): the mix missed −14 ±1, so it aims where the miss is undone. Absent: −14. */
+  readonly targetLufs?: number;
 }
 
 /** The battle bed gives way to speech less than the music does: the fight goes on behind the narrator. */
@@ -606,6 +615,11 @@ export interface MixDeclick {
   readonly satir: number;
   readonly once: number;
   readonly sonra: number;
+  /**
+   * Which voiced lines (indices into `MixInput.dialogue`) still had ticks after the repair: the retouch round voices
+   * exactly those again (SoundRepair). Absent in a mix made before 4 Dec 2026.
+   */
+  readonly kalan?: readonly number[];
 }
 
 function loudnormStats(stderr: string): Record<string, string> {
@@ -645,14 +659,18 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   const dialogue = new Float32Array(total);
   const asVoiced = new Float32Array(total);
   let ticked = 0;
-  for (const d of input.dialogue) {
+  const stillTicked: number[] = [];
+  for (const [i, d] of input.dialogue.entries()) {
     const voice = await monoAt48k(paths, d.file, tmp);
     placeSamples(asVoiced, voice, d.start);
     const fixed = declickClip(voice, SAMPLE_RATE);
-    if (ticks(voice, SAMPLE_RATE).length) ticked++;
+    if (ticks(voice, SAMPLE_RATE).length) {
+      ticked++;
+      if (ticks(fixed.samples, SAMPLE_RATE).length) stillTicked.push(i);
+    }
     placeSamples(dialogue, fixed.samples, d.start);
   }
-  const declick: MixDeclick = { satir: ticked, once: ticks(asVoiced, SAMPLE_RATE).length, sonra: ticks(dialogue, SAMPLE_RATE).length };
+  const declick: MixDeclick = { satir: ticked, once: ticks(asVoiced, SAMPLE_RATE).length, sonra: ticks(dialogue, SAMPLE_RATE).length, kalan: stillTicked };
   // The last ear before the mix (owner, 13 Nov 2026: "savaş borazanı sesi ... hala videonun bazı yerlerinde o ses var"):
   // whatever made it here, an effect or a bed that is a held tone is not played. Each file is measured once.
   const borazan: MixHorn[] = [];
@@ -734,7 +752,9 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   // One self-repair pass (never a loop): where the voice is not clear enough over the bed the beds are cut by bedTrimDb and
   // the mix and its measure made again; the trimmed mix stays only if its margin is better, else the first one is kept.
   let bedTrim: MixBedTrim | undefined;
-  const trim = bedTrimDb(balans);
+  // A retouch round's floor lifts the cut further than the mixer's own cap (SoundRepair: the narrator was still not clear).
+  const floor = Math.min(BED_TRIM_RETOUCH_MAX_DB, Math.max(0, input.bedTrimFloorDb ?? 0));
+  const trim = Math.max(bedTrimDb(balans), balans ? floor : 0);
   if (balans && trim > 0) {
     const trimmedRaw = path.join(tmp, "mix-raw-trim.wav");
     const after = await (async () => {
@@ -750,7 +770,7 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
 
   // Two-pass loudness: measure, then apply with the measured values (linear when possible). The true-peak target
   // keeps 0.5 dB of headroom: AAC encoding of the final file lifts inter-sample peaks (−1.0 here became −0.9).
-  const target = "I=-14:TP=-1.5:LRA=11";
+  const target = `I=${input.targetLufs !== undefined && input.targetLufs >= LOUDNESS_RANGE.min && input.targetLufs <= LOUDNESS_RANGE.max ? input.targetLufs : -14}:TP=-1.5:LRA=11`;
   const pass1 = await runChecked(paths.ffmpeg, ["-hide_banner", "-nostats", "-i", raw, "-af", `loudnorm=${target}:print_format=json`, "-f", "null", "-"]);
   const s = loudnormStats(pass1.stderr);
   const pass2 = `loudnorm=${target}:measured_I=${s.input_i}:measured_TP=${s.input_tp}:measured_LRA=${s.input_lra}:measured_thresh=${s.input_thresh}:offset=${s.target_offset}:linear=true`;
