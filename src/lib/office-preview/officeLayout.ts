@@ -3,23 +3,26 @@ import type { PreviewBrainId } from "./roleTypes";
 /**
  * The office's floor plan and its one walking router, with no drawing code, so the scene and a smoke suite read the same
  * numbers. Owner 2026-11-30: "ofisi büyüt, bir de yatak odası ekle; çalışanlar için gece olunca gidip orada uyusunlar,
- * iş yokken". The grid is now 8 columns × 5 rows: row 0 and row 3 are staff rooms, the middle band (rows 1 and 2) is the
- * lounge, one staff pair, AYAS's four-room-wide office, one staff pair and the meeting room, and row 4 is the bedroom
- * (yatakhane) on its own corridor. Every staff room is the same size; only AYAS's is bigger.
+ * iş yokken". Owner 2026-12-04: "niş yapay zekaya odasını ayarla, yatağını ayarla, bizim ofise yerleştir; yani ofisi biraz
+ * daha büyüt … toplantı yapsın, dinlensin ve uyusun". The grid is now 10 columns × 5 rows (one column added at each end so
+ * AYAS's office stays in the middle): row 0 and row 3 are staff rooms (the Niche Analyst's room and three empty rooms are
+ * the new cells), the middle band (rows 1 and 2) is two lounges, one staff pair, AYAS's four-room-wide office, one staff pair
+ * and two meeting rooms, and row 4 is the bedroom (yatakhane) on its own corridor. Every staff room is the same size; only
+ * AYAS's is bigger.
  */
 export type XZ = readonly [number, number];
 /** A door: its centre along the wall, the wall's z and the corridor line it opens onto. */
 export type Door = { x: number; wallZ: number; corrZ: number; width: number };
 
-export const COLUMNS = 8;
+export const COLUMNS = 10;
 export const ROOM_W = 4.4;
 export const ROOM_D = 3.24;
 export const CORRIDOR_W = 1.5;
-export const ROOMS_X0 = -10.4;
+export const ROOMS_X0 = -14.8;
 export const ROOMS_X1 = ROOMS_X0 + ROOM_W * COLUMNS;
-export const INNER_X0 = -11.9;
+export const INNER_X0 = ROOMS_X0 - CORRIDOR_W;
 export const INNER_X1 = ROOMS_X1 + CORRIDOR_W;
-export const BUILDING_X0 = -12;
+export const BUILDING_X0 = INNER_X0 - 0.1;
 export const BUILDING_X1 = INNER_X1 + 0.1;
 export const BUILDING_CX = (BUILDING_X0 + BUILDING_X1) / 2;
 /** Row 4 is the bedroom band; rows 1 and 2 are the double-height middle band. */
@@ -61,7 +64,7 @@ export function officeCell(col: number, row: number): OfficeCell {
 }
 export const cellKey = (col: number, row: number) => `cell:${col}:${row}`;
 
-/** A two-row shared room in the middle band (the lounge, the meeting room) with a door on each corridor. */
+/** A two-row shared room in the middle band (a lounge, a meeting room) with a door on each corridor. */
 export function sharedRoom(col: number) {
   const x0 = ROOMS_X0 + ROOM_W * col;
   const cx = x0 + ROOM_W / 2;
@@ -71,11 +74,22 @@ export function sharedRoom(col: number) {
   ];
   return { x0, x1: x0 + ROOM_W, cx, z0: ROW_Z0[1], z1: ROW_Z0[2] + ROOM_D, doors };
 }
-export const LOUNGE_ROOM = sharedRoom(0);
-export const MEETING_ROOM = sharedRoom(COLUMNS - 1);
+/**
+ * The shared rooms of the middle band. The rest area is two lounges at the left end and the meeting area two meeting rooms at
+ * the right end; the one nearer the middle is listed (and filled) first.
+ */
+export const LOUNGE_COLS = [1, 0] as const;
+export const MEETING_COLS = [COLUMNS - 2, COLUMNS - 1] as const;
+/** The two columns of the middle band that hold staff rooms, between the lounges, AYAS's office and the meeting rooms. */
+export const STAFF_MIDDLE_COLS = [LOUNGE_COLS[0] + 1, MEETING_COLS[0] - 1] as const;
+export type SharedRoom = ReturnType<typeof sharedRoom> & { key: string };
+export const LOUNGE_ROOMS: readonly SharedRoom[] = LOUNGE_COLS.map((col, index) => ({ key: index === 0 ? "lounge" : `lounge${index + 1}`, ...sharedRoom(col) }));
+export const MEETING_ROOMS: readonly SharedRoom[] = MEETING_COLS.map((col, index) => ({ key: index === 0 ? "meeting" : `meeting${index + 1}`, ...sharedRoom(col) }));
+export const LOUNGE_ROOM = LOUNGE_ROOMS[0]!;
+export const MEETING_ROOM = MEETING_ROOMS[0]!;
 
 /** AYAS's office is four rooms wide and both middle rows deep, in the centre of the building. */
-export const AYAS_FIRST_COL = 2;
+export const AYAS_FIRST_COL = (COLUMNS - 4) / 2;
 export const AYAS_COLS = 4;
 export const AYAS_ROOM = {
   x0: ROOMS_X0 + ROOM_W * AYAS_FIRST_COL, x1: ROOMS_X0 + ROOM_W * (AYAS_FIRST_COL + AYAS_COLS), z0: ROW_Z0[1], z1: ROW_Z0[2] + ROOM_D,
@@ -110,46 +124,64 @@ export const AYAS_OWN_SPOT: Spot = { room: "ayas", x: AYAS_CX + 2.2, z: -1.0, ya
 /** Where the staff who report to AYAS stand in front of his desk. */
 export const REPORT_SPOTS: readonly Spot[] = [-0.75, 0, 0.75].map((dx) => ({ room: "ayas", x: AYAS_CX + dx, z: dx === 0 ? -0.3 : -0.45, yaw: Math.PI }));
 
-export const MEETING_TABLE: XZ = [MEETING_ROOM.cx - 0.2, 0];
-export const MEETING_SEATS = [-1.3, 0, 1.3].flatMap((dx) => [
-  { x: MEETING_TABLE[0] + dx, z: 1.07, yaw: Math.PI },
-  { x: MEETING_TABLE[0] + dx, z: -1.07, yaw: 0 },
-]);
-// The lounge sofa stands against the lounge's left wall facing +x; its two seats face the coffee table.
+/** A meeting room's table: the six chairs stand on its two long sides. */
+export const meetingTableOf = (room: SharedRoom): XZ => [room.cx - 0.2, 0];
+export const MEETING_TABLE: XZ = meetingTableOf(MEETING_ROOM);
+export type Seat = { room: string; x: number; z: number; yaw: number };
+export const MEETING_SEATS: readonly Seat[] = MEETING_ROOMS.flatMap((room) => [-1.3, 0, 1.3].flatMap((dx) => [
+  { room: room.key, x: meetingTableOf(room)[0] + dx, z: 1.07, yaw: Math.PI },
+  { room: room.key, x: meetingTableOf(room)[0] + dx, z: -1.07, yaw: 0 },
+]));
+/**
+ * Each lounge has two sofas, one against each side wall facing the other across a rug, two seats on each: the left sofa's
+ * seats face +x, the right sofa's face −x. The seat is the cushion, a little in front of the sofa's centre line.
+ */
+export const loungeSofasOf = (room: SharedRoom): readonly { x: number; yaw: number }[] => [
+  { x: room.x0 + 0.65, yaw: Math.PI / 2 }, { x: room.x1 - 0.65, yaw: -Math.PI / 2 },
+];
 export const LOUNGE_SOFA: XZ = [LOUNGE_ROOM.x0 + 0.65, 0];
-export const LOUNGE_SEATS = [
-  { x: LOUNGE_SOFA[0] + 0.4, z: -0.9, yaw: Math.PI / 2 },
-  { x: LOUNGE_SOFA[0] + 0.4, z: 0.9, yaw: Math.PI / 2 },
-] as const;
-/** Seats behind a table or a sofa are reached from the door on their own side, round the furniture. */
+export const LOUNGE_SEATS: readonly Seat[] = LOUNGE_ROOMS.flatMap((room) => loungeSofasOf(room).flatMap((sofa) =>
+  [-0.9, 0.9].map((z) => ({ room: room.key, x: sofa.x + Math.sign(sofa.yaw) * 0.4, z, yaw: sofa.yaw }))));
+const SEAT_ROOM = new Map<string, SharedRoom>([...LOUNGE_ROOMS, ...MEETING_ROOMS].map((room) => [room.key, room]));
+/** Seats behind a table are reached from the door on their own side, round the furniture. */
 const sideApproach = (seat: { x: number; z: number }, aisleZ: number, aisleX: number) => (door: Door): readonly XZ[] | null =>
   (door.wallZ > 0) === (seat.z > 0) ? [[door.x, Math.sign(seat.z) * aisleZ], [aisleX, Math.sign(seat.z) * aisleZ]] : null;
+/**
+ * A sofa seat is reached from the door on its own side along an aisle between the sofas' ends and the wall (clear of the
+ * coffee counter), then down the middle of the room between the two sofas and sideways onto the cushion.
+ */
+const LOUNGE_AISLE_Z = 2.07;
+const loungeApproach = (seat: Seat, room: SharedRoom) => (door: Door): readonly XZ[] | null =>
+  (door.wallZ > 0) === (seat.z > 0)
+    ? [[door.x, Math.sign(seat.z) * LOUNGE_AISLE_Z], [room.cx, Math.sign(seat.z) * LOUNGE_AISLE_Z], [room.cx, seat.z]]
+    : null;
 export const meetingSpot = (index: number): Spot => {
   const seat = MEETING_SEATS[index]!;
-  return { room: "meeting", ...seat, approach: sideApproach(seat, 1.85, seat.x) };
+  return { ...seat, approach: sideApproach(seat, 1.85, seat.x) };
 };
 export const loungeSpot = (index: number): Spot => {
   const seat = LOUNGE_SEATS[index]!;
-  return { room: "lounge", ...seat, approach: sideApproach(seat, 1.35, LOUNGE_SOFA[0] + 0.8) };
+  return { ...seat, approach: loungeApproach(seat, SEAT_ROOM.get(seat.room)!) };
 };
 
 /**
  * The bedroom (yatakhane): one long room on its own corridor with two rows of beds lying along x (head to the left),
  * an aisle between the rows and two doors in the corridor wall. The doors stand where a bed slot of the near row is left
- * empty, so no bed ever blocks a door lane. 12 slots per row; the near row gives up the two door slots (10 beds) and the
- * far row gives up its last slot to a wardrobe (11 beds): 21 beds, one per worker.
+ * empty, so no bed ever blocks a door lane. 13 slots per row; the near row gives up the two door slots and the far row its
+ * two end slots to wardrobes (11 beds each row): 22 beds, one per worker.
  */
 export const BED_LENGTH = 2.1;
 export const BED_WIDTH = 0.92;
 export const BEDROOM = (() => {
   const z0 = ROW_Z0[BEDROOM_ROW];
   const z1 = z0 + ROOM_D;
-  const slots = 12;
+  const slots = 13;
   const first = ROOMS_X0 + 1.6;
   const last = ROOMS_X1 - 1.6;
   const pitch = (last - first) / (slots - 1);
   const slotX = (index: number) => first + pitch * index;
-  const doorSlots = [3, 8] as const;
+  const doorSlots = [4, 9] as const;
+  const wardrobeSlots = [0, slots - 1] as const;
   const doors: readonly Door[] = doorSlots.map((slot) => ({ x: slotX(slot), wallZ: z0, corrZ: CORRIDOR_Z[2], width: 1.5 }));
   return {
     x0: ROOMS_X0, x1: ROOMS_X1, z0, z1, doors, doorSlots, slots, slotX, pitch,
@@ -157,7 +189,7 @@ export const BEDROOM = (() => {
     aisleZ: (z0 + z1) / 2,
     nearRowZ: z0 + 0.62,
     farRowZ: z1 - 0.62,
-    wardrobeX: slotX(slots - 1),
+    wardrobeSlots, wardrobeXs: wardrobeSlots.map(slotX),
   };
 })();
 
@@ -174,7 +206,7 @@ export const BEDS: readonly Bed[] = (() => {
     if (!(BEDROOM.doorSlots as readonly number[]).includes(slot)) {
       beds.push({ x: BEDROOM.slotX(slot), z: BEDROOM.nearRowZ, row: "near", standX: BEDROOM.slotX(slot), standZ: BEDROOM.aisleZ });
     }
-    if (slot < BEDROOM.slots - 1) {
+    if (!(BEDROOM.wardrobeSlots as readonly number[]).includes(slot)) {
       beds.push({ x: BEDROOM.slotX(slot), z: BEDROOM.farRowZ, row: "far", standX: BEDROOM.slotX(slot), standZ: BEDROOM.aisleZ });
     }
   }
@@ -189,12 +221,19 @@ export function bedSpot(bed: Bed): Spot {
 
 /** Where every staff worker's room is (column, row). AYAS has no cell: his office is the 2×4 room in the centre. */
 export const STAFF_CELLS: Readonly<Record<Exclude<PreviewBrainId, "ayas">, { col: number; row: number }>> = {
-  radar: { col: 0, row: 0 }, arastirma: { col: 1, row: 0 }, ortam: { col: 2, row: 0 }, kurgu: { col: 3, row: 0 },
-  mizah: { col: 4, row: 0 }, kostum: { col: 5, row: 0 }, kalite: { col: 6, row: 0 }, beceri: { col: 7, row: 0 },
-  tarih: { col: 1, row: 1 }, analist: { col: 1, row: 2 }, yayinci: { col: 6, row: 1 }, muhasebe: { col: 6, row: 2 },
-  ses: { col: 0, row: 3 }, denetci: { col: 1, row: 3 }, guvenlik: { col: 2, row: 3 }, gozcu: { col: 3, row: 3 },
-  onarim: { col: 4, row: 3 }, gelistirici: { col: 5, row: 3 }, cirak: { col: 6, row: 3 }, depo: { col: 7, row: 3 },
+  nis: { col: 0, row: 0 },
+  radar: { col: 1, row: 0 }, arastirma: { col: 2, row: 0 }, ortam: { col: 3, row: 0 }, kurgu: { col: 4, row: 0 },
+  mizah: { col: 5, row: 0 }, kostum: { col: 6, row: 0 }, kalite: { col: 7, row: 0 }, beceri: { col: 8, row: 0 },
+  tarih: { col: STAFF_MIDDLE_COLS[0], row: 1 }, analist: { col: STAFF_MIDDLE_COLS[0], row: 2 },
+  yayinci: { col: STAFF_MIDDLE_COLS[1], row: 1 }, muhasebe: { col: STAFF_MIDDLE_COLS[1], row: 2 },
+  ses: { col: 1, row: 3 }, denetci: { col: 2, row: 3 }, guvenlik: { col: 3, row: 3 }, gozcu: { col: 4, row: 3 },
+  onarim: { col: 5, row: 3 }, gelistirici: { col: 6, row: 3 }, cirak: { col: 7, row: 3 }, depo: { col: 8, row: 3 },
 };
+
+/** Staff-row rooms nobody works in yet, kept for future crew (drawn as a plain "BOŞ ODA"). */
+export const EMPTY_CELLS: readonly { col: number; row: number }[] = [
+  { col: COLUMNS - 1, row: 0 }, { col: 0, row: 3 }, { col: COLUMNS - 1, row: 3 },
+];
 
 /** The whole crew in bed order: left to right across the building, AYAS between the two middle columns. */
 export const CREW_ORDER: readonly PreviewBrainId[] = (() => {
@@ -223,7 +262,8 @@ export function deskSpot(id: PreviewBrainId): Spot {
 }
 
 export const ROOM_DOORS = new Map<string, readonly Door[]>([
-  ["ayas", AYAS_DOORS], ["lounge", LOUNGE_ROOM.doors], ["meeting", MEETING_ROOM.doors], ["bedroom", BEDROOM.doors],
+  ["ayas", AYAS_DOORS], ["bedroom", BEDROOM.doors],
+  ...[...LOUNGE_ROOMS, ...MEETING_ROOMS].map((room): [string, readonly Door[]] => [room.key, room.doors]),
 ]);
 for (let col = 0; col < COLUMNS; col += 1) for (const row of [0, 1, 2, 3]) ROOM_DOORS.set(cellKey(col, row), [officeCell(col, row).door]);
 

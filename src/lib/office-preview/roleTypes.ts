@@ -19,7 +19,8 @@ export type PreviewBrainId =
   | "radar"
   | "guvenlik"
   | "beceri"
-  | "depo";
+  | "depo"
+  | "nis";
 
 export type PreviewLiveStatus = "mevcut" | "koşullu" | "planlanan";
 

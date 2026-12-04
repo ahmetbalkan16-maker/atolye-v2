@@ -10,11 +10,13 @@ import type { PreviewBrainId } from "@/lib/office-preview/roleTypes";
 import {
   AYAS_CX, AYAS_DESK_Z, AYAS_DOORS, AYAS_FIRST_COL, AYAS_COLS, AYAS_OWN_SPOT, AYAS_ROOM, AYAS_SEAT, BEDROOM, BEDS, BED_LENGTH, BED_WIDTH,
   BUILDING_CX, BUILDING_CZ, BUILDING_X0, BUILDING_X1, BUILDING_Z0, BUILDING_Z1, COLUMNS, CORRIDOR_Z, END_CORRIDOR_X, INNER_X0, INNER_X1,
-  LOUNGE_ROOM, LOUNGE_SEATS, MEETING_ROOM, MEETING_SEATS, MEETING_TABLE, REPORT_SPOTS, ROOMS_X0, ROOMS_X1, ROOM_D, ROOM_W, ROW_Z0,
-  CREW_ORDER, STAFF_CELLS, ayasApproach, bedOf, bedSpot, cellKey, corridorOfRow, loungeSpot, meetingSpot, officeCell, routeBetween,
-  CORRIDOR_W, LOUNGE_SOFA, type Door, type OfficeCell, type Spot, type XZ,
+  LOUNGE_ROOMS, LOUNGE_SEATS, MEETING_ROOMS, MEETING_SEATS, REPORT_SPOTS, ROOMS_X0, ROOMS_X1, ROOM_D, ROOM_W, ROW_Z0,
+  CREW_ORDER, EMPTY_CELLS, STAFF_CELLS, STAFF_MIDDLE_COLS, ayasApproach, bedOf, bedSpot, cellKey, corridorOfRow, loungeSofasOf, loungeSpot,
+  meetingSpot, meetingTableOf, officeCell, routeBetween, CORRIDOR_W, type Door, type OfficeCell, type SharedRoom, type Spot, type XZ,
 } from "@/lib/office-preview/officeLayout";
-import { officeHourAt, startHourFrom, sunElevation, dayAmount, whereShouldWorkerBe } from "@/lib/office-preview/officeSchedule";
+import {
+  REST_FROM, dayAmount, meetingAt, officeHourAt, planCrewPlaces, startHourFrom, sunElevation, type PlaceAssignment,
+} from "@/lib/office-preview/officeSchedule";
 
 type Props = {
   selectedBrainId: PreviewBrainId;
@@ -81,6 +83,12 @@ type WorkerRig = {
   loungeQueued: boolean;
   loungeSeatIndex?: number;
   tripKind: "task" | "lounge" | "meeting" | "bed";
+  /** True while the worker is on a trip the schedule ordered (a meeting or a rest), not an ambient walk. */
+  scheduled?: boolean;
+  /** The place the worker is at (or walking to) away from its desk; trips from it start there, not at the desk. */
+  awaySpot?: Spot;
+  /** The current trip started at `awaySpot` (a lounge seat, a meeting chair) and not at the desk. */
+  fromAway?: boolean;
   /** The sleeper's own bed (set once; the bedroom has one per worker). */
   bed?: (typeof BEDS)[number];
   /** The yaw the sleeper had when it started to lie down (it turns to the bed's direction while lying). */
@@ -163,6 +171,8 @@ const WORKERS: readonly WorkerSpec[] = [
   // unit, so it reports to AYAS) and the storage agent (records everything the studio does).
   cellWorker("skills", "beceri", "#b98cf0", 55, { solo: REPORT_SPOTS[1], desk: { wide: true } }),
   cellWorker("archive", "depo", "#c2a37a", 59, { desk: { ledgers: true } }),
+  // Owner 2026-12-04: the Niche Analyst (daily trend report); it reports to AYAS, so it walks to his office to report.
+  cellWorker("niche", "nis", "#e6c84f", 63, { solo: REPORT_SPOTS[0], desk: { wide: true } }),
 ];
 /** A worker's place in the crew (bedtimes are staggered by it). */
 const CREW_SLOT = new Map<PreviewBrainId, number>(WORKERS.map((worker, index) => [worker.brainId, index]));
@@ -180,7 +190,7 @@ const SHORT_NAME: Record<PreviewBrainId, string> = {
   ayas: "AYAS", arastirma: "Araştırma", kurgu: "Kurgu", mizah: "Mizah", kostum: "Kostüm", ortam: "Ortam", ses: "Ses",
   kalite: "Kalite", onarim: "Onarım", gelistirici: "Geliştirici", cirak: "Çırak", denetci: "Denetçi", muhasebe: "Muhasebe",
   tarih: "Tarih Hakemi", yayinci: "Yayıncı", analist: "Kanal Analisti", gozcu: "Gözcü", radar: "Radar", guvenlik: "Bekçi",
-  beceri: "Beceri", depo: "Depo",
+  beceri: "Beceri", depo: "Depo", nis: "Niş Analisti",
 };
 const STATUS_COLOR: Record<OfficeWorkerStatus, string> = {
   bekliyor: "#9aa4ad",
@@ -197,7 +207,7 @@ const ROOM_TAG: Record<OfficeRoomSlug, string> = {
   kalite: "KALİTE", tarih: "TARİH HAKEMİ", ortam: "ORTAM & GÖRSEL", yayinci: "YAYIN", analist: "KANAL ANALİZİ",
   muhasebe: "MUHASEBE", onarim: "ONARIM", gozcu: "NÖBET", guvenlik: "GÜVENLİK", denetci: "DENETİM", ses: "SES STÜDYOSU",
   gelistirme: "GELİŞİM MERKEZİ", cirak: "ÇIRAK", beceri: "BECERİ", depo: "DEPO · ARŞİV", toplanti: "TOPLANTI",
-  dinlenme: "DİNLENME", yatakhane: "YATAKHANE",
+  dinlenme: "DİNLENME", yatakhane: "YATAKHANE", nis: "NİŞ ANALİSTİ", bos: "BOŞ ODA",
 };
 /** The short names a small screen shows (every one fits inside its room's width on a phone). */
 const ROOM_TAG_SHORT: Record<OfficeRoomSlug, string> = {
@@ -205,7 +215,7 @@ const ROOM_TAG_SHORT: Record<OfficeRoomSlug, string> = {
   kalite: "KALİTE", tarih: "TARİH", ortam: "ORTAM", yayinci: "YAYIN", analist: "ANALİZ",
   muhasebe: "MUHASEBE", onarim: "ONARIM", gozcu: "NÖBET", guvenlik: "GÜVENLİK", denetci: "DENETİM", ses: "SES",
   gelistirme: "GELİŞİM", cirak: "ÇIRAK", beceri: "BECERİ", depo: "DEPO", toplanti: "TOPLANTI",
-  dinlenme: "DİNLENME", yatakhane: "YATAKHANE",
+  dinlenme: "DİNLENME", yatakhane: "YATAKHANE", nis: "NİŞ", bos: "BOŞ ODA",
 };
 type SceneRoom = { slug: OfficeRoomSlug; x: number; z: number; sx: number; sz: number; floor: string; gold?: boolean };
 const roomFloor = (accent: string) => "#" + new THREE.Color("#f1ece2").lerp(new THREE.Color(accent), 0.32).getHexString();
@@ -215,8 +225,12 @@ const ROOMS: readonly SceneRoom[] = [
     sx: ROOM_W, sz: ROOM_D, floor: roomFloor(worker.accent),
   }] : []),
   { slug: "yonetim", x: AYAS_CX, z: 0, sx: AYAS_ROOM.x1 - AYAS_ROOM.x0, sz: AYAS_ROOM.z1 - AYAS_ROOM.z0, floor: "#ecd9a6", gold: true },
-  { slug: "dinlenme", x: LOUNGE_ROOM.cx, z: 0, sx: ROOM_W, sz: LOUNGE_ROOM.z1 - LOUNGE_ROOM.z0, floor: "#eee2cf" },
-  { slug: "toplanti", x: MEETING_ROOM.cx, z: 0, sx: ROOM_W, sz: MEETING_ROOM.z1 - MEETING_ROOM.z0, floor: "#e8e3d7" },
+  ...LOUNGE_ROOMS.map((room): SceneRoom => ({ slug: "dinlenme", x: room.cx, z: 0, sx: ROOM_W, sz: room.z1 - room.z0, floor: "#eee2cf" })),
+  ...MEETING_ROOMS.map((room): SceneRoom => ({ slug: "toplanti", x: room.cx, z: 0, sx: ROOM_W, sz: room.z1 - room.z0, floor: "#e8e3d7" })),
+  ...EMPTY_CELLS.map(({ col, row }): SceneRoom => {
+    const cell = officeCell(col, row);
+    return { slug: "bos", x: cell.cx, z: (cell.z0 + cell.z1) / 2, sx: ROOM_W, sz: ROOM_D, floor: "#e4e1da" };
+  }),
   { slug: "yatakhane", x: (BEDROOM.x0 + BEDROOM.x1) / 2, z: (BEDROOM.z0 + BEDROOM.z1) / 2, sx: BEDROOM.x1 - BEDROOM.x0, sz: ROOM_D, floor: "#e3dcee" },
 ];
 
@@ -248,8 +262,6 @@ function routeVectors(from: Spot, to: Spot, start: THREE.Vector3): THREE.Vector3
   return routeBetween(from, to, [start.x, start.z]).map(([x, z], index) => index === 0 ? start.clone() : new THREE.Vector3(x, FLOOR_Y, z));
 }
 
-/** The two columns of the middle band that hold staff rooms (the lounge and the meeting room are the outer columns). */
-const STAFF_MIDDLE_COLS = [1, COLUMNS - 2] as const;
 const PARTITION_WALL = new THREE.MeshStandardMaterial({ color: "#f3eee5", roughness: 0.85 });
 const PARTITION_CAP = new THREE.MeshStandardMaterial({ color: "#b98f62", roughness: 0.55 });
 const mat = (color: THREE.ColorRepresentation, roughness = 0.78, metalness = 0) =>
@@ -877,13 +889,13 @@ function addCourtyardDecoration(
   const foliage = ["#567b4c", "#6f8d57", "#3f6849"].map((color) => mat(color, 0.97));
   // Owner 2026-11-27: the right side is the office now, up to the street; only the left keeps its garden strip.
   for (const side of [-1] as const) {
-    const x = side * 12.48;
+    const x = BUILDING_X0 - 0.48;
     const span = BUILDING_Z1 - BUILDING_Z0;
     box(parent, "side courtyard stone path", x, 0.035, BUILDING_CZ, 0.82, 0.07, span - 0.3, paving);
-    box(parent, "side raised planting bed", side * 13.08, 0.31, BUILDING_CZ, 0.52, 0.62, span - 0.7, planterStone);
-    box(parent, "side planting soil", side * 13.08, 0.64, BUILDING_CZ, 0.43, 0.06, span - 0.85, soil);
+    box(parent, "side raised planting bed", BUILDING_X0 - 1.08, 0.31, BUILDING_CZ, 0.52, 0.62, span - 0.7, planterStone);
+    box(parent, "side planting soil", BUILDING_X0 - 1.08, 0.64, BUILDING_CZ, 0.43, 0.06, span - 0.85, soil);
     for (const z of [-6.2, -2.15, 2.15, 6.2, 10.4]) {
-      const treeX = side * 13.08;
+      const treeX = BUILDING_X0 - 1.08;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.17, 1.3, 7), bark);
       trunk.name = "courtyard tapered tree trunk";
       trunk.position.set(treeX, 1.26, z);
@@ -900,7 +912,7 @@ function addCourtyardDecoration(
 
   const frontShift = BUILDING_Z1 - 8.1;
   box(parent, "front courtyard walking path", BUILDING_CX, 0.035, 8.82 + frontShift, BUILDING_X1 - BUILDING_X0, 0.07, 1.35, paving);
-  for (const x of [-8.6, 6, 20.6]) {
+  for (const x of [-15.9, -8.6, 6, 20.6, 29]) {
     box(parent, "front courtyard planter", x, 0.34, 8.72 + frontShift, 1.5, 0.64, 0.76, planterStone);
     box(parent, "front planter soil", x, 0.68, 8.72 + frontShift, 1.34, 0.06, 0.62, soil);
     let shrubIndex = 0;
@@ -1144,7 +1156,7 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
   // Owner 2026-11-30: the office grew to the front and to the right, so the front street and the right street moved out
   // with it (the front street was 4.3 beyond the building, the right one 3.6).
   const xRoads = [BUILDING_Z1 + 4.3, -12.8];
-  const zRoads = [-16.6, BUILDING_X1 + 3.6];
+  const zRoads = [BUILDING_X0 - 4.6, BUILDING_X1 + 3.6];
   const roadX = (z: number) => {
     box(parent, "street asphalt road", (ROAD_FROM + ROAD_TO) / 2, 0.01, z, ROAD_TO - ROAD_FROM, 0.02, 3.6, asphalt);
     for (const side of [-1, 1]) box(parent, "street sidewalk", (ROAD_FROM + ROAD_TO) / 2, 0.03, z + side * 2.4, ROAD_TO - ROAD_FROM, 0.06, 1.2, curb);
@@ -1209,13 +1221,13 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
     }
   };
   rowAlongX(-24.5, -16.6, -46, 62, 5, 15); // behind the back street: tall
-  rowAlongZ(-27, -20, -9.4, BUILDING_Z1 + 1.1, 4, 13); // beyond the left street: tall
+  rowAlongZ(zRoads[0]! - 10.4, zRoads[0]! - 3.4, -9.4, BUILDING_Z1 + 1.1, 4, 13); // beyond the left street: tall
   rowAlongX(xRoads[0]! + 4.2, xRoads[0]! + 9.6, -46, 62, 1.8, 3.2); // across the front street: low shops
   rowAlongZ(zRoads[1]! + 3.8, zRoads[1]! + 9.4, -9.4, BUILDING_Z1 + 1.1, 1.8, 3.4); // beyond the right street: low
   // Street trees on the back and left sidewalks.
   const bark = mat("#5f4a37", 0.95);
   const leaf = mat("#5f8a52", 0.95);
-  for (let x = -12; x <= BUILDING_X1; x += 4.5) {
+  for (let x = BUILDING_X0; x <= BUILDING_X1; x += 4.5) {
     box(parent, "street tree trunk", x, 0.7, -10.25, 0.16, 1.4, 0.16, bark);
     const crown = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 7), leaf);
     crown.name = "street tree crown";
@@ -1227,7 +1239,7 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
   // Street lamps along the sidewalk.
   const pole = mat("#3d4248", 0.5, 0.4);
   const lampShift = BUILDING_Z1 - 8.1;
-  for (const x of [-12, -4, 4, 12, 20, 28]) {
+  for (const x of [-20, -12, -4, 4, 12, 20, 28, 36]) {
     box(parent, "street lamp pole", x, 1.6, 9.55 + lampShift, 0.1, 3.2, 0.1, pole);
     box(parent, "street lamp arm", x, 3.15, 9.85 + lampShift, 0.08, 0.08, 0.7, pole);
     // A faint emissive the day/night cycle turns up after dusk.
@@ -1241,8 +1253,8 @@ function addSiteAndStreet(box: ReturnType<typeof makeBoxFactory>, scenePart: THR
     { axis: "x", lane: xRoads[0]! - 0.85, dir: 1, speed: 3.0, offset: 55, color: "#8e3b57" },
     { axis: "x", lane: -13.65, dir: -1, speed: 3.1, offset: 12, color: "#e6e6e3" },
     { axis: "x", lane: -11.95, dir: 1, speed: 2.6, offset: 64, color: "#2f6ea5" },
-    { axis: "z", lane: -15.75, dir: 1, speed: 3.2, offset: 20, color: "#c0392b" },
-    { axis: "z", lane: -17.45, dir: -1, speed: 2.9, offset: 70, color: "#34383d" },
+    { axis: "z", lane: zRoads[0]! + 0.85, dir: 1, speed: 3.2, offset: 20, color: "#c0392b" },
+    { axis: "z", lane: zRoads[0]! - 0.85, dir: -1, speed: 2.9, offset: 70, color: "#34383d" },
     { axis: "z", lane: zRoads[1]! - 0.85, dir: 1, speed: 2.7, offset: 45, color: "#7d8c4a" },
     { axis: "z", lane: zRoads[1]! + 0.85, dir: -1, speed: 3.3, offset: 5, color: "#b7b9bc" },
   ];
@@ -1331,9 +1343,9 @@ function addFloorAndZones(
   addPartition(box, parent, "x", BEDROOM.z0, BEDROOM.x0, BEDROOM.x1, BEDROOM.doors.map(gap), glass, frame);
   for (const [wallZ, row] of [[ROW_Z0[1], 1], [ROW_Z0[2] + ROOM_D, 2]] as const) {
     const onWall = (doors: readonly Door[]) => doors.filter((door) => door.wallZ === wallZ).map(gap);
-    addPartition(box, parent, "x", wallZ, LOUNGE_ROOM.x0, LOUNGE_ROOM.x1, onWall(LOUNGE_ROOM.doors), glass, frame);
+    for (const lounge of LOUNGE_ROOMS) addPartition(box, parent, "x", wallZ, lounge.x0, lounge.x1, onWall(lounge.doors), glass, frame);
     addPartition(box, parent, "x", wallZ, AYAS_ROOM.x0, AYAS_ROOM.x1, onWall(AYAS_DOORS), glass, goldFrame, goldCap, ayasWall);
-    addPartition(box, parent, "x", wallZ, MEETING_ROOM.x0, MEETING_ROOM.x1, onWall(MEETING_ROOM.doors), glass, frame);
+    for (const meeting of MEETING_ROOMS) addPartition(box, parent, "x", wallZ, meeting.x0, meeting.x1, onWall(meeting.doors), glass, frame);
     for (const col of STAFF_MIDDLE_COLS) {
       const cell = officeCell(col, row);
       addPartition(box, parent, "x", wallZ, cell.x0, cell.x1, [gap(cell.door)], glass, frame);
@@ -1498,32 +1510,45 @@ function addAyasOffice(
   }
 }
 
-/** The shared lounge: sofa against the left wall, coffee table, a coffee counter at the back, lamp and plant. */
+/**
+ * A shared lounge (owner 2026-12-04: "dinlensin"): a sofa against each side wall facing the other across a rug and a low
+ * table, a coffee counter at the back, a lamp and a plant. Four seats, so the two lounges seat eight.
+ */
 function addLounge(
   box: ReturnType<typeof makeBoxFactory>, sphere: ReturnType<typeof makeSphereFactory>, parent: THREE.Object3D,
   addContactShadow: (parent: THREE.Object3D, x: number, z: number, width: number, depth: number) => void,
+  lounge: SharedRoom,
 ) {
-  const sofa = new THREE.Group();
-  sofa.position.set(LOUNGE_SOFA[0], 0, LOUNGE_SOFA[1]);
-  sofa.rotation.y = Math.PI / 2;
-  parent.add(sofa);
-  addRug(parent, LOUNGE_SOFA[0] + 1.25, 0, 1.6, 1.85, "#92785e");
-  addContactShadow(parent, LOUNGE_SOFA[0], LOUNGE_SOFA[1], 1.5, 4.0);
-  addSofa(box, sofa, 0, 0);
+  for (const place of loungeSofasOf(lounge)) {
+    const sofa = new THREE.Group();
+    sofa.position.set(place.x, 0, 0);
+    sofa.rotation.y = place.yaw;
+    parent.add(sofa);
+    addContactShadow(parent, place.x, 0, 1.5, 4.0);
+    addSofa(box, sofa, 0, 0);
+  }
+  addRug(parent, lounge.cx, 0, 1.5, 1.85, "#92785e");
+  box(parent, "lounge coffee table", lounge.cx, 0.2, 0, 0.7, 0.4, 1.3, mat("#6c5340", 0.6));
   const counter = new THREE.Group();
-  counter.position.set(LOUNGE_ROOM.cx - 0.8, 0, LOUNGE_ROOM.z0 + 0.42);
+  counter.position.set(lounge.cx - 0.8, 0, lounge.z0 + 0.42);
   counter.rotation.y = Math.PI;
   parent.add(counter);
-  addContactShadow(parent, LOUNGE_ROOM.cx - 0.8, LOUNGE_ROOM.z0 + 0.42, 2.6, 0.95);
+  addContactShadow(parent, lounge.cx - 0.8, lounge.z0 + 0.42, 2.6, 0.95);
   addCoffeeCorner(box, sphere, counter, 0, 0);
-  addFloorLamp(box, sphere, parent, LOUNGE_ROOM.x0 + 0.45, LOUNGE_ROOM.z1 - 0.5);
-  addPlant(box, sphere, parent, LOUNGE_ROOM.cx + 0.7, LOUNGE_ROOM.z1 - 0.4);
+  addFloorLamp(box, sphere, parent, lounge.x0 + 0.45, lounge.z1 - 0.5);
+  addPlant(box, sphere, parent, lounge.cx + 0.7, lounge.z1 - 0.4);
+}
+
+/** A room kept for future crew: a plant and a ceiling light, nothing else. */
+function addEmptyRoom(box: ReturnType<typeof makeBoxFactory>, sphere: ReturnType<typeof makeSphereFactory>, parent: THREE.Object3D, cell: OfficeCell) {
+  addPlant(box, sphere, parent, cell.cx - 1.85, cell.z1 - 0.4);
+  addOfficeLinearLight(box, parent, cell.cx, (cell.z0 + cell.z1) / 2);
 }
 
 /**
  * The bedroom (yatakhane): two rows of beds lying along x, head to the left, an aisle between them; the two doors stand
  * where a bed slot of the near row is left empty. One bed per worker, its blanket in the worker's own colour. Everything
- * here is still, opaque and drawn with the shared box factory, so `mergeRoomStatics` bakes the 21 beds into a handful of
+ * here is still, opaque and drawn with the shared box factory, so `mergeRoomStatics` bakes the 22 beds into a handful of
  * meshes (a phone draws them for the price of a few).
  */
 function addBedroom(
@@ -1549,13 +1574,15 @@ function addBedroom(
     box(parent, "bed pillow", bed.x - BED_LENGTH / 2 + 0.34, 0.55, bed.z, 0.48, 0.12, 0.62, pillow);
     box(parent, "bed blanket", bed.x + 0.52, 0.68, bed.z, 0.95, 0.4, BED_WIDTH - 0.12, blanket);
   }
-  // A wardrobe in the slot the far row gives up, plants at both ends, a runner on the aisle and ceiling lights.
-  box(parent, "bedroom wardrobe", BEDROOM.wardrobeX, 1.05, BEDROOM.farRowZ + 0.1, 1.5, 2.1, 0.7, mat("#8c6a4a", 0.6));
-  box(parent, "bedroom wardrobe door line", BEDROOM.wardrobeX, 1.05, BEDROOM.farRowZ - 0.26, 0.02, 1.9, 0.02, mat("#5c4330", 0.6));
+  // A wardrobe in each end slot the far row gives up, plants at both ends, a runner on the aisle and ceiling lights.
+  for (const wardrobeX of BEDROOM.wardrobeXs) {
+    box(parent, "bedroom wardrobe", wardrobeX, 1.05, BEDROOM.farRowZ + 0.1, 1.5, 2.1, 0.7, mat("#8c6a4a", 0.6));
+    box(parent, "bedroom wardrobe door line", wardrobeX, 1.05, BEDROOM.farRowZ - 0.26, 0.02, 1.9, 0.02, mat("#5c4330", 0.6));
+  }
   box(parent, "bedroom aisle runner", (BEDROOM.x0 + BEDROOM.x1) / 2, 0.034, BEDROOM.aisleZ, BEDROOM.x1 - BEDROOM.x0 - 1.6, 0.012, 0.7, mat("#a99bc0", 0.95));
   addPlant(box, sphere, parent, BEDROOM.x0 + 0.5, BEDROOM.z1 - 0.45);
   addPlant(box, sphere, parent, BEDROOM.x1 - 0.5, BEDROOM.z0 + 0.45);
-  for (const slot of [1, 5, 10]) addOfficeLinearLight(box, parent, BEDROOM.slotX(slot), BEDROOM.aisleZ);
+  for (const slot of [2, 6, 10]) addOfficeLinearLight(box, parent, BEDROOM.slotX(slot), BEDROOM.aisleZ);
 }
 
 function makeHumanWorker(
@@ -2090,7 +2117,8 @@ function facingYaw(dx: number, dz: number): number {
 
 function moveOnPath(worker: WorkerRig, dt: number): boolean {
   worker.yawGoal = undefined;
-  let remaining = dt * 1.25;
+  // A scheduled meeting or rest walk is brisk: its window is short on the office's accelerated clock.
+  let remaining = dt * 1.25 * (worker.scheduled && (worker.tripKind === "meeting" || worker.tripKind === "lounge") ? 2 : 1);
   while (remaining > 0 && worker.pathIndex < worker.path.length) {
     const next = worker.path[worker.pathIndex]!;
     const dx = next.x - worker.root.position.x;
@@ -2289,7 +2317,7 @@ function buildOfficeScene(
   // A phone gets a quarter of the shadow pixels; the box covers the whole enlarged building on both.
   const coarse = window.matchMedia("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 600;
   keyLight.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096);
-  Object.assign(keyLight.shadow.camera, { left: -29, right: 29, top: 23, bottom: -23, near: 1, far: 90 });
+  Object.assign(keyLight.shadow.camera, { left: -34, right: 34, top: 27, bottom: -27, near: 1, far: 100 });
   // The light aims at the middle of the enlarged building so its shadow box covers both ends.
   keyLight.target.position.set(BUILDING_CX, 0, BUILDING_CZ);
   scene.add(keyLight.target);
@@ -2358,16 +2386,17 @@ function buildOfficeScene(
     addPlant(box, sphere, room, cell.cx - 1.85, cell.z1 - 0.4);
     addOfficeLinearLight(box, room, cell.cx, (cell.z0 + cell.z1) / 2);
   }
-  addLounge(box, sphere, room, addContactShadow);
+  for (const lounge of LOUNGE_ROOMS) addLounge(box, sphere, room, addContactShadow, lounge);
+  for (const { col, row } of EMPTY_CELLS) addEmptyRoom(box, sphere, room, officeCell(col, row));
   addBedroom(box, sphere, room, WORKERS);
-  addContactShadow(room, MEETING_TABLE[0], MEETING_TABLE[1], 3.7, 1.85);
-  addRug(room, MEETING_TABLE[0], MEETING_TABLE[1], 1.95, 1.7, "#9aada0");
-  addMeetingTable(box, room, MEETING_TABLE[0], MEETING_TABLE[1], MEETING_ROOM.cx - 1.0);
-  addPlant(box, sphere, room, MEETING_ROOM.x0 + 0.4, MEETING_ROOM.z1 - 0.4);
-  for (const z of [-1.6, 1.6]) {
-    addOfficeLinearLight(box, room, LOUNGE_ROOM.cx, z);
-    addOfficeLinearLight(box, room, MEETING_ROOM.cx, z);
+  for (const meeting of MEETING_ROOMS) {
+    const [tableX, tableZ] = meetingTableOf(meeting);
+    addContactShadow(room, tableX, tableZ, 3.7, 1.85);
+    addRug(room, tableX, tableZ, 1.95, 1.7, "#9aada0");
+    addMeetingTable(box, room, tableX, tableZ, meeting.cx - 1.0);
+    addPlant(box, sphere, room, meeting.x0 + 0.4, meeting.z1 - 0.4);
   }
+  for (const z of [-1.6, 1.6]) for (const shared of [...LOUNGE_ROOMS, ...MEETING_ROOMS]) addOfficeLinearLight(box, room, shared.cx, z);
   addAyasOffice(box, sphere, room, addContactShadow);
   for (const x of END_CORRIDOR_X) { addPlant(box, sphere, room, x, -7.5); addPlant(box, sphere, room, x, BUILDING_Z1 - 0.6); }
 
@@ -2528,6 +2557,7 @@ function buildOfficeScene(
   const loungeAssignments = new Map<number, WorkerRig>();
   const loungeQueue: WorkerRig[] = [];
   const dispatchLoungeBreaks = (now: number) => {
+    if (!ambientWalks) return;
     for (let seatIndex = 0; seatIndex < LOUNGE_SEATS.length; seatIndex += 1) {
       if (loungeAssignments.has(seatIndex)) continue;
       const worker = loungeQueue.shift();
@@ -2540,13 +2570,32 @@ function buildOfficeScene(
   };
 
   const meetingAssignments = new Map<number, WorkerRig>();
-  const startTrip = (worker: WorkerRig, now: number, to: Spot, kind: WorkerRig["tripKind"]) => {
+  /** Gives a worker's meeting and lounge seats back (only the ones the registry still holds for it). */
+  const releaseSeats = (worker: WorkerRig) => {
+    if (worker.meetingSeatIndex !== undefined) {
+      if (meetingAssignments.get(worker.meetingSeatIndex) === worker) meetingAssignments.delete(worker.meetingSeatIndex);
+      worker.meetingSeatIndex = undefined;
+    }
+    if (worker.loungeSeatIndex !== undefined) {
+      if (loungeAssignments.get(worker.loungeSeatIndex) === worker) loungeAssignments.delete(worker.loungeSeatIndex);
+      worker.loungeSeatIndex = undefined;
+    }
+  };
+  /**
+   * `fromAway`: the trip starts where the worker now is (a lounge seat, a meeting chair), not at its desk, so a resting
+   * worker walks straight to its bed or to the next meeting by the one router instead of going home first.
+   */
+  const startTrip = (worker: WorkerRig, now: number, to: Spot, kind: WorkerRig["tripKind"], fromAway = false) => {
+    const origin = fromAway && worker.awaySpot ? worker.awaySpot : homeSpot(worker.spec);
     worker.destination = new THREE.Vector3(to.x, FLOOR_Y, to.z);
     worker.arrivalYaw = to.yaw;
     worker.tripKind = kind;
-    worker.path = routeVectors(homeSpot(worker.spec), to, worker.root.position);
+    worker.path = routeVectors(origin, to, worker.root.position);
     worker.pathIndex = 1;
-    worker.stage = "rise";
+    worker.fromAway = fromAway && worker.awaySpot !== undefined;
+    worker.awaySpot = to;
+    // Someone already up and sitting on a sofa or chair simply starts walking; only a desk worker pushes its chair back.
+    worker.stage = worker.fromAway ? "walk-out" : "rise";
     worker.stageAt = now;
     worker.talkStarted = false;
     if (worker.chair) worker.chair.visible = true;
@@ -2574,9 +2623,15 @@ function buildOfficeScene(
   };
 
   const beginReturn = (worker: WorkerRig, now: number) => {
-    // Back the way it came: the outbound route reversed, from wherever the worker stands now.
+    releaseSeats(worker);
     const home = new THREE.Vector3(worker.spec.x, FLOOR_Y, worker.spec.z);
-    worker.path = cleanPath([worker.root.position.clone(), ...worker.path.slice(1, -1).reverse(), home]);
+    if (worker.awaySpot && (worker.stage === "meeting" || worker.stage === "lounge" || worker.stage === "wake")) {
+      // Standing at a seat or at the bedside: the router's route home, whichever way the trip came.
+      worker.path = routeVectors(worker.awaySpot, homeSpot(worker.spec), worker.root.position);
+    } else {
+      // On its way: back the way it came, the outbound route reversed, from wherever the worker stands now.
+      worker.path = cleanPath([worker.root.position.clone(), ...worker.path.slice(1, -1).reverse(), home]);
+    }
     worker.pathIndex = 1;
     worker.stage = "walk-back";
     worker.stageAt = now;
@@ -2587,11 +2642,40 @@ function buildOfficeScene(
     worker.loungeQueued = false;
     const queued = loungeQueue.indexOf(worker);
     if (queued >= 0) loungeQueue.splice(queued, 1);
-    if (worker.loungeSeatIndex !== undefined) {
-      loungeAssignments.delete(worker.loungeSeatIndex);
-      worker.loungeSeatIndex = undefined;
+    const away = worker.stage === "meeting" || worker.stage === "lounge";
+    releaseSeats(worker);
+    worker.scheduled = false;
+    startTrip(worker, now, bedSpot(worker.bed!), "bed", away);
+  };
+
+  /** Whether the schedule still sends this worker to the seat of its current meeting or rest trip. */
+  const stillWanted = (worker: WorkerRig, want: PlaceAssignment) =>
+    want.place === worker.tripKind && want.seat !== undefined
+    && want.seat === (want.place === "meeting" ? worker.meetingSeatIndex : worker.loungeSeatIndex);
+
+  /**
+   * The schedule sends a worker to a meeting chair or a sofa seat. Its seat is reserved in the one registry the ambient
+   * walks use too: an ambient visitor on it is sent home, but a seat another scheduled worker still holds is waited for,
+   * so two workers never take one seat. Returns false when the seat is not free yet.
+   */
+  const startScheduledTrip = (worker: WorkerRig, want: PlaceAssignment, now: number, fromAway: boolean): boolean => {
+    if (want.seat === undefined || (want.place !== "meeting" && want.place !== "lounge")) return false;
+    const registry = want.place === "meeting" ? meetingAssignments : loungeAssignments;
+    const holder = registry.get(want.seat);
+    if (holder && holder !== worker) {
+      if (holder.scheduled) return false;
+      releaseSeats(holder);
+      if (holder.stage === "rise" || holder.stage === "walk-out" || holder.stage === "meeting" || holder.stage === "lounge") beginReturn(holder, now);
     }
-    startTrip(worker, now, bedSpot(worker.bed!), "bed");
+    const queued = loungeQueue.indexOf(worker);
+    if (queued >= 0) loungeQueue.splice(queued, 1);
+    worker.loungeQueued = false;
+    releaseSeats(worker);
+    registry.set(want.seat, worker);
+    if (want.place === "meeting") worker.meetingSeatIndex = want.seat; else worker.loungeSeatIndex = want.seat;
+    worker.scheduled = true;
+    startTrip(worker, now, want.place === "meeting" ? meetingSpot(want.seat) : loungeSpot(want.seat), want.place, fromAway);
+    return true;
   };
 
   const startPairTalk = (worker: WorkerRig, now: number) => {
@@ -2617,11 +2701,22 @@ function buildOfficeScene(
     }
   };
 
+  // One plan for the whole crew per frame (who sits where, seats never shared) and whether ambient walks are allowed:
+  // not in a meeting window and not in the evening rest.
+  const crewOf = () => workers.map((worker) => ({ slot: CREW_SLOT.get(worker.spec.brainId) ?? 0, status: statusRef.current[worker.spec.brainId] }));
+  let crewPlan = planCrewPlaces(clock.hourAt(0), crewOf());
+  let ambientWalks = true;
+  const planCrew = (now: number) => {
+    const hour = clock.hourAt(now);
+    crewPlan = planCrewPlaces(hour, crewOf());
+    ambientWalks = meetingAt(hour) === null && hour < REST_FROM;
+  };
+
   const updateWorker = (worker: WorkerRig, now: number, dt: number) => {
-    // Where the day/night cycle and the live status say this worker belongs: its bed (night, no work) or its desk.
-    const wantsBed = whereShouldWorkerBe({
-      hour: clock.hourAt(now), status: statusRef.current[worker.spec.brainId], slot: CREW_SLOT.get(worker.spec.brainId) ?? 0,
-    }) === "bed";
+    // Where the day/night cycle, the live status and the rest of the crew say this worker belongs: its bed, a meeting
+    // chair, a lounge seat or its desk (`planCrewPlaces`, one plan per frame).
+    const want: PlaceAssignment = crewPlan.get(CREW_SLOT.get(worker.spec.brainId) ?? 0) ?? { place: "desk" };
+    const wantsBed = want.place === "bed";
     // A lying body tips the whole figure, so its floor ring, glow and shadow (flat discs) are hidden while it sleeps.
     const down = worker.stage === "lie" || worker.stage === "sleep" || worker.stage === "wake";
     worker.contactShadow.visible = !down;
@@ -2629,7 +2724,13 @@ function buildOfficeScene(
     worker.selectedRing.visible = !down && worker.spec.brainId === selectedRef.current;
     if (worker.stage !== "walk-out" && worker.stage !== "walk-back") turnTowardGoal(worker, dt);
     // Work arrives (or the day starts) while the worker is still on its way to bed: it turns round.
-    if (worker.tripKind === "bed" && (worker.stage === "rise" || worker.stage === "walk-out") && !wantsBed) {
+    const leavingDesk = worker.stage === "rise" || worker.stage === "walk-out";
+    if (worker.tripKind === "bed" && leavingDesk && !wantsBed && !worker.fromAway) {
+      beginReturn(worker, now);
+      return;
+    }
+    // The schedule changed (the window ended, the seat moved) before a meeting or rest trip got there: it turns round.
+    if (worker.scheduled && !worker.fromAway && leavingDesk && (worker.tripKind === "meeting" || worker.tripKind === "lounge") && !stillWanted(worker, want)) {
       beginReturn(worker, now);
       return;
     }
@@ -2670,6 +2771,13 @@ function buildOfficeScene(
       if (status === "calisiyor" || status === "denetliyor" || status === "yonetiyor") {
         // Busy in the sample flow: stay seated and keep working; the ambient walk waits until it is over.
         worker.nextMoveAt = Math.max(worker.nextMoveAt, now + 6);
+        setPose(worker, worker.stage, 1, now, 0);
+        return;
+      }
+      // The idle crew's day: the meetings and the evening rest send the worker to its seat; while one of those windows is
+      // open it takes no ambient walk of its own.
+      if ((want.place === "meeting" || want.place === "lounge") && startScheduledTrip(worker, want, now, false)) return;
+      if (!ambientWalks) {
         setPose(worker, worker.stage, 1, now, 0);
         return;
       }
@@ -2725,14 +2833,15 @@ function buildOfficeScene(
       }
       return;
     }
-    if (worker.stage === "meeting") {
-      setPose(worker, "meeting", 1, now, 0);
-      if (now - worker.stageAt > MEETING_SECONDS) beginReturn(worker, now);
-      return;
-    }
-    if (worker.stage === "lounge") {
-      setPose(worker, "lounge", 1, now, 0);
-      if (now - worker.stageAt > LOUNGE_BREAK_SECONDS) beginReturn(worker, now);
+    if (worker.stage === "meeting" || worker.stage === "lounge") {
+      setPose(worker, worker.stage, 1, now, 0);
+      // An ambient visit ends on its timer; a scheduled one lasts while the schedule still sends the worker to this seat.
+      const over = worker.scheduled ? !stillWanted(worker, want) : now - worker.stageAt > (worker.stage === "meeting" ? MEETING_SECONDS : LOUNGE_BREAK_SECONDS);
+      if (!over) return;
+      // Bedtime, or the next window's seat: straight from this seat; otherwise home to the desk.
+      if (wantsBed && worker.bed) startBedTrip(worker, now);
+      else if ((want.place === "meeting" || want.place === "lounge") && startScheduledTrip(worker, want, now, true)) return;
+      else beginReturn(worker, now);
       return;
     }
     if (worker.stage === "wait") {
@@ -2775,17 +2884,12 @@ function buildOfficeScene(
       setPose(worker, "walk-back", 1, now, worker.gait);
       if (arrived) {
         worker.yawGoal = worker.spec.homeYaw ?? Math.PI;
-        if (worker.tripKind === "meeting") {
-          if (worker.meetingSeatIndex !== undefined) meetingAssignments.delete(worker.meetingSeatIndex);
-          worker.meetingSeatIndex = undefined;
-          worker.taskTripsSinceBreak += 1;
-        } else if (worker.tripKind === "lounge") {
-          if (worker.loungeSeatIndex !== undefined) loungeAssignments.delete(worker.loungeSeatIndex);
-          worker.loungeSeatIndex = undefined;
-          worker.taskTripsSinceBreak = 0;
-        } else {
-          worker.taskTripsSinceBreak += 1;
-        }
+        if (worker.tripKind === "lounge") worker.taskTripsSinceBreak = 0;
+        else worker.taskTripsSinceBreak += 1;
+        releaseSeats(worker);
+        worker.awaySpot = undefined;
+        worker.scheduled = false;
+        worker.fromAway = false;
         worker.stage = "sit";
         worker.stageAt = now;
       }
@@ -2805,6 +2909,7 @@ function buildOfficeScene(
 
   // Opening the page at night: those who belong in bed are already asleep (no crowd walking to the bedroom at first sight).
   const fallAsleepAtOnce = (worker: WorkerRig) => {
+    worker.awaySpot = bedSpot(worker.bed!);
     worker.stage = "sleep";
     worker.stageAt = 0;
     worker.lieYaw = SLEEP_YAW;
@@ -2812,11 +2917,26 @@ function buildOfficeScene(
     layOnBed(worker, 1);
     setPose(worker, "sleep", 1, 0, 0);
   };
+  // Opening the page during a meeting or the evening rest: those who belong there already sit on their seat.
+  const seatAtOnce = (worker: WorkerRig, want: PlaceAssignment) => {
+    if (want.seat === undefined || (want.place !== "meeting" && want.place !== "lounge")) return;
+    const spot = want.place === "meeting" ? meetingSpot(want.seat) : loungeSpot(want.seat);
+    (want.place === "meeting" ? meetingAssignments : loungeAssignments).set(want.seat, worker);
+    if (want.place === "meeting") worker.meetingSeatIndex = want.seat; else worker.loungeSeatIndex = want.seat;
+    worker.scheduled = true;
+    worker.tripKind = want.place;
+    worker.awaySpot = spot;
+    worker.stage = want.place;
+    worker.stageAt = 0;
+    worker.root.position.x = spot.x;
+    worker.root.position.z = spot.z;
+    worker.root.rotation.y = spot.yaw ?? 0;
+    setPose(worker, want.place, 1, 0, 0);
+  };
   for (const worker of workers) {
-    const goesToBed = whereShouldWorkerBe({
-      hour: clock.hourAt(0), status: statusRef.current[worker.spec.brainId], slot: CREW_SLOT.get(worker.spec.brainId) ?? 0,
-    }) === "bed";
-    if (goesToBed) fallAsleepAtOnce(worker);
+    const placed = crewPlan.get(CREW_SLOT.get(worker.spec.brainId) ?? 0);
+    if (placed?.place === "bed") fallAsleepAtOnce(worker);
+    else if (placed) seatAtOnce(worker, placed);
   }
 
   const onDoubleClick = () => { viewGoal.copy(HOME_VIEW); zoomGoal = 1; };
@@ -2918,7 +3038,8 @@ function buildOfficeScene(
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     up.setFromMatrixColumn(camera.matrixWorld, 1);
     viewTarget.addScaledVector(right, -dx * unitsPerPx).addScaledVector(up, dy * unitsPerPx);
-    viewTarget.x = THREE.MathUtils.clamp(viewTarget.x, BUILDING_CX - 22, BUILDING_CX + 22);
+    const halfWidth = (BUILDING_X1 - BUILDING_X0) / 2;
+    viewTarget.x = THREE.MathUtils.clamp(viewTarget.x, BUILDING_CX - halfWidth, BUILDING_CX + halfWidth);
     viewTarget.z = THREE.MathUtils.clamp(viewTarget.z, -18, 18);
     viewTarget.y = 0.6;
     viewGoal.copy(viewTarget);
@@ -2983,6 +3104,7 @@ function buildOfficeScene(
     applyDayNight(now);
     updateSelection();
     glideCamera();
+    planCrew(now);
     dispatchLoungeBreaks(now);
     for (const worker of workers) {
       updateWorker(worker, now, dt);
