@@ -58,6 +58,11 @@ export interface TtsLineRequest {
   readonly provider?: TtsProviderId;
   /** Narration language; Turkish number/name normalisation applies only to `tr`. Default `tr`. */
   readonly language?: TtsLanguage;
+  /**
+   * The line's extra take (retouch round, SoundRepair): a line whose take kept a tick or a stuck stretch is voiced again with
+   * the next seed — 0 or absent is the take every earlier run made, whose cache file and seed stay exactly as they were.
+   */
+  readonly retake?: number;
 }
 
 export type TtsLanguage = "tr" | "en";
@@ -422,11 +427,13 @@ export interface LineKeyParts {
   readonly language: TtsLanguage;
   readonly emotion: V3Emotion;
   readonly directions: readonly string[];
+  /** TtsLineRequest.retake: part of the key only above 0, so no earlier take's file name or seed changes. */
+  readonly retake?: number;
 }
 
 function lineKey(p: LineKeyParts, filter: string, trim?: string): string {
   return createHash("sha256")
-    .update(JSON.stringify({ v: 1, model: p.model, speech: p.speech, voice: p.voice, provider: p.provider, boost: p.boost, speed: p.speed, refHash: p.refHash, filter, ...(trim ? { trim } : {}), ...(p.language !== "tr" ? { language: p.language } : {}), ...(p.provider === "voxcpm" ? { emotion: p.emotion, description: voxcpmDescription(p.voice) ?? "", directions: p.directions } : {}) }))
+    .update(JSON.stringify({ v: 1, model: p.model, speech: p.speech, voice: p.voice, provider: p.provider, boost: p.boost, speed: p.speed, refHash: p.refHash, filter, ...(trim ? { trim } : {}), ...(p.retake && p.retake > 0 ? { retake: p.retake } : {}), ...(p.language !== "tr" ? { language: p.language } : {}), ...(p.provider === "voxcpm" ? { emotion: p.emotion, description: voxcpmDescription(p.voice) ?? "", directions: p.directions } : {}) }))
     .digest("hex")
     .slice(0, 32);
 }
@@ -543,7 +550,7 @@ export class TtsService {
     const boost = this.voices.duygu_ayari[req.emotion] ?? 0;
     const speed = req.speed ?? 1;
     const refHash = voice.referans && (provider === "chatterbox" || provider === "voxcpm") ? await fileHash(path.join(this.paths.voiceRefRoot, `${voice.referans}.wav`)) : "";
-    const { cache: key, take } = lineKeys({ model: engine.model, speech, voice, provider, boost, speed, refHash, language, emotion: req.emotion, directions });
+    const { cache: key, take } = lineKeys({ model: engine.model, speech, voice, provider, boost, speed, refHash, language, emotion: req.emotion, directions, ...(req.retake && req.retake > 0 ? { retake: req.retake } : {}) });
     const file = path.join(this.cacheDir, `${key}.wav`);
     if (existsSync(file)) {
       const stuck = stuckSeconds(await fs.readFile(file));

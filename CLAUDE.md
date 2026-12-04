@@ -154,6 +154,13 @@ This project is developed across many sequential AI sessions under strict, check
   episode, a stopped and resumed order) is recorded the same way into the brains' case library. The brains must get
   similar past cases automatically whenever a new problem shows up (a council finding, a failed step, a development job),
   so they can solve it themselves. Never skip this, and never take a change live before its case is recorded.
+- **STANDING ORDER — review every V3 video end to end (owner 2026-12-04, "kesin emir").** After every V3 video, without
+  being asked, scan the whole video: picture (contact sheets every 1–2 s, dense frames of the hook and the ending), text
+  (overlap, cut, too small, see-through cards), characters (overlap, costume flips, pop-in), narration shown on screen,
+  transitions (black or empty frames), sound (loudness, clicks, ducking, gaps), the cover and the description. Fix what is wrong automatically
+  (episode data → validate → rerun from the earliest step; code → reviewed, tested, never under a running production), ask
+  the owner only for publishing or hours-long re-renders, and hand every fault and fix to the brains as a case (`Vaka`
+  block or `scripts/v3/vaka.ts ekle`), unfixed ones too.
 - Don't `git commit` or `git push` without explicit user approval, even after a change is verified
   — this holds regardless of how confident the change is.
   - **Standing exception (M18.1, user policy):** a human clicking **"BATCH ONAYLA VE UYGULA"** in
