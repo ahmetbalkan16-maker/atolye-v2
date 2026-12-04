@@ -83,7 +83,7 @@ import { type AmbienceBed, designSounds, SfxDesigner } from "../src/lib/v3/mix/S
 import type { V3Background, V3RenderPlan } from "../src/lib/v3/render/RenderPlanTypes";
 import { remotionDeps, renderInChunks } from "../src/lib/v3/render/ChunkedRender";
 import { addDepthMaps, depthDeps } from "../src/lib/v3/render/DepthMaps";
-import { isShorts, lengthOk, lengthTopS, mapStageFor, outputFrame, rotatedShortArgs, SHORTS_SIZE, shortsLayout, shortsMinS, SHORTS_MAX_S, STAGE_SIZE } from "../src/lib/v3/render/Format";
+import { isShorts, lengthOk, lengthTopS, mapStageFor, outputFrame, rotatedShortArgs, SHORTS_SIZE, shortsLayout, shortsMinS, SHORTS_MAX_S, shortsTopS, STAGE_SIZE } from "../src/lib/v3/render/Format";
 import { channelGoalNote, loadChannelGoals, openingChecks, openingPlanCheck, scenePlanCheck, shortBeatRule, subscribeTexts } from "../src/lib/v3/publish/ChannelGoals";
 import { applyOpeningFixes, openingFixes, openingFixLine, studioMade } from "../src/lib/v3/council/OpeningRetouch";
 import { applyShowFixes, planShowTold, showFixLine } from "../src/lib/v3/council/ShowTold";
@@ -1209,7 +1209,7 @@ async function main() {
   // A longer video past the top of its ±10% (Format.lengthTopS) tightens its pauses the same way (14 Nov 2026: the
   // Shorts' improvements in the long video too); one in its band is unchanged.
   const timeline = fitTimeline(episode, audio, timelineOpts, lengthTopS(shorts ? shortCeilingS : episode.hedef_sure_sn || targetS) - 0.5);
-  if (timeline.duration < buildTimeline(episode, audio, timelineOpts).duration) log(shorts ? `  Short süresi: duraklar sıkıştırıldı, ${timeline.duration.toFixed(1)} sn (üst sınır ${shortCeilingS} sn)` : `  süre: duraklar sıkıştırıldı, ${timeline.duration.toFixed(1)} sn (hedef ${episode.hedef_sure_sn || targetS} sn, üst sınır +%10)`);
+  if (timeline.duration < buildTimeline(episode, audio, timelineOpts).duration) log(shorts ? `  Short süresi: duraklar sıkıştırıldı, ${timeline.duration.toFixed(1)} sn (üst sınır ${shortsTopS(shortCeilingS)} sn)` : `  süre: duraklar sıkıştırıldı, ${timeline.duration.toFixed(1)} sn (hedef ${episode.hedef_sure_sn || targetS} sn, üst sınır +%10)`);
 
   // 5) Görsel (gorseller-v2.json: set + dönem görseli; the old one-image-per-scene file is not reused)
   let visuals: SceneVisual[];
@@ -1612,7 +1612,7 @@ async function main() {
       row(factCheck?.durum === "tamam", `Tarih doğrulaması: ${factCheck ? `${factCheck.durum}, ${factCheck.uygulanan} düzeltme, ${factCheck.iddialar.length} bildirim` : "bölüm dışarıdan verildi, doğrulama kaydı yok"}`, false),
       row(mix.credits.length > 0 || images.length > 0, "CREDITS.md ve YouTube açıklama metni üretildi"),
       row(!descFit.requiredDropped.length, `YouTube açıklaması: ${Buffer.byteLength(bodyOf(aciklama).trim())} bayt${compactCredits ? ", kamu malı görseller tek satırda sayıldı" : ""}; zorunlu atıf satırları ${descFit.requiredDropped.length ? `— ${descFit.requiredDropped.length} SATIR 5000 BAYTA SIĞMIYOR, yükleme reddedilir` : "hepsi açıklamada"}`, false),
-      row(lengthRight, shorts ? `Süre ${durationS.toFixed(1)} sn (Short: üst sınır ${target} sn, en az ${Math.round(shortsMinS(target))} sn)` : `Süre ${durationS.toFixed(1)} sn (hedef ${target} sn ±%10)`),
+      row(lengthRight, shorts ? `Süre ${durationS.toFixed(1)} sn (Short: hedef ${target} sn, üst sınır ${shortsTopS(target)} sn, en az ${Math.round(shortsMinS(target))} sn)` : `Süre ${durationS.toFixed(1)} sn (hedef ${target} sn ±%10)`),
       // The owner's shares for a long video (23 Oct 2026) and for a Short (3 Nov 2026); a trial in between is only reported.
       ((s, t) => row(!t || (["harita", "sahne", "gorsel"] as const).every((k) => s[k] >= t[k][0] && s[k] <= t[k][1]), `Görüntü payları: harita %${Math.round(s.harita * 100)}, çöp adam %${Math.round(s.sahne * 100)}, dönem görseli %${Math.round(s.gorsel * 100)} (${shorts ? "Short'ta hedef ~%85–95 harita, çöp adam ve dönem görseli en çok ~%15–20" : "uzun videoda hedef ~%75–80 / ~%15 / %6–10"})`))(pictureShares(plan), shorts ? SHORTS_PICTURE_SHARE_TARGET : target >= 600 ? PICTURE_SHARE_TARGET : undefined),
       // Real pictures in every Short, the 60 s one too (owner, 27 Nov 2026: "en azından 3 tane", "60 sn shortslarda da").
@@ -1646,7 +1646,7 @@ async function main() {
     for (const p of parts.filter((x) => x.kaynak === "basarisiz")) if (!council.findings.some((x) => x.yer === p.tarif)) council.find({ beyin: "kostum", onem: "eksik", baslik: "parça tasarlanamadı", ayrinti: p.tarif, tur: "veri", yer: p.tarif });
     const rms = lipsync.filter((l) => l.lipSync === "rms").length;
     if (rms) council.find({ beyin: "ses", onem: "uyari", baslik: "ağız senkronu yedekte", ayrinti: `${rms}/${lipsync.length} satır Rhubarb yerine ses düzeyiyle`, oneri: "Rhubarb çalıştırma ortamını kontrol et", tur: "ayar" });
-    if (!lengthRight) council.find({ beyin: "kurgu", onem: "uyari", baslik: shorts ? "Short süre sınırı dışında" : "süre hedef dışı", ayrinti: shorts ? `${durationS.toFixed(0)} sn / üst sınır ${target} sn (en az ${Math.round(shortsMinS(target))})` : `${durationS.toFixed(0)} sn / hedef ${target} sn`, oneri: durationS < target ? "senaryoya sahne bazlı satır ekle" : "satırları kısalt", tur: "ayar" });
+    if (!lengthRight) council.find({ beyin: "kurgu", onem: "uyari", baslik: shorts ? "Short süre sınırı dışında" : "süre hedef dışı", ayrinti: shorts ? `${durationS.toFixed(0)} sn / üst sınır ${shortsTopS(target)} sn (en az ${Math.round(shortsMinS(target))})` : `${durationS.toFixed(0)} sn / hedef ${target} sn`, oneri: durationS < target ? "senaryoya sahne bazlı satır ekle" : "satırları kısalt", tur: "ayar" });
     if (shorts && episode.soru && !(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short sorusuyla açılmıyor", ayrinti: `ilk söz: "${splitDirections(episode.sahneler[timeline.lines[0]?.sceneIndex ?? 0]?.satirlar[timeline.lines[0]?.lineIndex ?? 0]?.metin ?? "").speech.slice(0, 80)}"`, oneri: `ilk satır anlatıcının "${episode.soru}" sorusu olmalı (QuestionTitle.questionFirst)`, tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (shorts && blankOpening(plan)) council.find({ beyin: "kalite", onem: "uyari", baslik: "Short boş/siyah kareyle açılıyor", ayrinti: blankOpening(plan)!, oneri: "ilk sahne düz kesmeyle ve resimle açılmalı (Director: Short'un ilk geçişi kes)", tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });
     if (shorts && !episode.soru && !(opening && opening.at <= HOOK_S)) council.find({ beyin: "kurgu", onem: "uyari", baslik: "Short kancası geç", ayrinti: opening ? `ilk karakter ${opening.kind === "replik" ? "repliği" : "hareketi"} ${opening.at.toFixed(1)} sn'de (${openingWho})` : "açılış sahnesinde karakter yok", oneri: `ilk satırı bir karaktere ver ya da açılışı karakterli bir sahneyle yap (ilk ${HOOK_S} sn)`, tur: "veri", yer: episode.sahneler[0]?.id ?? "senaryo" });

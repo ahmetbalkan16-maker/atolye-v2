@@ -18,9 +18,19 @@ export const isShorts = (targetS: number): boolean => targetS <= SHORTS_MAX_S;
  */
 export const shortsMinS = (targetS: number): number => targetS * 0.8;
 
-/** Whether a finished video's length is right: a Short from shortsMinS up to its ordered length, a normal video ±10%. */
+/**
+ * The longest a Short ordered shorter than this may run (owner, 4 Dec 2026: "uzunluk konusunda sınır 90 saniye olsun"):
+ * the tulip Short ordered at 60 s came out 66.5 s and was flagged over its ceiling. A Short ordered longer keeps its own
+ * length as the ceiling; none passes SHORTS_MAX_S.
+ */
+export const SHORT_CEILING_S = 90;
+
+/** A Short's ceiling: its ordered length, raised to SHORT_CEILING_S. */
+export const shortsTopS = (targetS: number): number => Math.min(SHORTS_MAX_S, Math.max(targetS, SHORT_CEILING_S));
+
+/** Whether a finished video's length is right: a Short from shortsMinS up to shortsTopS, a normal video ±10%. */
 export function lengthOk(durationS: number, targetS: number): boolean {
-  return isShorts(targetS) ? durationS <= targetS && durationS >= shortsMinS(targetS) : Math.abs(durationS - targetS) <= targetS * 0.1;
+  return isShorts(targetS) ? durationS <= shortsTopS(targetS) && durationS >= shortsMinS(targetS) : Math.abs(durationS - targetS) <= targetS * 0.1;
 }
 
 /**
@@ -28,7 +38,7 @@ export function lengthOk(durationS: number, targetS: number): boolean {
  * (Timeline.fitTimeline) — a Short's since 13 Nov 2026, a long video's too since 14 Nov 2026 (the Shorts' improvements in
  * the long video: a voice slower than the writer's word budget ran a 20-minute video past its band with only a warning).
  */
-export const lengthTopS = (targetS: number): number => (isShorts(targetS) ? targetS : targetS * 1.1);
+export const lengthTopS = (targetS: number): number => (isShorts(targetS) ? shortsTopS(targetS) : targetS * 1.1);
 
 /** Where the director lays out every shot. */
 export const STAGE_SIZE = { width: 1920, height: 1080 } as const;
