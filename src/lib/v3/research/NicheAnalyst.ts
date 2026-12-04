@@ -20,7 +20,7 @@ export const SHORT_MAX_S = 180;
 export const TOP_N = 10;
 /** Ideas kept per category. */
 export const MAX_IDEAS = 4;
-/** search.list costs 100 quota units: two queries a category a day keeps six categories at 1,200 of the 10,000 daily units. */
+/** search.list costs 100 quota units: two queries a category a day keeps seven categories at 1,400 of the 10,000 daily units. */
 export const QUERIES_PER_CATEGORY = 2;
 /** The report is written once a day after this local hour (owner, 4 Dec 2026). */
 export const NICHE_START_HOUR = 7;

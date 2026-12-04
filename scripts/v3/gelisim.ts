@@ -326,7 +326,7 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
   }
   if (task === "nicheScout") {
     // The niche analyst (owner, 4 Dec 2026: "güncel günlük rapor"): once a day it reads what YouTube shows as most watched in our
-    // six categories (two searches each, 1,200 quota units at most), measures the titles and asks the free local model for topic
+    // seven categories (two searches each, 1,400 quota units at most), measures the titles and asks the free local model for topic
     // ideas; the report lands in _kutuphane/nis/. Nothing while an order runs or waits, ideas only while the card is under 70 °C,
     // one report a day unless --zorla; `ATOLYE_V3_NIS=0` stops it.
     if (process.env.ATOLYE_V3_NIS === "0") return skip("kapalı (ATOLYE_V3_NIS=0)");

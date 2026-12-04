@@ -101,11 +101,11 @@ const IDEAS_ANSWER = {
 };
 
 async function main(): Promise<void> {
-  await scenario("queries come from each recipe's own tag hints: six categories, two distinct hints each, moving with the day", () => {
+  await scenario("queries come from each recipe's own tag hints: every category, two distinct hints each, moving with the day", () => {
     const a = nicheQueries(contentRoot, 100);
     const b = nicheQueries(contentRoot, 101);
     assert.deepEqual(Object.keys(a).sort(), recipeIds(contentRoot));
-    assert.equal(Object.keys(a).length, 6);
+    assert.ok(Object.keys(a).length >= 7, "seven categories since inventions (4 Dec 2026)");
     for (const id of recipeIds(contentRoot)) {
       const hints = recipeYoutube(loadRecipe(contentRoot, id))!.tagHints;
       assert.equal(a[id]!.length, QUERIES_PER_CATEGORY, id);
@@ -259,21 +259,22 @@ async function main(): Promise<void> {
     await assert.rejects(writeNicheReport(root, { ...good, date: "yesterday" }), /V3_NICHE_REPORT_DATE/);
   });
 
-  await scenario("a full run: two searches per category (1,212 units), videos ranked, ideas checked, report and son.json written", async () => {
+  await scenario("a full run: two searches per category (100 units each + one videos call each), videos ranked, ideas checked, report and son.json written", async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "v3-niche-run-"));
     mkdirSync(path.join(root, "_kutuphane", "kanal"), { recursive: true });
     writeFileSync(path.join(root, "_kutuphane", "kanal", "analiz-raporu.md"), "# Kanal analisti\n\n## 1. Kanca: ilk 5 saniye\n\n- Bulgu: x\n\n## 2. Süre: kısa daha iyi\n");
     const yt = fakeYoutube();
     const prompts: string[] = [];
+    const n = recipeIds(contentRoot).length;
     const run = await runNicheScout({ workRoot: root, contentRoot, settings: { dir: secretsDir() }, fetcher: yt.fetcher, gpuTempC: 55, now: NOW, ideate: async (p) => (prompts.push(p), IDEAS_ANSWER) });
     assert.equal(run.ran, true);
-    assert.equal(yt.calls.search, 12, "six categories, two queries each");
-    assert.equal(yt.calls.videos, 12);
+    assert.equal(yt.calls.search, 2 * n, "every category, two queries each");
+    assert.equal(yt.calls.videos, 2 * n);
     assert.equal(yt.calls.token, 1, "one access token serves the whole run");
-    assert.ok(yt.calls.search * SEARCH_UNITS <= 1200);
+    assert.ok(yt.calls.search * SEARCH_UNITS <= 1400, "seven categories stay at 1,400 search units");
     const report = run.report!;
     assert.equal(report.date, "2026-12-04");
-    assert.equal(report.quotaUnits, 1212);
+    assert.equal(report.quotaUnits, 2 * n * SEARCH_UNITS + 2 * n);
     assert.equal(report.skipped, undefined);
     assert.deepEqual(report.ownChannel, ["1. Kanca: ilk 5 saniye", "2. Süre: kısa daha iyi"]);
     assert.deepEqual(report.categories.map((c) => c.categoryId).sort(), recipeIds(contentRoot));
@@ -284,7 +285,7 @@ async function main(): Promise<void> {
       assert.equal(c.patterns.shorts, 2);
       assert.deepEqual(c.ideas.map((i) => i.topic), ["The fall of Constantinople in 1453", "The Dust Bowl and the great migration"], `${c.categoryId}: the execution idea and the tiny one are dropped`);
     }
-    assert.equal(prompts.length, 6);
+    assert.equal(prompts.length, n);
     assert.match(report.notes?.join(" ") ?? "", /2 fikir elendi/);
     assert.deepEqual(await readLatestNicheReport(root), report);
     assert.ok(existsSync(nicheReportFile(root, "2026-12-04")));
@@ -299,7 +300,7 @@ async function main(): Promise<void> {
       let asked = 0;
       const run = await runNicheScout({ workRoot: root, contentRoot, settings: { dir: secretsDir() }, fetcher: fakeYoutube().fetcher, ...(temp === undefined ? {} : { gpuTempC: temp }), now: NOW, ideate: async () => (asked++, IDEAS_ANSWER) });
       assert.equal(asked, 0);
-      assert.ok(run.report!.categories.length === 6 && run.report!.categories.every((c) => c.top.length > 0 && c.ideas.length === 0));
+      assert.ok(run.report!.categories.length === recipeIds(contentRoot).length && run.report!.categories.every((c) => c.top.length > 0 && c.ideas.length === 0));
       assert.match((run.report!.notes ?? []).join(" "), temp === undefined ? /sıcaklığı okunamadı/ : /72 °C/);
     }
   });
