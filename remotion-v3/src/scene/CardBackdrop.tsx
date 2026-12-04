@@ -39,6 +39,21 @@ export const CardPaletteProvider = PaletteContext.Provider;
 /** The palette of the card being drawn (the dark one outside a provider, so a card with no backdrop looks as it always did). */
 export const useCardPalette = (): CardPalette => useContext(PaletteContext);
 
+/**
+ * How much the scene's own dim hides the picture under an info card. The tulip Short (4 Dec 2026) dimmed it to 72 % at the
+ * middle: the Short's persistent question, both characters and a name tag showed through the card ("muddy"). Both stops
+ * stay at or over CARD_DIM_MIN_ALPHA, so lettering and figures behind a card are not readable; the smoke test reads
+ * these numbers back out of the very gradient InfoCard draws.
+ */
+export const SCENE_DIM = { centre: 0.95, edge: 0.985 } as const;
+/** No stop of the scene dim may be lighter than this (smoke-v3-render pins it). */
+export const CARD_DIM_MIN_ALPHA = 0.93;
+
+/** The scene dim's CSS gradient: dark, a little lighter at the middle, over the whole frame. */
+export function sceneDimGround(): string {
+  return `radial-gradient(ellipse at 50% 50%, rgba(11,9,18,${SCENE_DIM.centre}) 0%, rgba(5,4,10,${SCENE_DIM.edge}) 100%)`;
+}
+
 /** A seeded generator (mulberry32): the same ground every frame. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;

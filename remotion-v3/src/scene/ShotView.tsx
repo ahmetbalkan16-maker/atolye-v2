@@ -11,6 +11,7 @@ import { cameraAt, clampView, coverShake, filmCamera, shakeAt } from "./camera";
 import { DepthFilter, depthFilterId, depthShift, useDepthMap } from "./DepthFilter";
 import { DrawnSetBack, DrawnSetFront, FIGURE_COVER, InWater, inRiver, riverDepth, type SetCover } from "./DrawnSet";
 import { InfoCardView } from "./InfoCard";
+import { questionBandShown, wholeFit } from "./questionLayout";
 import { mapBubbleSize } from "./mapEffects";
 import { MapHud } from "./MapMarks";
 import { AtlasCorner, badgeAnchor, badgeAt, cameraAt as mapCameraAt, MapView } from "./MapView";
@@ -91,6 +92,9 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
   // Parallax: the set moves less than the characters; 3% overscan, and as much more as a strong shake needs, hides the
   // stage's edges (coverShake).
   const bgCam = coverShake({ zoom: (1 + (cam.zoom - 1) * 0.72) * 1.03, cx: cam.cx, cy: cam.cy }, shake, W, H);
+
+  // The set's y at the top edge of what the camera shows (the sky's clouds and sun fade before it rather than be cut flat).
+  const skyTop = Math.max(0, bgCam.cy * H - (H / 2 + shake.dy) / bgCam.zoom);
 
   const view = (v: { zoom: number; cx: number; cy: number }) =>
     `translate(${W / 2 + shake.dx}px, ${H / 2 + shake.dy}px) rotate(${shake.rot}deg) scale(${v.zoom}) translate(${-v.cx * W}px, ${-v.cy * H}px)`;
@@ -174,7 +178,9 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
   const offX = whole ? (OW - W * fit) / 2 : 0;
   const offY = whole ? (OH - H * fit) / 2 : 0;
   // The stage is scaled and moved only when it is not the frame itself (a long video keeps its exact old layout).
-  const placed = whole && (Math.abs(fit - 1) > 1e-6 || Math.abs(offX) > 0.5 || Math.abs(offY) > 0.5);
+  const placed = whole && wholeFit(W, H, OW, OH).placed;
+  // The band above a placed stage writes the question itself; Episode's OpeningQuestion then stays out (questionLayout).
+  const bandShown = whole && questionBandShown(W, H, OW, OH);
   let winX = 0;
   // The window turns to a speaker's words, and to whom the narration acts out (`focus`); on a map with no one on its
   // stage, to what happens on the map as well (and back to it after a badge's words).
@@ -267,7 +273,7 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
           top and bottom rows are stretched over the bands (edge extend) — its sky goes on above, its ground below — and
           darken toward the frame's edges. No blur (a per-frame filter the renders avoid); the whole set enlarged or
           stretched put giant tents and fires in the bands. */}
-      {placed && !shot.geoMap && (drawn || bg.src) && offY > OH * 0.12
+      {bandShown && !shot.geoMap && (drawn || bg.src)
         ? ([
             [0, offY, 0, "linear-gradient(to bottom, rgba(21,18,28,0.88), rgba(21,18,28,0.15))"],
             [offY + H * fit, OH - (offY + H * fit), H - EDGE_ROWS, "linear-gradient(to top, rgba(21,18,28,0.88), rgba(21,18,28,0.15))"],
@@ -280,7 +286,7 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
             </div>
           ))
         : null}
-      {placed && question && offY > OH * 0.12 ? <QuestionBand text={question} width={OW} band={offY} /> : null}
+      {bandShown && question ? <QuestionBand text={question} width={OW} band={offY} /> : null}
       <div style={vertical ? { position: "absolute", left: 0, top: 0, width: W, height: H, transform: `translate(${-winX * fit}px, 0px) scale(${fit})`, transformOrigin: "0 0" } : placed ? { position: "absolute", left: 0, top: 0, width: W, height: H, overflow: "hidden", transform: `translate(${offX}px, ${offY}px) scale(${fit})`, transformOrigin: "0 0" } : { position: "absolute", inset: 0 }}>
       <AbsoluteFill>
         <AbsoluteFill style={{ transform: view(bgCam), transformOrigin: "0 0" }}>
@@ -291,7 +297,7 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
               </div>
             ) : drawn ? (
               <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, overflow: "hidden" }}>
-                <DrawnSetBack spec={drawn} W={W} H={H} frame={frame} />
+                <DrawnSetBack spec={drawn} W={W} H={H} frame={frame} skyTop={skyTop} />
               </svg>
             ) : (
             <>
