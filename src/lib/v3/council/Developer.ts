@@ -59,11 +59,18 @@ const AGENT_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash(npx tsc:*)",
 const AYAS_AGENT_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep", "Bash(npx tsc:*)", "Bash(npx tsx scripts/smoke-:*)", "Bash(node scripts/lint-yerel.mjs:*)", "Bash(node remotion-v3/node_modules/typescript/bin/tsc:*)", "Bash(node .claude/skills/ayas-ui-audit/scripts/run-audit.mjs:*)"];
 const AYAS_AGENT_DENIED = ["Bash(npx tsx scripts/smoke-ayas-observer-autostart.ts:*)"];
 
+/**
+ * The model a development job runs on (owner 4 Dec 2026: builds go to Sonnet, not the settings' default Opus, which
+ * shares the owner's usage limit). `ATOLYE_V3_CLAUDE_MODEL` overrides it.
+ */
+export const DEVELOPER_MODEL = "sonnet";
+
 /** The Claude Code command line (its Node entry, so no shell parses the arguments). */
 export function claudeAgent(env: Readonly<Record<string, string | undefined>> = process.env, kapsam: AyasCodeScope = "v3"): string[] {
   const cli = env.ATOLYE_V3_CLAUDE_CLI || path.join(env.APPDATA ?? "", "npm", "node_modules", "@anthropic-ai", "claude-code", "cli-wrapper.cjs");
-  if (kapsam === "ayas") return [process.execPath, cli, "-p", "--permission-mode", "acceptEdits", `--allowedTools=${AYAS_AGENT_TOOLS.join(",")}`, `--disallowedTools=${AYAS_AGENT_DENIED.join(",")}`, "--append-system-prompt", AYAS_DEVELOPER_RULES, "--output-format", "text"];
-  return [process.execPath, cli, "-p", "--permission-mode", "acceptEdits", `--allowedTools=${AGENT_TOOLS.join(",")}`, "--append-system-prompt", DEVELOPER_RULES, "--output-format", "text"];
+  const model = ["--model", env.ATOLYE_V3_CLAUDE_MODEL?.trim() || DEVELOPER_MODEL];
+  if (kapsam === "ayas") return [process.execPath, cli, "-p", ...model, "--permission-mode", "acceptEdits", `--allowedTools=${AYAS_AGENT_TOOLS.join(",")}`, `--disallowedTools=${AYAS_AGENT_DENIED.join(",")}`, "--append-system-prompt", AYAS_DEVELOPER_RULES, "--output-format", "text"];
+  return [process.execPath, cli, "-p", ...model, "--permission-mode", "acceptEdits", `--allowedTools=${AGENT_TOOLS.join(",")}`, "--append-system-prompt", DEVELOPER_RULES, "--output-format", "text"];
 }
 
 /**

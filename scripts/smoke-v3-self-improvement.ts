@@ -441,6 +441,9 @@ async function main() {
     assert.deepEqual(changedPaths(" M src/lib/v3/a.ts\n?? scripts/smoke-v3-b.ts\nR  docs/v3/old.md -> docs/v3/new.md\n"), ["src/lib/v3/a.ts", "scripts/smoke-v3-b.ts", "docs/v3/new.md"]);
     const agent = claudeAgent({ APPDATA: "C:\\AppData", ATOLYE_V3_CLAUDE_CLI: "" });
     assert.ok(agent[1]!.endsWith(path.join("@anthropic-ai", "claude-code", "cli-wrapper.cjs")) && agent.includes("-p") && agent.includes("acceptEdits") && agent.some((a) => a.startsWith("--allowedTools=Read,Edit,Write,Glob,Grep,Bash(npx tsc:*)")) && !agent.some((a) => /git/i.test(a) && a.startsWith("--allowedTools")));
+    // Builds run on Sonnet by default (owner 4 Dec 2026), for both scopes; the env value overrides it.
+    const modelOf = (a: string[]) => a[a.indexOf("--model") + 1];
+    assert.deepEqual([modelOf(agent), modelOf(claudeAgent({ APPDATA: "C:\\AppData" }, "ayas")), modelOf(claudeAgent({ APPDATA: "C:\\AppData", ATOLYE_V3_CLAUDE_MODEL: "opus" }))], ["sonnet", "sonnet", "opus"]);
   });
 
   await scenario("G the developer builds in its own worktree: a kept build is committed on its branch, a bad one thrown away, the checkout and its node_modules untouched", async () => {
