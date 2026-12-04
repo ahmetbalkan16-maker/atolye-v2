@@ -827,7 +827,7 @@ export async function checkLikenesses(input: {
   const { paths, outcome, log } = input;
   const ids = outcome.records.filter((r) => r.kaynak === "tasarim" && outcome.portraits.has(r.castId)).map((r) => r.castId);
   if (!ids.length) return outcome.records;
-  const members = toRenderCast(input.episode.oyuncu_kadrosu.filter((c) => ids.includes(c.id)), "kukla");
+  const members = toRenderCast(input.episode.oyuncu_kadrosu.filter((c) => ids.includes(c.id)), "kukla", input.episode.donem);
   const accessories = await loadAccessories(costumeRootsFor(paths), members);
   const crops = await puppetStills(paths, members.map((member) => ({ member, gesture: "konus", crop: "figure" })), accessories, input.workDir);
   const out = [...outcome.records];

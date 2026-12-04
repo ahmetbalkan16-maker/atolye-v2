@@ -8,7 +8,7 @@ const GLOVE = "#ffffff";
  * Cartoon glove in hand space: origin at the wrist, +y along the forearm. Every finger is drawn as an ink
  * stroke first and a white stroke second, so the whole glove reads as one outlined silhouette.
  */
-function Glove({ shape }: { shape: HandShape }) {
+function Glove({ shape, fill = GLOVE }: { shape: HandShape; fill?: string }) {
   const fingers: { d: string; w: number }[] = [];
   if (shape === "acik") {
     fingers.push(
@@ -24,15 +24,15 @@ function Glove({ shape }: { shape: HandShape }) {
   const palmR = shape === "acik" ? 19 : 21;
   return (
     <g>
-      <ellipse cx={0} cy={4} rx={18} ry={9} fill={GLOVE} stroke={INK} strokeWidth={4.5} />
+      {fill === GLOVE ? <ellipse cx={0} cy={4} rx={18} ry={9} fill={GLOVE} stroke={INK} strokeWidth={4.5} /> : null}
       {fingers.map((f, i) => (
         <path key={`o${i}`} d={f.d} stroke={INK} strokeWidth={f.w + 9} strokeLinecap="round" />
       ))}
       <circle cx={0} cy={23} r={palmR + 4.5} fill={INK} />
       {fingers.map((f, i) => (
-        <path key={`f${i}`} d={f.d} stroke={GLOVE} strokeWidth={f.w} strokeLinecap="round" />
+        <path key={`f${i}`} d={f.d} stroke={fill} strokeWidth={f.w} strokeLinecap="round" />
       ))}
-      <circle cx={0} cy={23} r={palmR} fill={GLOVE} />
+      <circle cx={0} cy={23} r={palmR} fill={fill} />
       {shape === "yumruk" || shape === "isaret" ? (
         <g stroke={INK} strokeWidth={3} strokeLinecap="round" fill="none">
           <path d="M-12 34 Q-8 40 -3 36" />
@@ -57,6 +57,7 @@ export function Arm({
   style,
   item,
   grip,
+  skin,
 }: {
   side: 1 | -1;
   angles: readonly [number, number];
@@ -65,6 +66,8 @@ export function Arm({
   style: V3CharacterStyle;
   item?: string;
   grip?: boolean;
+  /** Bare hands in the character's skin (4 Dec 2026: a face of their own, DefaultLook); none keeps the white glove. */
+  skin?: string;
 }) {
   const j = armJoints(side, angles);
   const d = `M${j.root.x} ${j.root.y} L${j.mid.x} ${j.mid.y} L${j.end.x} ${j.end.y}`;
@@ -95,7 +98,7 @@ export function Arm({
       {sleeve.cuff ? <path d={`M${cuffStart.x} ${cuffStart.y} L${j.end.x - ux * 2} ${j.end.y - uy * 2}`} stroke={sleeve.cuff} strokeWidth={sleeve.width - 2} strokeLinecap="butt" /> : null}
       <g transform={handTransform}>
         {held}
-        <Glove shape={shape} />
+        <Glove shape={shape} {...(skin ? { fill: skin } : {})} />
       </g>
     </g>
   );

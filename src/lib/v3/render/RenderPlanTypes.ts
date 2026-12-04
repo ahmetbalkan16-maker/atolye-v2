@@ -80,6 +80,8 @@ export interface V3Costume {
   /** Worn on the chest over the garment (slot "chest"): a chain of office, a sash, medals. */
   readonly chest?: string;
   readonly look?: V3Look;
+  /** Legs drawn in this colour instead of the garment's hose (bare legs under an ancient tunic: the skin; 4 Dec 2026). */
+  readonly legColor?: string;
 }
 
 export interface V3Accessory {

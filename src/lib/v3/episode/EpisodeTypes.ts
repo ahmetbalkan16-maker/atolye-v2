@@ -112,6 +112,12 @@ export interface CastEntry {
    * drawn after it in the house style (face shape, hair, beard, headwear, garment) — never a photo on the puppet.
    */
   readonly portre?: { readonly wiki: string };
+  /**
+   * Where the character's people come from (DefaultLook.ORIGINS: "kuzey-avrupa", "akdeniz", "orta-dogu", …): an invented
+   * character's skin is drawn in that people's range (4 Dec 2026). A real person's portrait decides theirs. Optional and
+   * never a reason to reject a script: an unknown or missing one is read from the role and name.
+   */
+  readonly koken?: string;
 }
 
 export interface SceneBackgroundQuery {

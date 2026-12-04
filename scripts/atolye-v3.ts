@@ -84,7 +84,7 @@ import { type AmbienceBed, designSounds, SfxDesigner } from "../src/lib/v3/mix/S
 import type { V3Background, V3RenderPlan } from "../src/lib/v3/render/RenderPlanTypes";
 import { remotionDeps, renderInChunks } from "../src/lib/v3/render/ChunkedRender";
 import { addDepthMaps, depthDeps } from "../src/lib/v3/render/DepthMaps";
-import { isShorts, lengthOk, lengthTopS, mapStageFor, outputFrame, rotatedShortArgs, SHORTS_SIZE, shortsLayout, shortsMinS, SHORTS_MAX_S, shortsTopS, STAGE_SIZE } from "../src/lib/v3/render/Format";
+import { figureScaleFor, isShorts, lengthOk, lengthTopS, mapStageFor, outputFrame, rotatedShortArgs, SHORTS_SIZE, shortsLayout, shortsMinS, SHORTS_MAX_S, shortsTopS, STAGE_SIZE } from "../src/lib/v3/render/Format";
 import { channelGoalNote, loadChannelGoals, openingChecks, openingPlanCheck, scenePlanCheck, shortBeatRule, subscribeTexts } from "../src/lib/v3/publish/ChannelGoals";
 import { applyOpeningFixes, openingFixes, openingFixLine, studioMade } from "../src/lib/v3/council/OpeningRetouch";
 import { applyShowFixes, planShowTold, showFixLine } from "../src/lib/v3/council/ShowTold";
@@ -1293,7 +1293,9 @@ async function main() {
   // 6) Render (sessiz; ses izi miksten gelir)
   const fps = preview ? 15 : 30;
   // Actors and every scene's crowd groups (extras load their costumes the same way).
-  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla"), ...crowdCast(episode, "kukla")];
+  // A native vertical Short draws its characters larger (Format.figureScaleFor, 4 Dec 2026), its crowds with them.
+  const figureScale = figureScaleFor(!!shorts, layout);
+  const cast = [...toRenderCast(episode.oyuncu_kadrosu, "kukla", episode.donem), ...crowdCast(episode, "kukla")].map((m) => (figureScale === 1 ? m : { ...m, scale: m.scale * figureScale }));
   const borderYears = [...new Set(episode.sahneler.flatMap((s) => (s.harita?.bolgeler ?? []).flatMap((b) => (b.tarihi ? [b.tarihi.yil] : []))))];
   const baseMap = episode.sahneler.some((s) => s.harita?.merkez) ? await loadMapData(paths.mapsDir) : undefined;
   // Real historical borders the script picked (a missing snapshot only loses that outline, never the map).

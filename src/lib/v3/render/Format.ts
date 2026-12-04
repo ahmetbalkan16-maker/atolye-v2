@@ -65,6 +65,15 @@ export const shortsLayout = (env: Readonly<Record<string, string | undefined>> =
   return v === "dikey" || v === "dondur" ? v : "dogal";
 };
 
+/**
+ * How much larger the characters stand in a native vertical Short (owner, 4 Dec 2026: "karakterler çok basit geliyor"):
+ * the whole 16:9 stage lies across the 9:16 frame, so a character was about 15% of the frame's height and its face too
+ * small to read on a phone. The stage stays whole (the owner's layout of 23 Nov 2026); only the characters grow, and the
+ * layout check still measures every overlap on the drawn frames.
+ */
+export const SHORT_FIGURE_SCALE = 1.25;
+export const figureScaleFor = (shorts: boolean, layout: ShortsLayout): number => (shorts && layout === "dogal" ? SHORT_FIGURE_SCALE : 1);
+
 /** The frame the director lays a video out for: a Short's 1080×1920 in the "dikey" and "dogal" layouts. */
 export const outputFrame = (shorts: boolean, layout: ShortsLayout): { readonly width: number; readonly height: number } | undefined => (shorts && layout !== "dondur" ? SHORTS_SIZE : undefined);
 
