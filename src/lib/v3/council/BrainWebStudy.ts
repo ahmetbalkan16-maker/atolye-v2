@@ -26,60 +26,68 @@ import { overlap } from "./TextOverlap";
 export const STUDY_BRAIN_ORDER = ["kurgu", "arastirma", "mizah", "kalite", "kostum", "ses", "ortam", "gelistirici"] as const satisfies readonly CouncilMember[];
 export type StudyBrainId = (typeof STUDY_BRAIN_ORDER)[number];
 
-/** Search queries per brain: new techniques for animated educational history videos and Shorts, in the brain's own field. */
+/**
+ * Search queries per brain, in the brain's own field. They are short keyword phrases, not sentences: the key-free search
+ * APIs behind `researchTopic` (Wikipedia, GitHub, Hugging Face, arXiv, Hacker News) match every word, so the first
+ * sentence-style list ("YouTube Shorts retention hook techniques 2026") found 0 pages on every run (4 Dec 2026). Each
+ * query here was searched live that day and returned hits from at least two sites; check a new one the same way.
+ */
 export const BRAIN_STUDY_TOPICS: Readonly<Record<StudyBrainId, readonly string[]>> = {
   kurgu: [
-    "YouTube Shorts retention hook techniques 2026",
-    "animated history documentary pacing and scene length techniques",
-    "educational animation storytelling structure cold open payoff",
-    "how to keep viewers watching history explainer videos retention graph",
-    "cliffhanger and open loop techniques short form video",
+    "video retention",
+    "film editing",
+    "storyboard animation",
+    "explainer video",
+    "limited animation",
   ],
   arastirma: [
-    "fact checking historical claims primary sources method",
-    "open access historical archives and maps for documentary research",
-    "how to verify dates and numbers in history videos source triangulation",
-    "common historical myths debunked list for video creators",
-    "digital humanities tools for finding primary sources 2026",
+    "fact checking",
+    "primary source",
+    "source criticism",
+    "digital humanities",
+    "misconceptions history",
   ],
   mizah: [
-    "humour writing techniques for educational history comedy",
-    "OverSimplified style comedy writing analysis understatement anachronism",
-    "joke structure setup punchline callbacks in narrated animation",
-    "how to write funny historical narration without punching down",
+    "comedic timing",
+    "comedy writing",
+    "running gag",
+    "satire",
+    "parody",
   ],
   kalite: [
-    "video quality control checklist for YouTube animation",
-    "audio loudness LUFS targets for YouTube and Shorts 2026",
-    "common visual defects in AI generated and animated videos how to detect",
-    "YouTube Shorts vertical safe zones and caption placement",
-    "video thumbnail click through rate techniques history channels",
+    "loudness normalization",
+    "compression artifacts",
+    "safe area video",
+    "clickbait thumbnail",
+    "video quality assessment",
   ],
   kostum: [
-    "historical uniform reference sources open license",
-    "ancient and medieval clothing reference images public domain museum collections",
-    "military uniforms by period reference guide for illustrators",
-    "stick figure character design readability costume silhouettes",
+    "military uniform history",
+    "medieval clothing",
+    "history of clothing",
+    "costume design",
+    "character design",
   ],
   ses: [
-    "royalty free music for history videos mixing under narration",
-    "text to speech voice quality techniques natural narration 2026",
-    "sound effects design for animated battles and ambience",
-    "ducking and loudness mixing narration music effects guide",
-    "lip sync accuracy techniques for 2D animation",
+    "speech synthesis",
+    "foley sound effects",
+    "sound design",
+    "royalty free music",
+    "lip sync animation",
   ],
   ortam: [
-    "historical map animation techniques for documentary videos",
-    "open license historical map sources and terrain data",
-    "background art style consistency for animated explainer videos",
-    "battle map visualization troop movement animation best practices",
+    "historical maps",
+    "map animation",
+    "topographic map",
+    "terrain elevation data",
+    "matte painting",
   ],
   gelistirici: [
-    "Remotion rendering performance tips",
-    "Remotion new features changelog",
-    "TypeScript performance large codebase tips",
-    "Node.js video pipeline ffmpeg best practices",
-    "React animation frame-accurate rendering techniques",
+    "Remotion",
+    "Remotion video",
+    "TypeScript performance",
+    "Node.js performance",
+    "ffmpeg",
   ],
 };
 
