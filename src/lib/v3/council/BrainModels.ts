@@ -3,7 +3,7 @@ import type { AIProvider } from "../../ai/providers/AIProvider";
 import { OllamaProvider } from "../../ai/providers/OllamaProvider";
 import { OpenAIProvider } from "../../ai/providers/OpenAIProvider";
 import { OpenAITextProvider } from "../script/OpenAIText";
-import { V3Budget, type V3ModelChoice } from "../script/V3Budget";
+import { humourModel, V3Budget, type V3ModelChoice } from "../script/V3Budget";
 import { coolGpuProvider, V3_OLLAMA_THERMAL } from "../util/Gpu";
 import { type V3Paths, v3Secret } from "../V3Paths";
 
@@ -18,7 +18,12 @@ export function brainBudget(paths: V3Paths, capUsd: number, provider = process.e
     process.env.OPENAI_API_KEY = v3Secret("OPENAI_API_KEY", paths.repoRoot);
     process.env.AI_PROVIDER = "openai";
   }
-  const ollama = coolGpuProvider(new OllamaProvider(fetch, () => ({ ...resolveOllamaConfig(), model: process.env.ATOLYE_V3_OLLAMA_MODEL ?? "gemma4:12b", timeoutMs: 1_200_000, numCtx: 16_384, format: "json" as const, think: false }), V3_OLLAMA_THERMAL), (s) => console.log(s));
+  const local = (model: string) => coolGpuProvider(new OllamaProvider(fetch, () => ({ ...resolveOllamaConfig(), model, timeoutMs: 1_200_000, numCtx: 16_384, format: "json" as const, think: false }), V3_OLLAMA_THERMAL), (s) => console.log(s));
+  const main = local(process.env.ATOLYE_V3_OLLAMA_MODEL ?? "gemma4:12b");
+  // A call naming the humour critic's own model goes to that Ollama tag; every other call keeps gemma4 as before.
+  const satire = humourModel()?.model;
+  const satireModel = satire ? local(satire) : main;
+  const ollama: AIProvider = satire ? { generate: (prompt, options) => (options?.model === satire ? satireModel : main).generate(prompt, options) } : main;
   const budget = new V3Budget({ providers: { openai: new OpenAIProvider(), ollama }, fallback: { provider: "ollama" }, capUsd });
   return {
     budget,

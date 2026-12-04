@@ -11,13 +11,15 @@ import { questionFirst, questionProblems } from "./QuestionTitle";
 import { backstoryProblems } from "./ShortOpening";
 import { longOpeningProblems } from "./LongOpening";
 import { slopProblems } from "./SlopCheck";
+import { satireProblems } from "./SatireCheck";
 import { storyRuleProblems } from "./StoryRules";
 import { addToldStrengths } from "./ToldNumbers";
 import { fixFieldLimits, normalizeDraft } from "./DraftNormalizer";
 import { directBattleMaps, keepOpeningOnMap, livenStillMaps, mapProblems, markMapPictures, shareProblems, SHORT_SHARES_FROM_S } from "./MapRules";
 import { isLongForm, writeLongScript } from "./LongForm";
 import { factCheckPrompt, isShortBrief, lengthPrompt, orderFidelityPrompt, repairPrompt, type ScriptBrief, type ScriptLanguage, type SourceBank, supportCheckPrompt, wordBudget, writingPrompt } from "./ScriptPrompts";
-import { briefMapMode } from "./CategoryPrompts";
+import { briefMapMode, openingRecipeOf } from "./CategoryPrompts";
+import { firstTurnScriptProblems } from "../council/FirstTurn";
 import { type V3Budget, V3BudgetError, type V3ModelChoice } from "./V3Budget";
 
 /**
@@ -294,25 +296,26 @@ function scriptFaults(s: { readonly problems: readonly string[]; readonly qualit
 }
 const OPENING_WEIGHT = 10;
 /** Opening repair tags (Short-specific asks and the long-video category hook). */
-const OPENING_ASK = /— (QUESTION TITLE|HOOK ANCHOR|HOOK FOLLOW-UP|BACKSTORY FIRST|LONG OPENING)$/;
+const OPENING_ASK = /— (QUESTION TITLE|HOOK ANCHOR|HOOK FOLLOW-UP|BACKSTORY FIRST|LONG OPENING|FIRST TURN)$/;
 
 /**
  * A Short's opening asks (owner, 23 Nov 2026): its question title said first, the line after it, no backstory before
  * the first action. Asked first in every repair round — even beside errors that make the draft unusable, since they read
  * only the lines — and carried into the length rounds, which must not undo them. Until then the Lake Trasimene Short's
  * "HOOK FOLLOW-UP" ask stood among six map asks, was not asked in a round spent on errors, and the length rounds did not
- * carry it: it went out at 15 words.
+ * carry it: it went out at 15 words. A category that is not war is also asked its own first turn (`recipe`, 4 Dec 2026:
+ * council/FirstTurn.firstTurnScriptProblems, the gate's row asked of the writer).
  */
-export function openingProblems(episode: Episode): string[] {
+export function openingProblems(episode: Episode, recipe?: ScriptBrief["kategoriTarifi"]): string[] {
   // Since 23 Nov 2026 a Short opens on its question (QuestionTitle; owner, after Knowledgia's Shorts): the question's own
   // anchor replaces the character hook's (HookFollow.hookAnchorProblems, kept for reading older scripts).
-  return [...questionProblems(episode), ...hookFollowProblems(episode), ...backstoryProblems(episode)];
+  return [...questionProblems(episode), ...hookFollowProblems(episode), ...backstoryProblems(episode), ...firstTurnScriptProblems(episode, recipe)];
 }
 
 /** openingProblems of a draft that may not be a valid episode yet: a shape the checks cannot read asks nothing. */
-function draftOpeningProblems(value: unknown): string[] {
+function draftOpeningProblems(value: unknown, recipe: ScriptBrief["kategoriTarifi"]): string[] {
   try {
-    return openingProblems(value as Episode);
+    return openingProblems(value as Episode, recipe);
   } catch {
     return [];
   }
@@ -673,6 +676,8 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
   const writerUsed = first.used;
   // A Short of half a minute or more is asked its own shares (map ~70%); a shorter one is not asked any.
   const shortShares = isShorts(brief.hedefSureSn) && brief.hedefSureSn >= SHORT_SHARES_FROM_S;
+  // The recipe whose first turn a Short's opening is asked for (none: war or no category, the asks as before).
+  const openingRecipe = openingRecipeOf(brief);
   // The category's map mode (recipe `harita.kullan`): only war asks for the map share, the first-lines map and every route drawn.
   const mapMode = briefMapMode(brief);
   const rules = { ...(input.onLand ? { onLand: input.onLand } : {}), mode: mapMode };
@@ -695,8 +700,8 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // 2026 told 3 minutes in six character scenes and three still maps); a Short is asked its own (~70% map).
     // A Short's opening (the hook, the line after it, the first action) is asked first, beside errors too (openingProblems).
     const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
-    const opening = shortShares ? draftOpeningProblems(value) : longRecipe ? draftLongOpeningProblems(value, longRecipe) : [];
-    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares, mapMode), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
+    const opening = shortShares ? draftOpeningProblems(value, openingRecipe) : longRecipe ? draftLongOpeningProblems(value, longRecipe) : [];
+    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares, mapMode), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...satireProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
   };
   let raw = first.result.content;
   let state = check(raw);
@@ -765,7 +770,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // A round that runs anyway also splits the narrator's crowded lines (no round of its own: nothing paid is added).
     extra.push(...denseNarratorLines(written, { grow: words < targetWords * band[0] }));
     // The opening asks ride along, so a longer script keeps the hook's anchor and a short line after it (23 Nov 2026).
-    if (shortShares) extra.push(...openingProblems(written));
+    if (shortShares) extra.push(...openingProblems(written, openingRecipe));
     else if (!isShortBrief(brief) && brief.kategoriTarifi) extra.push(...longOpeningProblems(written, brief.kategoriTarifi));
     if (lastDrop) extra.push(`your previous revision was not used because ${lastDrop}`);
     const current = JSON.stringify(written);
@@ -784,8 +789,8 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     }
     // A longer script that loses what the map rules won is no better: they are not asked again after these rounds.
     const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
-    const opening = shortShares ? openingProblems(written).length : longRecipe ? longOpeningProblems(written, longRecipe).length : 0;
-    const before = mapProblems(written, rules).length + shareProblems(written, shortShares, mapMode).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + slopProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
+    const opening = shortShares ? openingProblems(written, openingRecipe).length : longRecipe ? longOpeningProblems(written, longRecipe).length : 0;
+    const before = mapProblems(written, rules).length + shareProblems(written, shortShares, mapMode).length + opening + crowdProblems(written, isShorts(brief.hedefSureSn)).length + storyRuleProblems(written).length + slopProblems(written).length + satireProblems(written).length + copiedFromSources(written, brief.kaynakBankasi).length;
     // A longer script that brings an opening fault back is not taken while the script is near its band (23 Nov 2026).
     const openingAfter = revised.quality.filter((q) => OPENING_ASK.test(q));
     if (openingAfter.length > opening && spokenWords(written) >= targetWords * band[0] * FAR_SHORT_SHARE) {
@@ -818,7 +823,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
       written = split.episode;
       input.log?.(`  senaryo: ${split.fix}`);
     }
-    for (const left of openingProblems(written)) input.log?.(`  senaryo: AÇILIŞ SORUNU KALDI — ${left.slice(0, 260)}`);
+    for (const left of openingProblems(written, openingRecipe)) input.log?.(`  senaryo: AÇILIŞ SORUNU KALDI — ${left.slice(0, 260)}`);
   }
   const dense = denseNarratorLines(written);
   if (dense.length) input.log?.(`  senaryo: ${dense.length} anlatıcı satırı tek resimde birden çok olay anlatıyor (bölünmedi): ${dense.map((d) => d.slice(0, d.indexOf(","))).join(" · ")}`);

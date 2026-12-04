@@ -14,7 +14,11 @@ import { brainCases } from "../src/lib/v3/council/BrainBriefing";
 import { commitCases } from "../src/lib/v3/council/CommitLessons";
 import { listCases, recordCase, similarCases, type DevCase } from "../src/lib/v3/council/DevBrain";
 import { recall } from "../src/lib/v3/council/ExperienceMemory";
-import { firstTurnCheck, firstTurnEvidence, maxEventGapOf } from "../src/lib/v3/council/FirstTurn";
+import { firstTurnCheck, firstTurnEvidence, firstTurnScriptProblems, maxEventGapOf } from "../src/lib/v3/council/FirstTurn";
+import type { Episode } from "../src/lib/v3/episode/EpisodeTypes";
+import { nonWarOpeningBlock } from "../src/lib/v3/script/CategoryPrompts";
+import { openingProblems } from "../src/lib/v3/script/ScriptEngine";
+import type { ScriptBrief } from "../src/lib/v3/script/ScriptPrompts";
 import { newQuestion, type FrameQuestion, questionProblems, selectQuestions } from "../src/lib/v3/council/QualityExam";
 import { qcRowCheck, scoreGate } from "../src/lib/v3/council/QualityGate";
 import { teachFrame } from "../src/lib/v3/council/QualityBrain";
@@ -85,6 +89,35 @@ scenario("space and science accept a real picture; words match from a word's sta
   const rows = openingScreenChecks({ sahneler: [] }, () => undefined, [], 2, "war");
   assert.equal(rows.length, 2);
   assert.ok(rows[0]!.text.startsWith("Açılışta ilk hamle:"));
+});
+
+scenario("the writer is asked the first turn before any voice (tulip Short, 4 Dec): words timed at 2.4 a second, cards and promised pictures count", () => {
+  const eco = recipe("ekonomi");
+  // The tulip Short's opening shape: question, then background — no crash, no number, no counter card in ~10 s.
+  const tulip = episodeOf([
+    "How did one tulip cost more than a house?",
+    "In the 1630s the Dutch Republic was the richest place in Europe, full of merchants with money to spend.",
+    "Tulips had come from the Ottoman gardens, and the striped ones were rare.",
+    "Then in February 1637 the market crashed.",
+  ]);
+  const asked = firstTurnScriptProblems(tulip, eco);
+  assert.equal(asked.length, 1, "the crash comes after ~40 words, past 10 s");
+  assert.ok(asked[0]!.endsWith("— FIRST TURN") && asked[0]!.includes("money-shock") && asked[0]!.includes("sayac"), asked[0]);
+  const early = episodeOf(["How did one tulip cost more than a house?", "In 1637 one bulb sold for 5,000 guilders, then the market crashed in a week.", "Background later."]);
+  assert.deepEqual(firstTurnScriptProblems(early, eco), [], "the crash on the line after the question passes");
+  const card = episodeOf(["How did one tulip cost more than a house?", "One bulb sold for the price of a canal house."], [{ tur: "sayac", satir: 1 }]);
+  assert.deepEqual(firstTurnScriptProblems(card, eco), [], "a counter card on the line after the question is the shock");
+  const space = { sahneler: [{ satirlar: [{ metin: "Why did three men sit in a tin can?" }, { metin: "Nobody had tried it before.", gorseller: [{ sorgu: "Apollo 8 crew" }] }] }] };
+  assert.deepEqual(firstTurnScriptProblems(space, recipe("uzay")), [], "space counts a promised real picture");
+  assert.deepEqual(firstTurnScriptProblems(tulip, recipe("tarih-savas")), [], "war keeps its own first-move asks");
+  assert.deepEqual(firstTurnScriptProblems(tulip, undefined), [], "no recipe asks nothing");
+  // The ask rides in the Short's opening asks (repair and length rounds), and the writer is told the turn up front.
+  assert.ok(openingProblems(tulip as unknown as Episode, eco).some((p) => p.endsWith("— FIRST TURN")));
+  assert.ok(!openingProblems(tulip as unknown as Episode).some((p) => p.endsWith("— FIRST TURN")), "no recipe: the asks as before");
+  const prompt = nonWarOpeningBlock({ dil: "en", konu: "tulips", hedefSureSn: 60, kategori: "ekonomi", kategoriTarifi: eco } as unknown as ScriptBrief, eco);
+  assert.ok(prompt.includes("FIRST TURN (measured on the finished video)") && prompt.includes("within the first 10 s") && prompt.includes("sayac card"), prompt);
+  const long = nonWarOpeningBlock({ dil: "en", konu: "tulips", hedefSureSn: 1200, kategori: "ekonomi", kategoriTarifi: eco } as unknown as ScriptBrief, eco);
+  assert.ok(!long.includes("FIRST TURN"), "a long video is not asked the Short's first turn");
 });
 
 scenario("the gate files the new row under the hook, scored by its weight; a category's own gap ceiling replaces 6 s, war never", () => {

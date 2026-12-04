@@ -43,8 +43,18 @@ function checkpoint(spentUsd: number, nextCallUsd: number, capUsd: number): { de
 export interface V3ModelChoice {
   /** `ollama` and `mock` are free; `openai` is billed. */
   readonly provider: "openai" | "ollama" | "mock";
-  /** OpenAI model id; ignored by free providers. */
+  /** OpenAI model id; ignored by free providers (except the humour critic's own local model, `humourModel`). */
   readonly model?: string;
+}
+
+/**
+ * The humour critic's own local model (Mizah beyni's proposal, approved 4 Dec 2026: a model tuned for satire, such as
+ * SatireLM-4B, writes sharper gags than a general model): `ATOLYE_V3_MIZAH_MODEL` names its Ollama tag, pulled into
+ * Ollama by hand. Unset: the council's usual critic, as before.
+ */
+export function humourModel(env: Readonly<Record<string, string | undefined>> = process.env): V3ModelChoice | undefined {
+  const tag = env.ATOLYE_V3_MIZAH_MODEL?.trim();
+  return tag ? { provider: "ollama", model: tag } : undefined;
 }
 
 export interface V3SpendEntry {

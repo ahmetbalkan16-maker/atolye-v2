@@ -9,6 +9,7 @@ import { splitDirections } from "../tts/StageDirections";
  * first turn in `kaliteOlcutleri.firstTurn` (the money crashing, the discovery moment, the launch…) and is checked here from
  * what the episode plan and the voice timeline already say, in the first `maxSeconds`: a narration line with one of the
  * category's cue words, an info card of its kinds, or (when the recipe says so) a real picture on screen.
+ * The writer is asked for the same turn before any voice exists (firstTurnScriptProblems, ScriptEngine.openingProblems).
  * Pure: no file, no model, no network.
  */
 
@@ -81,6 +82,42 @@ export function firstTurnCheck(
     ok: f !== undefined,
     text: `Açılışta ilk dönüş (${label}): ${f ? `${f.atS.toFixed(1)} sn'de (${f.detail}${f.via === "picture" ? "" : `, ${f.via === "cue" ? "anlatım" : "kart"}`})` : `ilk ${r.maxSeconds} sn içinde GÖRÜNMÜYOR`} (hedef ≤ ${r.maxSeconds} sn: bu kategorinin ilk dönüşü; harita hamlesi ve iki taraf aranmaz)`,
   };
+}
+
+/** The channel's spoken pace (ShortOpening, HookFollow: ~2.4 words a second), for a line's start before any voice exists. */
+const SCRIPT_WORDS_PER_S = 2.4;
+
+interface ScriptTurnScene extends TurnScene { readonly ara_goruntu_satir?: number; readonly satirlar?: readonly (TurnLine & { readonly gorseller?: readonly unknown[] })[] }
+
+/**
+ * The writer's repair ask for a Short whose category's first turn is not said by `maxSeconds` (Kalite proposal approved by
+ * the owner, 4 Dec 2026, after the tulip Short: the gate found "Açılışta ilk dönüş (paranin batisi/firlamasi): ilk 10 sn
+ * içinde GÖRÜNMÜYOR" and scored the hook 7.0/10 — the writer had never been asked for the turn, only the gate measured
+ * it). The same evidence as the gate's row, with each line's start estimated from the spoken words before it and a
+ * line's promised picture (`gorseller`, the scene's `ara_goruntu_satir`) standing for the real one. Empty for war, a
+ * recipe without a firstTurn, no recipe, or a turn already there.
+ */
+export function firstTurnScriptProblems(episode: { readonly sahneler?: readonly ScriptTurnScene[] }, recipe: KategoriTarifi | undefined): string[] {
+  const starts = new Map<string, number>();
+  const pictures: { start: number; end: number }[] = [];
+  let words = 0;
+  for (const [si, scene] of (episode.sahneler ?? []).entries()) {
+    for (const [li, line] of (scene.satirlar ?? []).entries()) {
+      const at = words / SCRIPT_WORDS_PER_S;
+      starts.set(`${si}:${li}`, at);
+      if ((Array.isArray(line.gorseller) && line.gorseller.length) || scene.ara_goruntu_satir === li) pictures.push({ start: at, end: at + 1 });
+      words += splitDirections(typeof line.metin === "string" ? line.metin : "").speech.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length;
+    }
+  }
+  const r = firstTurnEvidence(episode, recipe, (si, li) => starts.get(`${si}:${li}`), pictures);
+  const turn = recipe?.kaliteOlcutleri?.firstTurn;
+  if (!r || r.found || !turn) return [];
+  const ways = [
+    `a narrator line that names it in plain words (such as ${turn.cues.slice(0, 6).map((c) => `"${c}…"`).join(", ")})`,
+    ...(turn.cardKinds.length ? [`a ${turn.cardKinds.join("/")} info card on that line`] : []),
+    ...(turn.pictureCounts ? ["a real picture of it on that line (\"gorseller\")"] : []),
+  ];
+  return [`this category's first turn (${turn.kind}) is not shown in the first ${turn.maxSeconds} s (about ${Math.round(turn.maxSeconds * SCRIPT_WORDS_PER_S)} spoken words, the question included): bring it into the line right after the question — ${ways.join(", or ")}; the background comes after it — FIRST TURN`];
 }
 
 /**

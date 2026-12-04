@@ -31,6 +31,7 @@ import { opensWithQuestion, questionFaults, questionFirst, questionNumberClash, 
 import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookAnchorProblems, type HookFollowFault, hookFollowFaults, hookFollowLine, hookFollowProblems, splitHookFollow } from "../src/lib/v3/script/HookFollow";
 import { actionLines, backstoryPhrases, backstoryProblems, openingBeforeAction, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { slopHits, slopProblems } from "../src/lib/v3/script/SlopCheck";
+import { NEWS_RUN_MIN, newsRuns, SATIRE_MAX_ASKS, satireProblems } from "../src/lib/v3/script/SatireCheck";
 import { datedMoments, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
 import { cachedDiscountUsd, cachedTokensOf, fellBackChecks, V3Budget, V3BudgetError, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { OpenAITextProvider } from "../src/lib/v3/script/OpenAIText";
@@ -2417,6 +2418,43 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.equal(out.repairs, 1);
     assert.ok(/AI SLOP/.test(writer.calls[1]!.prompt) && writer.calls[1]!.prompt.includes('little did they know'), "the repair prompt carries the ask");
     assert.deepEqual(slopProblems(out.episode), []);
+  });
+
+  await scenario("I10 a comic script's narration that runs on like a news report is asked back for its satirical voice (Mizah brain, 4 Dec 2026): long flat runs only, mizahi only, a mark or a character breaks the run", async () => {
+    type Line = { karakter: string; metin: string };
+    const news = (n: number, from = 0): Line[] => Array.from({ length: n }, (_, i) => ({ karakter: "anlatici", metin: `In ${1400 + from + i} the army marched ${10 + i} kilometers north.` }));
+    const eps = (ton: string, ...scenes: { id: string; satirlar: Line[] }[]) => ({ ton, oyuncu_kadrosu: [{ id: "anlatici", gorunur: false }, { id: "mehmed", gorunur: true }], sahneler: scenes }) as unknown as Episode;
+    // A run crossing two scenes counts once, from its first line.
+    const flat = eps("mizahi", { id: "s1", satirlar: [{ karakter: "mehmed", metin: "Build it." }, ...news(4)] }, { id: "s2", satirlar: news(NEWS_RUN_MIN - 4, 4) });
+    assert.deepEqual(newsRuns(flat), [{ sahne: "s1", satir: 1, lines: NEWS_RUN_MIN }]);
+    assert.equal(newsRuns(eps("mizahi", { id: "s1", satirlar: news(NEWS_RUN_MIN - 1) })).length, 0, "one line under the threshold is clean");
+    assert.deepEqual(newsRuns(eps("ciddi", { id: "s1", satirlar: news(20) })), [], "a serious script is never asked");
+    assert.deepEqual(newsRuns(eps("epik", { id: "s1", satirlar: news(20) })), []);
+    // Any satirical mark or a visible character's line in the middle splits the run.
+    for (const metin of ["Great plan, said nobody.", "Why north?", "They didn't bring boots.", "Spoiler: it rained.", "Turns out the map was upside down.", "Tabii ki kimse dinlemedi.", "Vay canına, yine kaybettiler."]) {
+      const broken = eps("mizahi", { id: "s1", satirlar: [...news(5), { karakter: "anlatici", metin }, ...news(5, 5)] });
+      assert.deepEqual(newsRuns(broken), [], `a mark breaks the run: ${metin}`);
+    }
+    assert.deepEqual(newsRuns(eps("mizahi", { id: "s1", satirlar: [...news(5), { karakter: "mehmed", metin: "March." }, ...news(5, 5)] })), []);
+    // Stage directions are not read: "(sighs?)" is no mark.
+    assert.equal(newsRuns(eps("mizahi", { id: "s1", satirlar: [...news(5), { karakter: "anlatici", metin: "(really?) The army marched on." }, ...news(5, 5)] })).length, 1);
+    // The asks: longest run first, at most SATIRE_MAX_ASKS, scene and line named.
+    const three = eps("mizahi", { id: "a", satirlar: news(8) }, { id: "b", satirlar: [{ karakter: "mehmed", metin: "Hm." }, ...news(12)] }, { id: "c", satirlar: [{ karakter: "mehmed", metin: "Hm." }, ...news(9)] });
+    const asks = satireProblems(three);
+    assert.equal(asks.length, SATIRE_MAX_ASKS);
+    assert.match(asks[0]!, /^from scene "b" line 2, 12 narrator lines in a row read like a plain news report: [^]*never joke about real victims — NEWS TONE$/);
+    assert.match(asks[1]!, /^from scene "c" line 2, 9 /);
+    assert.deepEqual(satireProblems(episode()), [], "the fixture episode is clean");
+    assert.deepEqual(satireProblems({}), []);
+    // Through writeScript: a news-like draft is asked back in one repair round and the satirical rewrite stays.
+    const dry = JSON.parse(validJson()) as { sahneler: { satirlar: { karakter: string; metin: string; duygu: string; kaynak: string[] }[] }[] };
+    dry.sahneler[0]!.satirlar = Array.from({ length: NEWS_RUN_MIN }, () => ({ karakter: "anlatici", metin: "Hisar 1452 yazında tamamlandı.", duygu: "notr", kaynak: ["avunduk-2008"] }));
+    const writer = new FakeProvider([JSON.stringify(dry), validJson(), JSON.stringify({ iddialar: [] })]);
+    const b = new V3Budget({ providers: { openai: writer } });
+    const out = await writeScript({ brief: { konu: "x", donem: "1452", hedefSureSn: 14, ton: "mizahi", dil: "tr" }, catalog: CATALOG, writer: { provider: "openai", model: "gpt-4.1" }, checker: { provider: "openai", model: "gpt-4.1" }, budget: b });
+    assert.equal(out.repairs, 1);
+    assert.ok(/NEWS TONE/.test(writer.calls[1]!.prompt), "the repair prompt carries the ask");
+    assert.deepEqual(satireProblems(out.episode), []);
   });
 
   console.log(`V3 script smoke: PASS (${scenarios} scenarios)`);

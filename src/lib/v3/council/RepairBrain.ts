@@ -37,6 +37,9 @@ export interface RepairContext {
 /** At most this much of the past cases goes into the repair prompt (the model answers in 200 tokens). */
 export const REPAIR_CASES_CHARS = 1_500;
 
+/** Remotion's own messages when its headless Chrome does not start or drops the connection (BrowserRunner.js). */
+export const BROWSER_START_FAILURE = /Failed to launch the browser process|while trying to connect to the browser|Browser closed unexpectedly|browser has disconnected/i;
+
 /** The remedy for a failure the studio has met before, or undefined. */
 export function knownRemedy(c: RepairContext): RepairAction | undefined {
   const e = c.error;
@@ -50,6 +53,13 @@ export function knownRemedy(c: RepairContext): RepairAction | undefined {
   // An empty OpenAI account answers 429 too, and no wait refills it (3 Nov 2026: the Caesar Short's cover waited 5 min
   // on "credit_balance_exhausted" and the round died); an optional step goes on without it.
   if (/insufficient_quota|credit_balance_exhausted|billing_hard_limit/i.test(e)) return c.optional ? { tur: "atla", neden: "OpenAI kredisi bitti; bu özellik bu videoda yok" } : { tur: "dur", neden: "OpenAI kredisi bitti — platform.openai.com/settings/organization/billing sayfasından kredi yüklenmeli" };
+  // Remotion's Chrome did not start or answer in its fixed 25 s (busy machine, a model just left memory) — a passing
+  // state, not too many workers, and every Remotion step meets it (the cover and part stills too, not only the render;
+  // 4 Dec 2026 tulip Short). Wait and run again twice; then a render tries fewer workers, any other step gives up.
+  if (BROWSER_START_FAILURE.test(e)) {
+    if (c.attempt <= 2) return { tur: "bekle_tekrar", saniye: 30 * c.attempt, neden: "render tarayıcısı açılamadı ya da bağlanamadı; bekleyip yeniden" };
+    if (c.step !== "render") return c.optional ? { tur: "atla", neden: "render tarayıcısı her denemede açılamadı; bu özellik bu videoda yok" } : { tur: "dur", neden: "render tarayıcısı her denemede açılamadı" };
+  }
   // Status codes inside our error codes too ("COMMONS_DOWNLOAD_429": \b would not see the underscore edge).
   if (/(^|[^0-9])(429|503|502|504)([^0-9]|$)|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|fetch failed|network/i.test(e)) return { tur: "bekle_tekrar", saniye: Math.min(240, 30 * c.attempt), neden: "ağ ya da hız sınırı; bekleyip yeniden" };
   if (/ECONNREFUSED.*11434|ollama/i.test(e) && /refused|unavailable|not running/i.test(e)) return { tur: "bekle_tekrar", saniye: 45, neden: "yerel model sunucusu (Ollama) yanıt vermiyor" };
@@ -65,7 +75,7 @@ export function knownRemedy(c: RepairContext): RepairAction | undefined {
   // fixed gets one fresh script; when that one has one too, the video waits for a person rather than being made wrong.
   if (/V3_SCRIPT_HISTORY/.test(e)) return c.attempt <= 1 ? { tur: "bekle_tekrar", saniye: 0, neden: "senaryoda düzeltilemeyen tarih hatası; yeni taslak" } : { tur: "dur", neden: "yeni taslakta da düzeltilemeyen tarih hatası var — bir kişinin bakması gerek" };
   if (/V3_PYTHON_EXIT|V3_PYTHON_START_TIMEOUT|V3_TTS_START_TIMEOUT|V3_SDXL_FAILED/.test(e)) return { tur: "bekle_tekrar", saniye: 15, neden: "model süreci çöktü; yeniden başlatılıyor" };
-  if (c.step === "render" && /Target closed|Protocol error|crash|ERR_|timed out|Timeout/i.test(e)) {
+  if (c.step === "render" && (/Target closed|Protocol error|crash|ERR_|timed out|Timeout/i.test(e) || BROWSER_START_FAILURE.test(e))) {
     const now = Number(c.env.ATOLYE_V3_RENDER_CONCURRENCY) || 0;
     return now === 1 ? { tur: "dur", neden: "render tek işçiyle de çöküyor" } : { tur: "ayar", anahtar: "ATOLYE_V3_RENDER_CONCURRENCY", deger: now ? String(Math.max(1, Math.floor(now / 2))) : "2", neden: "render çöktü; daha az işçiyle" };
   }

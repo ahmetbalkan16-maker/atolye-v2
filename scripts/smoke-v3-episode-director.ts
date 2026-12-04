@@ -17,7 +17,7 @@ import { previewUrls } from "../src/lib/v3/backgrounds/CommonsProvider";
 import { cpuThrottled, healthLine, healthVerdict, waitForPcHealth } from "../src/lib/v3/util/PcHealth";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { CostumePackError, costumesRoot, loadAccessories, svgBody } from "../src/lib/v3/costumes/CostumePackLoader";
-import { autoSlots, autoTransition, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
+import { autoSlots, autoTransition, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
 import { blankOpening, cameraChangeFrames, MAP_PULSE_S, MAP_PULSE_ZOOM, mapPulse, OPENING_CHANGE_S, OPENING_TEMPO_S, openingBeats, openingTempoGaps, pictureChangeFrames } from "../src/lib/v3/director/Director";
 import { MAP_STAGE_TALL, mapStageFor, outputFrame } from "../src/lib/v3/render/Format";
 import type { Episode, EpisodeScene, MapUnits, SceneMap } from "../src/lib/v3/episode/EpisodeTypes";
@@ -274,6 +274,15 @@ async function main() {
     assert.equal(closeInsertTail(tail, 400, 30, [10, 100])[0]!.end, 400);
     assert.equal(closeInsertTail(tail, 400, 30, [10, 100, 385])[0]!.end, 380, "a line in the gap is seen");
     assert.equal(closeInsertTail(tail, 450, 30, [])[0]!.end, 380, "a gap of 2.3 s is a shot");
+    // Every cutaway holds 1.5 s (the tulip Short's s5-sonra: a 1.20 s picture at 51.9 s): a shorter one grows over the
+    // set, meets the next picture when the set between would flash, and with no room gives its place to the next one.
+    const pic = (start: number, end: number) => ({ src: "bg/a.jpg", start, end, kenBurns: { fromZoom: 1, toZoom: 1.1, fromX: 0, toX: 0 } });
+    assert.deepEqual(holdPictures([pic(100, 136)], 400, 30).map((w) => [w.start, w.end]), [[100, 145]], "1.2 s grows to 1.5 s");
+    assert.deepEqual(holdPictures([pic(100, 136), pic(155, 300)], 400, 30).map((w) => [w.start, w.end]), [[100, 155], [155, 300]], "10 frames of set would flash: the two meet");
+    assert.deepEqual(holdPictures([pic(100, 136), pic(136, 300)], 400, 30).map((w) => [w.start, w.end]), [[100, 300]], "no room: the next picture starts in its place");
+    assert.deepEqual(holdPictures([pic(380, 395)], 400, 30), [], "no room before the scene's end: dropped");
+    const s5Short = { fps: 30, shots: [{ id: "s5-sonra", start: 0, duration: 400, camera: [k(0, 1)], inserts: holdPictures([pic(100, 136)], 400, 30) }] } as never;
+    assert.deepEqual(shortShots(s5Short), [], "no short shot left");
     // The plan check: every stretch between two picture changes (cuts not under a cutaway, cutaways in and out, the shot's
     // ends) under 1.5 s, on the video's clock.
     const plain = { fps: 30, shots: [{ id: "s1", start: 90, duration: 300, camera: [k(0, 1), k(100, 1.6, "cut"), k(130, 1.2, "cut"), k(250, 1.4, "cut")], inserts: [{ start: 200, end: 290 }] }] } as never;
