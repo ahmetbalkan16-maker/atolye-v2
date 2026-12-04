@@ -14,7 +14,7 @@ import { infoboxFacts, parseInfobox, wikitextToPlain } from "../src/lib/v3/resea
 import { articleExcerpt, articleSource, castCandidates, castExcerpt, copiesWikipedia, factPrompt, fetchInfoboxFacts, normalizeForMatch, readTopic, researchDepth, researchTopic, resolveTopic, sourceId, topicPhrase, topicPrompt, verifyFacts, webSkipReason, wikidataFacts, wikidataItemIds, wikidataSource, wikidataTime } from "../src/lib/v3/research/SourceResearch";
 import { cleanUrl, htmlToText, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSourceId } from "../src/lib/v3/research/WebResearch";
 import { applyFactCheck, callsByName, changesPerson, confirmSupport, COPY_RUN_WORDS, copiedFromSources, correctionSupported, denseNarratorLines, dialogueSceneRatio, extractJson, FACT_CHECK_RETRY_MAX_TOKENS, MAX_LENGTH_DROPS, rewriteMaxTokens, knownNames, ScriptError, sceneShortfalls, unresolvedErrors, writerMaxTokens, writeScript } from "../src/lib/v3/script/ScriptEngine";
-import { bankFactLines, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { ANTAGONIST_HUMOUR_RULE, bankFactLines, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { closingSpeaker, closingText, ensureClosingLine, mainCharacter } from "../src/lib/v3/script/ClosingLine";
 import { bankSourcesOnly, carryShortfall, chapterBrief, chapterCount, chapterProblems, CHAPTER_CARRY_MAX, isLongForm, prefixScenes, readOutline, withChapterCard } from "../src/lib/v3/script/LongForm";
 import { clipSummary, fixFieldLimits, normalizeDraft, shortStrengthLabel } from "../src/lib/v3/script/DraftNormalizer";
@@ -550,6 +550,18 @@ async function main() {
     // Owner, 11 Nov 2026: real period pictures in the Shorts, as in the Gallipoli video — every map scene marks its line.
     assert.ok(long.includes("REAL PERIOD PICTURES") && long.includes("EVERY map scene marks one NARRATOR line") && !en.includes("REAL PERIOD PICTURES"), long.slice(0, 300));
     assert.ok(writingPrompt({ konu: "Taranto", donem: "1940", hedefSureSn: 180, ton: "mizahi", dil: "tr" }, CATALOG).includes("GERÇEK DÖNEM GÖRSELLERİ"));
+  });
+
+  await scenario("I11 antagonist humour rule (Mizah brain, 4 Dec 2026): written for a light tone, never for a serious or epic one, short or long", () => {
+    for (const hedefSureSn of [60, 240]) {
+      const light = writingPrompt({ konu: "Caligula", donem: "37", hedefSureSn, ton: "mizahi", dil: "en" }, CATALOG);
+      assert.ok(light.includes(ANTAGONIST_HUMOUR_RULE), `light ${hedefSureSn}s prompt lacks the antagonist rule`);
+      assert.ok(light.includes("never on victims, suffering or death tolls") && light.includes("none invented for the laugh"));
+      for (const ton of ["ciddi", "epik"] as const) {
+        const grave = writingPrompt({ konu: "Caligula", donem: "37", hedefSureSn, ton, dil: "en" }, CATALOG);
+        assert.ok(!grave.includes(ANTAGONIST_HUMOUR_RULE) && !grave.includes("menacing and absurd"), `${ton} ${hedefSureSn}s prompt must not carry the antagonist rule`);
+      }
+    }
   });
 
   await scenario("I2 retention beats (owner, 19 Nov 2026, from youtube-skills): a long video's cold open, promise, open question and re-hooks; a Short's callback; a greeting opening is warned", () => {

@@ -208,6 +208,15 @@ const RETENTION_BEATS: Readonly<Record<ScriptLanguage, string>> = {
 `,
 };
 
+/**
+ * Menacing and absurd at once (Mizah brain's proposal, 4 Dec 2026, from a writers' craft thread: a villain is both scary
+ * and funny when his absurd beliefs meet the demented reality he makes). Written only for a "mizahi" brief — the same
+ * gate as SatireCheck and the director council's humour rule — because a serious ("ciddi") Short once still joked.
+ * The joke stays on the powerful man's vanity and never on his victims; facts stay exact.
+ */
+export const ANTAGONIST_HUMOUR_RULE =
+  "A villain or tyrant may be menacing and absurd at once: play his grand, self-serious beliefs against the grim reality he causes, so the joke is always on his vanity or his logic — never on victims, suffering or death tolls — and every deed and quote stays historically exact, none invented for the laugh.";
+
 const RULES: Readonly<Record<ScriptLanguage, (b: ScriptBrief, words: number) => string>> = {
   tr: (b, words) => `Sen Atölye'nin baş senaristisin: kukla/çöp adam karakterlerle anlatılan, mizahi ama tarihsel olarak doğru Türkçe YouTube belgeselleri yazıyorsun.
 
@@ -250,7 +259,7 @@ ${isShortBrief(b) ? "" : RETENTION_BEATS.en}2. Mix narrator and character dialog
    narrator with dry asides ("Now that's embarrassing."), historical figures who talk like modern people (casual,
    petty, overconfident, bickering), absurd comparisons, understatement, running gags and callbacks — a punchline every
    10–15 seconds, and the facts still exact. Clever and respectful; no slurs, no profanity, no insults.
-   Keep it moving: scenes of 8–15 seconds, a new place, framing or visual gag every few seconds.
+   ${b.ton === "mizahi" ? `${ANTAGONIST_HUMOUR_RULE}\n   ` : ""}Keep it moving: scenes of 8–15 seconds, a new place, framing or visual gag every few seconds.
 4. Short sentences: at most 14 words per line on average, never more than 22 (one idea per line); conversational. Story time only moves forward after the opening hook and one bridge line ("Four years earlier, …"); text typed on a card or map is never also said word for word.
 5. Accuracy: every factual narrator claim links to the source list through "kaynak". Disputed accounts get "rivayet": true
    and the line says so ("legend has it", "according to some sources"). Invented character dialogue gets "kurgu": true.
