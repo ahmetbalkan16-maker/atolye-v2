@@ -476,6 +476,28 @@ export const EFFECT_DUCK_RATIO = 2;
 /** The effects' key threshold (−30 dBFS, under the speech key's −26): a quiet footstep moves the beds a little too. */
 export const EFFECT_DUCK_THRESHOLD = 0.03;
 
+/**
+ * Compression of the narration (Kalite beyni's proposal from auphonic.com, approved 4 Dec 2026: "apply compression to
+ * speech audio"): every line is loudness-normalised on its own (Tts), but inside a line and from one take to the next a
+ * whisper and a shout still differ by more than a phone speaker keeps clear. A gentle 2:1 above −24 dBFS, a 15 ms
+ * attack (the first consonant stays crisp) and a 250 ms release (no pumping between words) levels them; no make-up gain
+ * (the loudness pass sets the level) and a limiter at −1.5 dBFS catches the one transient the attack lets through.
+ */
+export interface SpeechCompress {
+  readonly thresholdDb: number;
+  readonly ratio: number;
+  readonly attackMs: number;
+  readonly releaseMs: number;
+  readonly limitDb: number;
+}
+export const SPEECH_COMPRESS: SpeechCompress = { thresholdDb: -24, ratio: 2, attackMs: 15, releaseMs: 250, limitDb: -1.5 };
+
+/** FFmpeg filter of the narration's compression (`SPEECH_COMPRESS`); the threshold and the limit are linear amplitudes. */
+export function speechCompressFilter(c: SpeechCompress = SPEECH_COMPRESS): string {
+  const lin = (db: number) => Math.pow(10, db / 20).toFixed(4);
+  return `acompressor=threshold=${lin(c.thresholdDb)}:ratio=${c.ratio}:attack=${c.attackMs}:release=${c.releaseMs}:makeup=1:knee=4,alimiter=limit=${lin(c.limitDb)}:level=0`;
+}
+
 /** Level of the ambience beds (well under the music's −26 before the final loudness pass). */
 export const AMBIENCE_LUFS = -38;
 /** How long one place's ambience takes to give way to the next one's (both heard, equal power). */
@@ -694,7 +716,10 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   for (const s of input.sfx) if (await playable(s.file, `efekt ${s.id}`)) placeSamples(effects, fadeClipEdges(await monoAt48k(paths, await clean(s.file, "efekt", s.donem === true), tmp), SAMPLE_RATE, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S), s.t, SFX_GAIN[s.id] * (s.gain ?? 1));
   const dlgFile = path.join(tmp, "dialogue.wav");
   const sfxFile = path.join(tmp, "sfx.wav");
-  await fs.writeFile(dlgFile, wavFloat32(dialogue));
+  const dlgRaw = path.join(tmp, "dialogue-ham.wav");
+  await fs.writeFile(dlgRaw, wavFloat32(dialogue));
+  // The narration is compressed once, here, so the ducks, the bed margin and the loudness all react to what is heard.
+  await runChecked(paths.ffmpeg, ["-v", "error", "-y", "-i", dlgRaw, "-af", speechCompressFilter(), "-c:a", "pcm_f32le", dlgFile], { timeoutMs: 10 * 60_000 });
   await fs.writeFile(sfxFile, wavFloat32(effects));
 
   const args: string[] = ["-v", "error", "-y", "-i", dlgFile, "-i", sfxFile];

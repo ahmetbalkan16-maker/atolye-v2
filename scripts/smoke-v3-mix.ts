@@ -15,7 +15,7 @@ import { shellOutcome, TORPEDO_EVERY_S, TORPEDO_RUN_S } from "../remotion-v3/src
 import { fitLossDelaysS, LOSS_TAIL_S, unitLossDelaysS } from "../src/lib/v3/maps/MapBuilder";
 import { readWavPcm16 } from "../src/lib/v3/lipsync/LipSync";
 import { BATTLE_LUFS, BED_RATES, battleCredit, battleEvents, battleLibrary, battleWindows, splitHits, VOLLEY_SHOTS, VOLLEY_SPREAD_S, windowGain } from "../src/lib/v3/mix/BattleBed";
-import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, BED_TRIM_MAX_DB, bedMarginImproved, bedTrimDb, ambienceRuns, FADE_CURVE, LOOP_SEAM_S, loopSeamFilter, BATTLE_DUCK_RATIO, DUCK_ATTACK_MS, EFFECT_DUCK_RATIO, EFFECT_DUCK_THRESHOLD, EFFECT_LINE_MIN_HZ, MAX_SCENES_PER_TRACK, mixGraph, placeSamples, planMusic, SAMPLE_RATE, SFX_CATEGORY, sceneMusicMood, sfxCues, sfxLibraryFile, sfxLibraryFiles, SHOT_EVERY_S, SHOT_FLIGHT_S, flakCues, vehicleFireCues, writerMusicMood, HOOK_STING, CUT_IMPACT, SFX_LEAD_S } from "../src/lib/v3/mix/Mixer";
+import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, BED_TRIM_MAX_DB, bedMarginImproved, bedTrimDb, ambienceRuns, FADE_CURVE, LOOP_SEAM_S, loopSeamFilter, BATTLE_DUCK_RATIO, DUCK_ATTACK_MS, EFFECT_DUCK_RATIO, EFFECT_DUCK_THRESHOLD, EFFECT_LINE_MIN_HZ, MAX_SCENES_PER_TRACK, mixGraph, placeSamples, planMusic, SAMPLE_RATE, SFX_CATEGORY, sceneMusicMood, sfxCues, sfxLibraryFile, sfxLibraryFiles, SHOT_EVERY_S, SHOT_FLIGHT_S, flakCues, vehicleFireCues, writerMusicMood, HOOK_STING, CUT_IMPACT, SFX_LEAD_S, SPEECH_COMPRESS, speechCompressFilter } from "../src/lib/v3/mix/Mixer";
 import { composeBeds, compositionCaption, compositionKey, HORN_WORDS, longerRequest, MIN_PIECE_REQUEST_S, periodInstruments, PIECE_PAUSE_KEEP_S, pieceProblems, pieceShapeFilter, TURBO_SHIFT } from "../src/lib/v3/mix/MusicComposer";
 import { ambiencePrompt, designSounds, eraOf, HIT_SECONDS, IMPACT, impactProblems, MAX_AMBIENCE_PLACES, MIN_ONSET_CONTRAST_DB, onsetContrastDb, PERCUSSIVE, periodHitRequest, periodSfxPrompt, repeatFilter, SfxDesigner, SFX_SEED_TRIES, soundKey, type SoundOutcome, soundProblems, type SoundRequest } from "../src/lib/v3/mix/SfxDesigner";
 import type { V3Paths } from "../src/lib/v3/V3Paths";
@@ -408,6 +408,23 @@ async function main() {
     assert.ok(bedMarginImproved(before, { farkLu: 5, yakinPay: 0.3, konusmaSn: 20 }));
     assert.ok(!bedMarginImproved(before, { farkLu: 4.9, yakinPay: 0.1, konusmaSn: 20 }), "a lower median is not an improvement");
     assert.ok(!bedMarginImproved(before, before));
+  });
+
+  await scenario("F4 the narration is compressed gently: threshold, ratio, timing and limiter in one filter", () => {
+    // Kalite beyni's proposal from auphonic.com (approved 4 Dec 2026): even narration loudness, no pumping, no clipping.
+    const f = speechCompressFilter();
+    const m = /^acompressor=threshold=([\d.]+):ratio=([\d.]+):attack=(\d+):release=(\d+):makeup=1:knee=\d+,alimiter=limit=([\d.]+):level=0$/.exec(f);
+    assert.ok(m, f);
+    assert.equal(Number(m[1]), 0.0631, "−24 dBFS as a linear amplitude");
+    assert.equal(Number(m[5]), 0.8414, "−1.5 dBFS limiter");
+    assert.ok(Number(m[2]) >= 1.5 && Number(m[2]) <= 3, "gentle ratio: speech is levelled, not squashed");
+    assert.ok(Number(m[3]) >= 10 && Number(m[3]) <= 30, "the first consonant stays crisp");
+    assert.ok(Number(m[4]) >= 150, "a slow release does not pump between words");
+    assert.ok(Number(m[5]) < 1 && Number(m[5]) >= 0.0625, "inside FFmpeg's limiter range");
+    assert.notEqual(speechCompressFilter({ ...SPEECH_COMPRESS, ratio: 4 }), f, "the settings drive the filter");
+    // The mix graph itself is untouched: the compression happens on the dialogue file before the graph reads it.
+    assert.equal(mixGraph({ beds: [], ambience: [], duration: 5 })[0], "[0:a]aformat=channel_layouts=stereo[dlg]");
+    assert.ok(readFileSync(path.join(__dirname, "..", "src", "lib", "v3", "mix", "Mixer.ts"), "utf8").includes('"-af", speechCompressFilter()'), "renderMix runs it on the dialogue");
   });
 
   await scenario("G every effect id has a library file: a Kenney recording when there is one, else the synthesis, with a CC0 sidecar", () => {
