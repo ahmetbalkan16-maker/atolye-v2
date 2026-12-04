@@ -215,3 +215,108 @@ export function wobblyPath(points: readonly OrbitPoint[], seed: number, amp: num
   const jitter = (i: number, axis: number) => Math.sin(seed * 12.9898 + i * 78.233 + axis * 37.719) * amp;
   return points.map((p, i) => `${i === 0 ? "M" : "L"}${(p.x + jitter(i, 0)).toFixed(1)} ${(p.y + jitter(i, 1)).toFixed(1)}`).join(" ");
 }
+
+/** A text label's place: `x`/`y` are the SVG text anchor point (y = baseline), `anchor` the text-anchor. */
+export interface OrbitLabel {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly anchor: "start" | "middle" | "end";
+  readonly size: number;
+}
+
+export interface LabelBox {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** The box a label's lettering covers (condensed bold face: ~0.52 em a character, ascent 0.8 em, descent 0.25 em). */
+export function labelBox(l: OrbitLabel): LabelBox {
+  const w = l.text.length * l.size * 0.52;
+  const x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2;
+  return { x0, y0: l.y - l.size * 0.8, x1: x0 + w, y1: l.y + l.size * 0.25 };
+}
+
+/** Overlapping area of two boxes (0 when they only touch or are apart). */
+export function boxOverlap(a: LabelBox, b: LabelBox): number {
+  const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/** A label set away from the centre of an orbit drawing, beside its mark, so it never lies across the orbit's own lines. */
+export function outwardLabel(text: string, from: OrbitPoint, at: OrbitPoint, gap: number, size: number, u: number): OrbitLabel {
+  const dx = at.x - from.x;
+  const dy = at.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = dx / len;
+  const ny = dy / len;
+  const anchor = nx < -0.5 ? "end" : nx > 0.5 ? "start" : "middle";
+  return { text, x: at.x + nx * gap, y: at.y + ny * gap + 10 * u, anchor, size };
+}
+
+export interface OrbitLabelPlan {
+  /** One label per standing body, in `plan.bodies` order. */
+  readonly bodies: readonly OrbitLabel[];
+  /** The travelling craft's label; null when it has no name or its name is already a body's label (never the same name twice). */
+  readonly craft: OrbitLabel | null;
+}
+
+/**
+ * Where every label of an orbit card stands for a craft at `craft`. Body labels go outward from the centre; the craft's label
+ * tries outward first, then above, below, left and right of its mark, and takes the first place clear of every body label and
+ * mark, the centre's mark and label and the frame (else the least covered one). The craft reaches its arc's end on top of the
+ * target body (owner's still, 4 Dec 2026: "Apollo 13" drawn across "Moon"), so outward alone is not enough.
+ * Pure: the same inputs give the same places on any frame.
+ */
+export function orbitLabels(
+  plan: OrbitPlan,
+  spec: { readonly center: string; readonly craft?: string; readonly path: "ellipse" | "transfer"; readonly bodies: readonly { readonly label: string }[] },
+  craft: OrbitPoint,
+  u: number,
+  frame: { readonly w: number; readonly h: number },
+): OrbitLabelPlan {
+  const bodies = plan.bodies.map((b, i) =>
+    outwardLabel(b.label, plan.centre, b, (i === 0 && spec.path === "transfer" ? 34 : 40) * u, 30, u),
+  );
+  const name = spec.craft ?? (spec.path === "ellipse" ? spec.bodies[0]?.label : undefined);
+  const fold = (s: string) => s.trim().toLowerCase();
+  if (!name || bodies.some((b) => fold(b.text) === fold(name))) return { bodies, craft: null };
+  const size = 28;
+  const pad = 4 * u;
+  const disc = (c: OrbitPoint, r: number): LabelBox => ({ x0: c.x - r - pad, y0: c.y - r - pad, x1: c.x + r + pad, y1: c.y + r + pad });
+  const grow = (b: LabelBox): LabelBox => ({ x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad });
+  const obstacles: LabelBox[] = [
+    ...bodies.map((b) => grow(labelBox(b))),
+    ...plan.bodies.map((b, i) => disc(b, (i === 0 && spec.path === "transfer" ? 15 : 22) * u)),
+    disc(plan.centre, 30 * u),
+    grow(labelBox({ text: spec.center, x: plan.centre.x, y: plan.centre.y + 66 * u + 10 * u, anchor: "middle", size: 30 })),
+    disc(craft, 17 * u),
+  ];
+  const near = 30 * u;
+  const candidates: OrbitLabel[] = [
+    outwardLabel(name, plan.centre, craft, 42 * u, size, u),
+    { text: name, x: craft.x, y: craft.y - near - 2 * u, anchor: "middle", size },
+    { text: name, x: craft.x, y: craft.y + near + 24 * u, anchor: "middle", size },
+    { text: name, x: craft.x - near, y: craft.y + 10 * u, anchor: "end", size },
+    { text: name, x: craft.x + near, y: craft.y + 10 * u, anchor: "start", size },
+  ];
+  const cost = (c: OrbitLabel): number => {
+    const box = labelBox(c);
+    const outside = Math.max(0, -box.x0) + Math.max(0, box.x1 - frame.w) + Math.max(0, -box.y0) + Math.max(0, box.y1 - frame.h);
+    return obstacles.reduce((s, o) => s + boxOverlap(box, o), 0) + outside * 1000;
+  };
+  let best = candidates[0]!;
+  let bestCost = cost(best);
+  for (const c of candidates.slice(1)) {
+    if (bestCost === 0) break;
+    const k = cost(c);
+    if (k < bestCost) {
+      best = c;
+      bestCost = k;
+    }
+  }
+  return { bodies, craft: best };
+}
