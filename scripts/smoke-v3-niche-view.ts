@@ -55,8 +55,8 @@ async function main() {
   await scenario("A view: no report is connected and empty (the first report comes after 07:00); the chat says so", async () => {
     const root = temp("a");
     const view = await loadNicheView(root);
-    assert.deepEqual(view, { connected: true, dates: [] });
-    assert.equal(nicheChatText(view), NICHE_FIRST_REPORT_TEXT);
+    assert.deepEqual(view, { connected: true, dates: [] }, "assert.deepEqual(view, { connected: true, dates: [] })");
+    assert.equal(nicheChatText(view), NICHE_FIRST_REPORT_TEXT, "assert.equal(nicheChatText(view), NICHE_FIRST_REPORT_TEXT)");
     assert.match(NICHE_FIRST_REPORT_TEXT, /07:00/);
   });
 
@@ -65,11 +65,11 @@ async function main() {
     await writeNicheReport(root, report("2026-12-03"));
     await writeNicheReport(root, { date: "2026-12-04", generatedAt: "2026-12-04T07:30:00.000Z", categories: [], skipped: "YouTube bağlantısı yok; yeniden bağlan." });
     const view = await loadNicheView(root);
-    assert.equal(view.connected, true);
-    assert.equal(view.report?.date, "2026-12-03");
-    assert.equal(view.latestNote, "YouTube bağlantısı yok; yeniden bağlan.");
-    assert.deepEqual(view.dates, ["2026-12-03", "2026-12-04"]);
-    assert.deepEqual(view.report?.categories.map((c) => c.nameTr), ["Tarih: savaş", "İcatlar", "Uzay"]);
+    assert.equal(view.connected, true, "assert.equal(view.connected, true)");
+    assert.equal(view.report?.date, "2026-12-03", "assert.equal(view.report?.date, \"2026-12-03\")");
+    assert.equal(view.latestNote, "YouTube bağlantısı yok; yeniden bağlan.", "assert.equal(view.latestNote, \"YouTube bağlantısı yok; yeniden bağlan.\")");
+    assert.deepEqual(view.dates, ["2026-12-03", "2026-12-04"], "assert.deepEqual(view.dates, [\"2026-12-03\", \"2026-12-04\"])");
+    assert.deepEqual(view.report?.categories.map((c) => c.nameTr), ["Tarih: savaş", "İcatlar", "Uzay"], "assert.deepEqual(view.report?.categories.map((c) => c.nameTr), [\"Tarih: savaş\", \"İcatlar\", \"Uzay\"])");
     assert.equal(JSON.stringify(view), JSON.stringify(JSON.parse(JSON.stringify(view))), "plain JSON: it crosses the server-action boundary");
   });
 
@@ -77,15 +77,15 @@ async function main() {
     const only = temp("c1");
     await writeNicheReport(only, { date: "2026-12-04", generatedAt: "2026-12-04T07:30:00.000Z", categories: [], skipped: "Bu hafta kota doldu." });
     const v1 = await loadNicheView(only);
-    assert.equal(v1.report, undefined);
-    assert.equal(v1.latestNote, "Bu hafta kota doldu.");
+    assert.equal(v1.report, undefined, "assert.equal(v1.report, undefined)");
+    assert.equal(v1.latestNote, "Bu hafta kota doldu.", "assert.equal(v1.latestNote, \"Bu hafta kota doldu.\")");
     assert.match(nicheChatText(v1), /Bu hafta kota doldu/);
     const broken = temp("c2");
     await writeNicheReport(broken, report("2026-12-03"));
     writeFileSync(nicheReportFile(broken, "2026-12-04"), "{ not json");
     const v2 = await loadNicheView(broken);
-    assert.equal(v2.connected, false);
-    assert.equal(v2.code, "V3_NICHE_REPORT_UNREADABLE");
+    assert.equal(v2.connected, false, "assert.equal(v2.connected, false)");
+    assert.equal(v2.code, "V3_NICHE_REPORT_UNREADABLE", "assert.equal(v2.code, \"V3_NICHE_REPORT_UNREADABLE\")");
     assert.ok(!JSON.stringify(v2).includes(broken), "no server path leaks to the client");
     assert.match(nicheChatText(v2), /okuyamadım/);
   });
@@ -109,7 +109,7 @@ async function main() {
       assert.notEqual(detectAyasVideoIntent(t)?.kind, "niche", t);
     }
     const root = temp("e");
-    assert.equal(await answerAyasVideoIntent({ kind: "niche" }, root), NICHE_FIRST_REPORT_TEXT);
+    assert.equal(await answerAyasVideoIntent({ kind: "niche" }, root), NICHE_FIRST_REPORT_TEXT, "assert.equal(await answerAyasVideoIntent({ kind: \"niche\" }, root), NICHE_FIRST_REPORT_TEXT)");
     await writeNicheReport(root, report("2026-12-03"));
     assert.match(await answerAyasVideoIntent({ kind: "niche" }, root), /İcatlar: "The invention of the printing press"/);
   });
@@ -145,13 +145,13 @@ async function main() {
     const short = await orderNicheIdea(root, { date: "2026-12-03", categoryId: "tarih-savas", topic: "Hannibal in sixty seconds", format: "short" });
     assert.equal(short.ok, true, short.reply);
     const orders = (await listOrders(root)).map((x) => x.order);
-    assert.equal(orders.length, 2);
+    assert.equal(orders.length, 2, "assert.equal(orders.length, 2)");
     const byTopic = (t: string) => orders.find((o) => o.konu === t)!;
-    assert.equal(byTopic("The Battle of Cannae").sure, DEFAULT_ORDER_LENGTH);
-    assert.equal(byTopic("The Battle of Cannae").category, "tarih-savas");
-    assert.equal(byTopic("The Battle of Cannae").kaynak, "ayas");
-    assert.equal(byTopic("Hannibal in sixty seconds").sure, SHORT_ORDER_LENGTH);
-    assert.equal(byTopic("Hannibal in sixty seconds").category, "tarih-savas");
+    assert.equal(byTopic("The Battle of Cannae").sure, DEFAULT_ORDER_LENGTH, "assert.equal(byTopic(\"The Battle of Cannae\").sure, DEFAULT_ORDER_LENGTH)");
+    assert.equal(byTopic("The Battle of Cannae").category, "tarih-savas", "assert.equal(byTopic(\"The Battle of Cannae\").category, \"tarih-savas\")");
+    assert.equal(byTopic("The Battle of Cannae").kaynak, "ayas", "assert.equal(byTopic(\"The Battle of Cannae\").kaynak, \"ayas\")");
+    assert.equal(byTopic("Hannibal in sixty seconds").sure, SHORT_ORDER_LENGTH, "assert.equal(byTopic(\"Hannibal in sixty seconds\").sure, SHORT_ORDER_LENGTH)");
+    assert.equal(byTopic("Hannibal in sixty seconds").category, "tarih-savas", "assert.equal(byTopic(\"Hannibal in sixty seconds\").category, \"tarih-savas\")");
   });
 
   await scenario("H order door: a limited idea is placed with its warning on the order and in the reply", async () => {
@@ -161,33 +161,33 @@ async function main() {
     assert.equal(r.ok, true, r.reply);
     assert.match(r.reply, /Dikkat: bu konuda YouTube reklamı kısıtlayabilir/);
     const order = (await listOrders(root))[0]!.order;
-    assert.equal(order.adRisk?.level, "limited");
+    assert.equal(order.adRisk?.level, "limited", "assert.equal(order.adRisk?.level, \"limited\")");
   });
 
   await scenario("I order door: an idea the monetization gate forbids is refused even though it is in the report; no order file", async () => {
     const root = temp("i");
     await writeNicheReport(root, report("2026-12-03", { categories: [category("tarih-savas", [idea("The public execution of Mary Queen of Scots")])] }));
     const r = await orderNicheIdea(root, { date: "2026-12-03", categoryId: "tarih-savas", topic: "The public execution of Mary Queen of Scots", format: "long" });
-    assert.equal(r.ok, false);
-    assert.equal(r.code, "NICHE_ORDER_REFUSED");
+    assert.equal(r.ok, false, "assert.equal(r.ok, false)");
+    assert.equal(r.code, "NICHE_ORDER_REFUSED", "assert.equal(r.code, \"NICHE_ORDER_REFUSED\")");
     assert.match(r.reply, /siparişini açmadım/);
-    assert.equal((await listOrders(root)).length, 0);
+    assert.equal((await listOrders(root)).length, 0, "assert.equal((await listOrders(root)).length, 0)");
   });
 
   await scenario("J order door: a second click on a waiting topic opens no second order; an unreadable report orders nothing", async () => {
     const root = temp("j");
     await writeNicheReport(root, report("2026-12-03"));
     const input = { date: "2026-12-03", categoryId: "icatlar", topic: "The invention of the printing press", format: "long" };
-    assert.equal((await orderNicheIdea(root, input)).ok, true);
+    assert.equal((await orderNicheIdea(root, input)).ok, true, "assert.equal((await orderNicheIdea(root, input)).ok, true)");
     const again = await orderNicheIdea(root, input);
-    assert.equal(again.ok, false);
-    assert.equal(again.code, "NICHE_ORDER_ALREADY_QUEUED");
-    assert.equal((await listOrders(root)).length, 1);
+    assert.equal(again.ok, false, "assert.equal(again.ok, false)");
+    assert.equal(again.code, "NICHE_ORDER_ALREADY_QUEUED", "assert.equal(again.code, \"NICHE_ORDER_ALREADY_QUEUED\")");
+    assert.equal((await listOrders(root)).length, 1, "assert.equal((await listOrders(root)).length, 1)");
     mkdirSync(nicheDir(root), { recursive: true });
     writeFileSync(nicheReportFile(root, "2026-12-05"), "garbage");
     const broken = await orderNicheIdea(root, { ...input, date: "2026-12-05" });
-    assert.equal(broken.ok, false);
-    assert.equal(broken.code, "V3_NICHE_REPORT_UNREADABLE");
+    assert.equal(broken.ok, false, "assert.equal(broken.ok, false)");
+    assert.equal(broken.code, "V3_NICHE_REPORT_UNREADABLE", "assert.equal(broken.code, \"V3_NICHE_REPORT_UNREADABLE\")");
   });
 
   await scenario("K files: both actions sit behind the same session guard as actions.ts; the new modules start no process and fetch nothing", () => {
@@ -206,7 +206,7 @@ async function main() {
     for (const f of ["src/lib/v3/research/NicheView.ts", "src/lib/ayas/AyasNicheOrder.ts", "app/brain/nicheActions.ts", "app/brain/brainSession.ts", "src/components/brain/NicheReportPanel.tsx"]) {
       assert.ok(!/child_process|\bfetch\(|util\/Proc/.test(text(f)), `${f}: no process, no network`);
     }
-    assert.ok(existsSync(path.join(repo, "src/components/brain/NicheReportPanel.tsx")));
+    assert.ok(existsSync(path.join(repo, "src/components/brain/NicheReportPanel.tsx")), "assert.ok(existsSync(path.join(repo, \"src/components/brain/NicheReportPanel.tsx\")))");
     const brain = text("src/components/brain/BrainConsoleView.tsx");
     assert.match(brain, /case "production":\s*\n\s*return <><NicheReportPanel \/><AyasAtolyePanel/, "the card sits above the Atölye panel");
     assert.ok(!/NicheReportPanel/.test(text("src/components/homepage/AyasHomepage.tsx")), "nothing new on the homepage");
