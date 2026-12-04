@@ -105,16 +105,16 @@ async function main(): Promise<void> {
 
   await scenario("two recipes that tie are asked, with the runner-up", () => {
     const s = secKategori("Cold War battle", undefined, undefined, root);
-    assert.equal(s.ask, true);
+    assert.equal(s.ask, true, "assert.equal(s.ask, true)");
     assert(s.guven < KATEGORI_GUVEN_ESIGI);
-    assert.deepEqual([s.onerilenKategori, s.runnerUp].sort(), ["siyaset", "tarih-savas"]);
+    assert.deepEqual([s.onerilenKategori, s.runnerUp].sort(), ["siyaset", "tarih-savas"], "assert.deepEqual([s.onerilenKategori, s.runnerUp].sort(), [\"siyaset\", \"tarih-savas\"])");
   });
 
   await scenario("research text decides only when the topic's own words say nothing", () => {
     const research = "Battle of Lake Trasimene\nHannibal's army ambushed the Roman army; the battle ended the siege plans.";
-    assert.equal(secKategori("Hannibal in 217 BC", undefined, undefined, root).kategori, CATEGORY_UNKNOWN);
+    assert.equal(secKategori("Hannibal in 217 BC", undefined, undefined, root).kategori, CATEGORY_UNKNOWN, "assert.equal(secKategori(\"Hannibal in 217 BC\", undefined, undefined, root).kategori, CATEGORY_UNKNOWN)");
     const withResearch = secKategori("Hannibal in 217 BC", undefined, undefined, root, research);
-    assert.equal(withResearch.kategori, "tarih-savas");
+    assert.equal(withResearch.kategori, "tarih-savas", "assert.equal(withResearch.kategori, \"tarih-savas\")");
     assert(!withResearch.ask, `araştırmayla güven ${withResearch.guven}`);
     const eiffel = secKategori("Eiffel Tower sale", undefined, undefined, root, `${research} ${research} war war war army battle siege`);
     assert.equal(eiffel.kategori, "tarih-olay", "konunun kendi kelimeleri varken araştırma karar vermez");
@@ -123,7 +123,7 @@ async function main(): Promise<void> {
   await scenario("a wrong --kategori is refused with the valid list, a right one is taken (guven 1)", () => {
     assert.throws(() => secKategori("herhangi bir konu", undefined, "ekonmi", root), /V3_CATEGORY_UNKNOWN.*ekonomi/);
     assert.throws(() => secKategori("herhangi bir konu", undefined, "belirsiz", root), /V3_CATEGORY_UNKNOWN/);
-    assert.equal(secKategori("herhangi bir konu", undefined, "ekonomi", root).guven, 1);
+    assert.equal(secKategori("herhangi bir konu", undefined, "ekonomi", root).guven, 1, "assert.equal(secKategori(\"herhangi bir konu\", undefined, \"ekonomi\", root).guven, 1)");
   });
 
   await scenario("kategoriListesi leaves out the schema file and every recipe loads with English hints", () => {
@@ -158,14 +158,14 @@ async function main(): Promise<void> {
     for (const topic of ["Eiffel Tower sale", "The Battle of Cannae", "Apollo 13", "Tulip mania", "Hanging Gardens of Babylon", "Executive Order 9066", "Chernobyl", "Stalingrad savaşı", "Berlin Wall"]) {
       assert.equal(adRisk(topic, undefined, root).level, "safe", topic);
     }
-    assert.equal(adGate("Eiffel Tower sale", undefined, root).level, "safe");
+    assert.equal(adGate("Eiffel Tower sale", undefined, root).level, "safe", "assert.equal(adGate(\"Eiffel Tower sale\", undefined, root).level, \"safe\")");
   });
 
   await scenario("monetization gate: graphic tragedy is limited; research text can raise to limited but never refuse", () => {
-    assert.equal(adRisk("Glencoe massacre", undefined, root).level, "limited");
-    assert.equal(adRisk("Glencoe 1692", "The massacre of Glencoe", root).level, "limited");
+    assert.equal(adRisk("Glencoe massacre", undefined, root).level, "limited", "assert.equal(adRisk(\"Glencoe massacre\", undefined, root).level, \"limited\")");
+    assert.equal(adRisk("Glencoe 1692", "The massacre of Glencoe", root).level, "limited", "assert.equal(adRisk(\"Glencoe 1692\", \"The massacre of Glencoe\", root).level, \"limited\")");
     const fromResearch = adRisk("Charles I", "He faced execution in 1649 after the trial.", root);
-    assert.equal(fromResearch.level, "limited");
+    assert.equal(fromResearch.level, "limited", "assert.equal(fromResearch.level, \"limited\")");
     assert.throws(() => adGate("Execution of Charles I", undefined, root), AdRiskRefused);
   });
 
@@ -173,8 +173,8 @@ async function main(): Promise<void> {
     const work = tempRoot();
     await assert.rejects(placeOrder(work, { konu: "Ukraine war", donem: "2022", kaynak: "owner", contentRoot: root }), (e: unknown) => {
       assert(e instanceof AdRiskRefused);
-      assert.equal(e.code, "V3_ORDER_AD_RISK");
-      assert.equal(e.suggestions.length, 2);
+      assert.equal(e.code, "V3_ORDER_AD_RISK", "assert.equal(e.code, \"V3_ORDER_AD_RISK\")");
+      assert.equal(e.suggestions.length, 2, "assert.equal(e.suggestions.length, 2)");
       assert.notEqual(e.suggestions[0], e.suggestions[1]);
       for (const s of e.suggestions) assert.equal(adRisk(s, undefined, root).level, "safe", s);
       assert.match(e.ownerText, /açmadım/);
@@ -186,44 +186,44 @@ async function main(): Promise<void> {
   await scenario("AYAS: the refusal reply states the reason and suggestions and places nothing; Eiffel states its category", async () => {
     const work = tempRoot();
     const refused = detectAyasVideoIntent("Ukrayna savaşı hakkında video yap");
-    assert.equal(refused?.kind, "order");
+    assert.equal(refused?.kind, "order", "assert.equal(refused?.kind, \"order\")");
     const reply = await answerAyasVideoIntent(refused!, work);
     assert.match(reply, /açmadım/);
     assert.match(reply, /örneğin/);
-    assert.equal((await listOrders(work)).length, 0);
+    assert.equal((await listOrders(work)).length, 0, "assert.equal((await listOrders(work)).length, 0)");
 
     const eiffel = await answerAyasVideoIntent(detectAyasVideoIntent("Eiffel Tower sale hakkında video yap")!, work);
     assert.match(eiffel, /Siparişi aldım/);
     assert.match(eiffel, /Kategori tahminim: tarih-olay/);
     const unsure = await answerAyasVideoIntent(detectAyasVideoIntent("Hannibal in 217 BC hakkında video yap")!, work);
     assert.match(unsure, /emin değilim/);
-    assert.equal((await listOrders(work)).length, 2);
+    assert.equal((await listOrders(work)).length, 2, "assert.equal((await listOrders(work)).length, 2)");
   });
 
   await scenario("an order takes a valid --kategori into the production command, refuses an unknown one, and keeps the guess otherwise", async () => {
     const work = tempRoot();
     const given = await placeOrder(work, { konu: "Tulip mania", donem: "1637", category: "ekonomi", contentRoot: root });
-    assert.equal(given.category, "ekonomi");
-    assert.equal(given.categoryGuess, undefined);
+    assert.equal(given.category, "ekonomi", "assert.equal(given.category, \"ekonomi\")");
+    assert.equal(given.categoryGuess, undefined, "assert.equal(given.categoryGuess, undefined)");
     const args = productionCommand(paths.repoRoot, given, "out", "ollama").args;
-    assert.equal(args[args.indexOf("--kategori") + 1], "ekonomi");
+    assert.equal(args[args.indexOf("--kategori") + 1], "ekonomi", "assert.equal(args[args.indexOf(\"--kategori\") + 1], \"ekonomi\")");
     await assert.rejects(placeOrder(work, { konu: "Tulip mania again", donem: "1637", category: "ekonmi", contentRoot: root }), /V3_CATEGORY_UNKNOWN/);
     const guessed = await placeOrder(work, { konu: "Great Depression", donem: "1929", contentRoot: root });
-    assert.equal(guessed.category, undefined);
-    assert.equal(guessed.categoryGuess?.category, "ekonomi");
+    assert.equal(guessed.category, undefined, "assert.equal(guessed.category, undefined)");
+    assert.equal(guessed.categoryGuess?.category, "ekonomi", "assert.equal(guessed.categoryGuess?.category, \"ekonomi\")");
     assert(!productionCommand(paths.repoRoot, guessed, "out", "ollama").args.includes("--kategori"));
   });
 
   await scenario("a low-confidence order waits with the question, and continues with the owner's category after the answer", async () => {
     const work = tempRoot();
     const order = await placeOrder(work, { konu: "Hannibal in 217 BC", donem: "217 BC", contentRoot: root });
-    assert.equal(order.categoryGuess?.ask, true);
+    assert.equal(order.categoryGuess?.ask, true, "assert.equal(order.categoryGuess?.ask, true)");
     // What the production leaves behind when it stops before the script step (scripts/atolye-v3.ts).
     order.durum = "calisiyor";
     waitForCategory(order, { status: "unknown", kategori: CATEGORY_UNKNOWN, guven: 0, gerekce: "hiçbir tarifle eşleşmedi", onerilen: "tarih-savas", runnerUp: "siyaset" });
-    assert.equal(order.durum, "category-pending");
-    assert.equal(order.categoryQuestion?.suggested, "tarih-savas");
-    assert.equal(order.categoryQuestion?.runnerUp, "siyaset");
+    assert.equal(order.durum, "category-pending", "assert.equal(order.durum, \"category-pending\")");
+    assert.equal(order.categoryQuestion?.suggested, "tarih-savas", "assert.equal(order.categoryQuestion?.suggested, \"tarih-savas\")");
+    assert.equal(order.categoryQuestion?.runnerUp, "siyaset", "assert.equal(order.categoryQuestion?.runnerUp, \"siyaset\")");
     const said = orderProgress(order, "");
     assert.match(said, /kategori cevabı bekliyor/);
     assert.match(said, /Önerim: tarih-savas, ikinci aday: siyaset/);
@@ -231,9 +231,9 @@ async function main(): Promise<void> {
     assert.throws(() => answerCategory(order, "tarih-savaş", root), /V3_CATEGORY_UNKNOWN/);
     assert.equal(order.durum, "category-pending", "yanlış cevap siparişi serbest bırakmamalı");
     answerCategory(order, "tarih-savas", root);
-    assert.equal(order.durum, "bekliyor");
-    assert.equal(order.category, "tarih-savas");
-    assert.equal(order.categoryQuestion, undefined);
+    assert.equal(order.durum, "bekliyor", "assert.equal(order.durum, \"bekliyor\")");
+    assert.equal(order.category, "tarih-savas", "assert.equal(order.category, \"tarih-savas\")");
+    assert.equal(order.categoryQuestion, undefined, "assert.equal(order.categoryQuestion, undefined)");
     assert(productionCommand(paths.repoRoot, order, "out", "ollama").args.includes("tarih-savas"));
     order.durum = "calisiyor";
     assert.throws(() => answerCategory(order, "tarih-savas", root), /V3_ORDER_CATEGORY_LOCKED/);
@@ -253,8 +253,8 @@ async function main(): Promise<void> {
     const r = run("scripts/atolye-v3.ts", "uret", "--konu", "Hannibal in 217 BC", "--donem", "217 BC", "--sure", "60sn", "--cikti", out);
     assert.equal(r.status, EXIT_CATEGORY_PENDING, `çıkış ${r.status}: ${r.stderr.slice(0, 300)}`);
     const resolution = JSON.parse(readFileSync(path.join(out, "kategori-cozumu.json"), "utf8")) as { status: string; kategori: string };
-    assert.equal(resolution.status, "unknown");
-    assert.equal(resolution.kategori, CATEGORY_UNKNOWN);
+    assert.equal(resolution.status, "unknown", "assert.equal(resolution.status, \"unknown\")");
+    assert.equal(resolution.kategori, CATEGORY_UNKNOWN, "assert.equal(resolution.kategori, CATEGORY_UNKNOWN)");
     assert(!existsSync(path.join(out, "episode.json")), "senaryo yazıldı");
     assert.match(r.stdout, /CATEGORY_PENDING/);
   });
@@ -263,10 +263,10 @@ async function main(): Promise<void> {
     const out = path.join(work, "yasak");
     mkdirSync(out, { recursive: true });
     const a = run("scripts/atolye-v3.ts", "uret", "--konu", "Ukraine war", "--donem", "2022", "--sure", "60sn", "--cikti", out);
-    assert.equal(a.status, 1);
+    assert.equal(a.status, 1, "assert.equal(a.status, 1)");
     assert.match(a.stderr, /V3_ORDER_AD_RISK/);
     const b = run("scripts/atolye-v3.ts", "uret", "--konu", "Tulip mania", "--donem", "1637", "--kategori", "ekonmi", "--sure", "60sn", "--cikti", out);
-    assert.equal(b.status, 1);
+    assert.equal(b.status, 1, "assert.equal(b.status, 1)");
   });
 
   await scenario("yapim.ts: the queue runner parks the order in category-pending, the category command releases it", async () => {
@@ -280,18 +280,18 @@ async function main(): Promise<void> {
     assert.equal(queue.status, 0, queue.stderr);
     let order: ProductionOrder = (await listOrders(work))[0]!.order;
     assert.equal(order.durum, "category-pending", `${order.durum}: ${order.ozet}`);
-    assert.equal(order.categoryQuestion?.confidence, 0);
+    assert.equal(order.categoryQuestion?.confidence, 0, "assert.equal(order.categoryQuestion?.confidence, 0)");
 
     const wrong = run("scripts/v3/yapim.ts", "category", order.id, "ekonmi");
-    assert.equal(wrong.status, 1);
+    assert.equal(wrong.status, 1, "assert.equal(wrong.status, 1)");
     assert.match(wrong.stderr, /V3_CATEGORY_UNKNOWN/);
     const answered = run("scripts/v3/yapim.ts", "category", order.id, "tarih-savas");
     assert.equal(answered.status, 0, answered.stderr);
     order = (await listOrders(work))[0]!.order;
-    assert.deepEqual([order.durum, order.category], ["bekliyor", "tarih-savas"]);
+    assert.deepEqual([order.durum, order.category], ["bekliyor", "tarih-savas"], "assert.deepEqual([order.durum, order.category], [\"bekliyor\", \"tarih-savas\"])");
 
     const refused = run("scripts/v3/yapim.ts", "siparis", "--konu", "Execution of Charles I", "--donem", "1649");
-    assert.equal(refused.status, 1);
+    assert.equal(refused.status, 1, "assert.equal(refused.status, 1)");
     assert.match(refused.stderr, /V3_ORDER_AD_RISK/);
     assert.equal(readdirSync(path.join(work, "_kutuphane", "siparisler")).filter((n) => n.endsWith(".json")).length, 1, "yasak sipariş dosyası yazıldı");
   });

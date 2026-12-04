@@ -88,6 +88,9 @@ import { channelGoalNote, loadChannelGoals, openingChecks, openingPlanCheck, sce
 import { applyOpeningFixes, openingFixes, openingFixLine, studioMade } from "../src/lib/v3/council/OpeningRetouch";
 import { applyShowFixes, planShowTold, showFixLine } from "../src/lib/v3/council/ShowTold";
 import { reviewScriptData } from "../src/lib/v3/council/ScriptDataCheck";
+import { applyLayoutFixes, layoutFixLine, planLayoutFixes } from "../src/lib/v3/council/LayoutRepair";
+import { applyPictureWiden, type PictureMiss, planPictureWiden, widenFixLine } from "../src/lib/v3/council/PictureWiden";
+import { applySoundFix, planSoundFixes, readSoundState, retakeKey, SOUND_STATE_FILE, soundFixLine, type SoundState } from "../src/lib/v3/council/SoundRepair";
 import { DESCRIPTION_MAX_BYTES, fitDescriptionReport, REQUIRED_CREDIT } from "../src/lib/v3/publish/YoutubeUpload";
 import { PREVIEW_SCALE } from "../src/lib/v3/render/RemotionRunner";
 import { checkFacts, dialogueSceneRatio, ScriptError, writeScript } from "../src/lib/v3/script/ScriptEngine";
@@ -1128,6 +1131,9 @@ async function main() {
     await writeJson(f("episode.json"), episode);
   }
 
+  // What earlier retouch rounds asked of the sound steps: lines voiced again, a deeper cut of the beds, a loudness target (SoundRepair).
+  const soundState: SoundState | undefined = existsSync(f(SOUND_STATE_FILE)) ? readSoundState(await readJson<unknown>(f(SOUND_STATE_FILE)).catch((e: Error) => (log(`  ${SOUND_STATE_FILE} okunamadı (${e.message.slice(0, 100)}); ses adımları kendi ayarıyla çalışıyor`), undefined))) : undefined;
+
   // 3) Ses
   // The engine of each line goes into the credits (older ses.json files have none).
   type Voiced = { file: string; duration: number; voice: string; provider?: TtsProviderId };
@@ -1140,6 +1146,9 @@ async function main() {
       const narrator = arg("--anlatici") ?? (dil === "en" ? "en-anlatici" : "anlatici");
       if (!known.has(narrator)) throw new Error(`--anlatici: bu dilde böyle bir ses yok: ${narrator}`);
       const voices = assignVoices(episode, known, dil, narrator);
+      // The lines a retouch round asked to have voiced again with a new take (SoundRepair; a tick or a stuck stretch stayed in the old one).
+      const retakes = soundState?.tekrar ?? {};
+      for (const [key, n] of Object.entries(retakes)) log(`  ses: ${key} satırı ${n}. yeni kayıtla seslendiriliyor (rötuş)`);
       const voiceAll = async (): Promise<Voiced[][]> => {
         const out: Voiced[][] = [];
         for (const scene of episode.sahneler) {
@@ -1147,7 +1156,8 @@ async function main() {
           for (const [li, line] of scene.satirlar.entries()) {
             const voice = voices.get(line.karakter) ?? narrator;
             try {
-              const r = await tts.synthesize({ text: line.metin, voiceId: voice, emotion: line.duygu, language: dil });
+              const take = retakes[retakeKey(scene.id, li)] ?? 0;
+              const r = await tts.synthesize({ text: line.metin, voiceId: voice, emotion: line.duygu, language: dil, ...(take > 0 ? { retake: take } : {}) });
               lines.push({ file: r.file, duration: r.duration, voice, provider: r.provider });
             } catch (e) {
               throw new Error(`sahne ${scene.id} satır ${li} (${line.karakter}, ses ${voice}): ${(e as Error).message}`);
@@ -1317,7 +1327,7 @@ async function main() {
   }
 
   // 7) Miks
-  type MixMeta = { integratedLufs: number; truePeakDb: number; credits: readonly string[]; sesTasarimi?: boolean; savas?: unknown; efekt?: readonly { dosya?: string }[]; tik?: MixDeclick; borazan?: readonly MixHorn[] };
+  type MixMeta = { integratedLufs: number; truePeakDb: number; credits: readonly string[]; sesTasarimi?: boolean; savas?: unknown; efekt?: readonly { dosya?: string }[]; tik?: MixDeclick; borazan?: readonly MixHorn[]; balans?: VoiceOverBed; bedTrim?: { db: number; once: number; sonra: number } };
   let mix: MixMeta;
   if (need("miks", "miks.json")) {
     mix = await step("miks", async () => {
@@ -1375,7 +1385,8 @@ async function main() {
       const battle = arms ? await renderBattleBed(paths, sfxDir, windows, timeline.duration, episode.id, path.join(paths.asciiTemp, "savas-yatagi.wav"), arms) : undefined;
       if (battle) log(`  savaş sesi (${battle.arms}): ${battle.windows.length} pencere, ${battle.windows.reduce((a, w) => a + w.end - w.start, 0).toFixed(0)} sn, ${Object.entries(battle.counts).map(([k, n]) => `${n} ${k}`).join(", ")}`);
       else if (windows.length) council.find({ beyin: "ses", onem: "uyari", baslik: "savaş sesi yok", ayrinti: `kütüphanede ${arms} çağının silah kaydı yok — scripts/v3/sfx-savas.ts ve scripts/v3/sfx-barut.ts çalıştırılmalı`, tur: "veri", yer: "miks" });
-      const r = await renderMix(paths, { duration: timeline.duration, dialogue: timeline.lines.map((l) => ({ file: l.file, start: l.start })), music, sfx, ambience, ...(battle ? { battle: battle.file } : {}) }, f("miks.wav"));
+      const r = await renderMix(paths, { duration: timeline.duration, dialogue: timeline.lines.map((l) => ({ file: l.file, start: l.start })), music, sfx, ambience, ...(battle ? { battle: battle.file } : {}), ...(soundState?.kisDb !== undefined ? { bedTrimFloorDb: soundState.kisDb } : {}), ...(soundState?.hedefLufs !== undefined ? { targetLufs: soundState.hedefLufs } : {}) }, f("miks.wav"));
+      if (soundState?.kisDb !== undefined || soundState?.hedefLufs !== undefined) log(`  miks: rötuş ayarı${soundState.kisDb !== undefined ? ` — fon en az ${soundState.kisDb} dB kısılır` : ""}${soundState.hedefLufs !== undefined ? ` — hedef ${soundState.hedefLufs} LUFS` : ""}`);
       if (battle) await fs.rm(battle.file, { force: true });
       for (const c of r.cleanup) log(`  ses temizliği: ${c.kaynak} — ${c.once} sabit tiz çizgi → ${c.sonra}`);
       if (r.declick.once) log(`  ses tıkırtısı: ${r.declick.satir} satırda ${r.declick.once} tık → ${r.declick.sonra}`);
@@ -1797,7 +1808,31 @@ async function main() {
     // The told-but-unshown narrator lines (worst first) and the contradicting cards: the retouch round puts a period picture or a
     // one-word card on the line and takes the card off (ShowTold; owner, 4 Dec 2026: the brains that see a fault fix it).
     const showFixList = [...scriptData.fixes, ...planShowTold(episode, [...unshown].sort((a, b) => a.score - b.score).flatMap((u) => { const l = timeline.lines.find((x) => u.t >= x.start && u.t <= x.end); return l ? [{ sceneIndex: l.sceneIndex, lineIndex: l.lineIndex }] : []; }), { short: shorts })];
-    let nextRound = process.argv.includes("--rotus-yok") || !improved ? undefined : planRetouch({ round: rotusTuru, ...scored, plateau, acilis: openingFixList, gosterme: showFixList });
+    // Text over text: each overlap's two boxes are mapped back to the cards that drew them; the later one moves a line on or goes
+    // (LayoutRepair). An overlap no data element explains stays a reported fault.
+    const layoutPlan = planLayoutFixes(episode, layoutFaultList, timeline);
+    for (const o of layoutPlan.acik) log(`  yerleşim: ${o.from.toFixed(1)}–${o.to.toFixed(1)} sn üst üste yazı veriyle düzeltilemedi — ${o.neden}`);
+    // Period pictures the search did not find (or only a painted stand-in): searched again with broader words (PictureWiden).
+    const pictureMisses: PictureMiss[] = visuals.flatMap((v, si) => {
+      const sc = episode.sahneler[si]!;
+      const moments = (sc.gorseller ?? []).filter((g) => { const got = v.gorseller?.find((x) => x.satir === g.satir); return !got || got.tasarim; }).map((g) => ({ sahne: sc.id, satir: g.satir }));
+      return [...(v.donemGorseli === "bulunamadi" || v.donemGorseli === "tasarlandi" ? [{ sahne: sc.id }] : []), ...moments];
+    });
+    const widenList = planPictureWiden(episode, pictureMisses);
+    // Sound: the findings with a deterministic fix — a tick or a stuck stretch left in a voiced line, the narrator not clear over the beds,
+    // a mix off the loudness target — become lines to voice again, a deeper bed cut or a moved target (SoundRepair).
+    const soundPlan = planSoundFixes({
+      ...(Number.isFinite(loud.integratedLufs) && Number.isFinite(loud.truePeakDb) ? { seviye: { lufs: loud.integratedLufs, truePeakDb: loud.truePeakDb } } : {}),
+      ...(mix.balans ? { balans: mix.balans } : {}),
+      ...(mix.bedTrim ? { bedTrimDb: mix.bedTrim.db } : {}),
+      ...(mix.tik?.kalan ? { tikKalan: mix.tik.kalan } : {}),
+      bozuk: broken,
+      satirlar: timeline.lines.map((l) => ({ sceneIndex: l.sceneIndex, lineIndex: l.lineIndex, start: l.start, end: l.end })),
+      sahneIdleri: episode.sahneler.map((s) => s.id),
+      ...(soundState ? { durum: soundState } : {}),
+    });
+    for (const a of soundPlan.acik) log(`  ses: otomatik düzeltilemedi — ${a}`);
+    let nextRound = process.argv.includes("--rotus-yok") || !improved ? undefined : planRetouch({ round: rotusTuru, ...scored, plateau, acilis: openingFixList, gosterme: showFixList, yerlesim: layoutPlan.fixes, genisletme: widenList, ...(soundPlan.fix ? { ses: soundPlan.fix } : {}) });
     // AYAS's fixes ride in the same round as the likeness and set retouch, from the earlier of their steps.
     if (canRevise && improved && session?.karar?.duzeltmeler.length) nextRound = withDirector(nextRound, rotusTuru, session.karar);
     if (nextRound) {
@@ -1952,6 +1987,36 @@ async function main() {
         }
       }
       log(`Anlatılanı gösterme: ${retouchPlan.gosterme.map(showFixLine).join(" · ")}`);
+    }
+    // Cards moved a line on or dropped so two texts never share a frame (LayoutRepair): the same way into both scripts, after the fixes above.
+    if (retouchPlan.yerlesim?.length) {
+      for (const name of ["episode.json", "episode-siparisli.json"]) {
+        if (!existsSync(f(name))) continue;
+        try {
+          await writeJson(f(name), assertEpisode(applyLayoutFixes(assertEpisode(await readJson<unknown>(f(name))), retouchPlan.yerlesim)));
+        } catch (e) {
+          log(`  yerleşim düzeltmeleri ${name} dosyasına işlenemedi: ${(e as Error).message.slice(0, 160)}`);
+        }
+      }
+      log(`Üst üste yazı: ${retouchPlan.yerlesim.map(layoutFixLine).join(" · ")}`);
+    }
+    // The widened picture searches (PictureWiden): the same way into both scripts; "gorsel" then searches with the broader words.
+    if (retouchPlan.genisletme?.length) {
+      for (const name of ["episode.json", "episode-siparisli.json"]) {
+        if (!existsSync(f(name))) continue;
+        try {
+          await writeJson(f(name), assertEpisode(applyPictureWiden(assertEpisode(await readJson<unknown>(f(name))), retouchPlan.genisletme)));
+        } catch (e) {
+          log(`  genişletilmiş aramalar ${name} dosyasına işlenemedi: ${(e as Error).message.slice(0, 160)}`);
+        }
+      }
+      log(`Dönem görseli araması genişletildi: ${retouchPlan.genisletme.map(widenFixLine).join(" · ")}`);
+    }
+    // The sound fix (SoundRepair): kept in ses-rotus.json, which the "ses" step (lines voiced again) and the "miks" step (bed cut, loudness target) read.
+    if (retouchPlan.ses) {
+      const next = applySoundFix(soundState, retouchPlan.ses);
+      await writeJson(f(SOUND_STATE_FILE), next);
+      log(`Ses düzeltmesi: ${soundFixLine(retouchPlan.ses)}`);
     }
     const keep = process.argv.slice(2).filter((a, i, all) => !["--from-step", "--rotus-turu"].includes(a) && !["--from-step", "--rotus-turu"].includes(all[i - 1] ?? ""));
     const args = [...process.execArgv, process.argv[1]!, ...keep, ...(keep.includes("--cikti") ? [] : ["--cikti", work]), "--from-step", retouchPlan.adim, "--rotus-turu", String(retouchPlan.tur)];

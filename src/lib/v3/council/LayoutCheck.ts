@@ -17,12 +17,23 @@ export interface LayoutFile {
   readonly kareler: readonly V3LayoutFrame[];
 }
 
+/** A measured box named by what the probe wrote: its kind and its `ad` (the text or the data-ad name). */
+export interface LayoutBoxRef {
+  readonly tur: V3LayoutKind;
+  readonly ad: string;
+}
+
 export interface LayoutFault {
   readonly tur: "kenar" | "ustuste";
   /** Seconds. */
   readonly from: number;
   readonly to: number;
   readonly ayrinti: string;
+  /**
+   * The two boxes of an `ustuste` fault, by kind and name, so the retouch round can find the episode elements that drew
+   * them (LayoutRepair; owner, 4 Dec 2026: the brains that see a fault fix it). Absent on an edge fault.
+   */
+  readonly kutular?: readonly [LayoutBoxRef, LayoutBoxRef];
 }
 
 /** The hook of a video: the first seconds a viewer decides in. */
@@ -89,9 +100,9 @@ export function overlapShare(a: V3LayoutBox, b: V3LayoutBox): number {
  * MIN_PROBES probes in a row. `skip(frame)`: frames not judged (a shot's transition, a period picture over the set).
  */
 export function layoutFaults(file: LayoutFile, skip?: (frame: number) => boolean): LayoutFault[] {
-  const seen = new Map<string, { frames: number[]; ayrinti: string; tur: LayoutFault["tur"] }>();
-  const note = (key: string, frame: number, tur: LayoutFault["tur"], ayrinti: string) => {
-    const s = seen.get(key) ?? { frames: [], ayrinti, tur };
+  const seen = new Map<string, { frames: number[]; ayrinti: string; tur: LayoutFault["tur"]; kutular?: LayoutFault["kutular"] }>();
+  const note = (key: string, frame: number, tur: LayoutFault["tur"], ayrinti: string, kutular?: LayoutFault["kutular"]) => {
+    const s = seen.get(key) ?? { frames: [], ayrinti, tur, ...(kutular ? { kutular } : {}) };
     s.frames.push(frame);
     s.ayrinti = ayrinti;
     seen.set(key, s);
@@ -110,7 +121,7 @@ export function layoutFaults(file: LayoutFile, skip?: (frame: number) => boolean
       for (let j = i + 1; j < boxes.length; j++) {
         const [a, b] = [boxes[i]!, boxes[j]!].sort((x, y) => `${x.tur}${x.ad}`.localeCompare(`${y.tur}${y.ad}`)) as [V3LayoutBox, V3LayoutBox];
         const share = overlapShare(a, b);
-        if (share >= OVERLAP_SHARE) note(`ustuste|${a.tur}|${a.ad}|${b.tur}|${b.ad}`, f.kare, "ustuste", `${named(a)} ile ${named(b)} üst üste (küçüğünün %${Math.round(share * 100)}'i)`);
+        if (share >= OVERLAP_SHARE) note(`ustuste|${a.tur}|${a.ad}|${b.tur}|${b.ad}`, f.kare, "ustuste", `${named(a)} ile ${named(b)} üst üste (küçüğünün %${Math.round(share * 100)}'i)`, [{ tur: a.tur, ad: a.ad }, { tur: b.tur, ad: b.ad }]);
       }
     }
   }
@@ -119,7 +130,7 @@ export function layoutFaults(file: LayoutFile, skip?: (frame: number) => boolean
     // Runs of probes in a row (a skipped or clean probe ends a run).
     let run: number[] = [];
     const close = () => {
-      if (run.length >= MIN_PROBES) faults.push({ tur: s.tur, from: run[0]! / file.fps, to: (run[run.length - 1]! + file.every) / file.fps, ayrinti: s.ayrinti });
+      if (run.length >= MIN_PROBES) faults.push({ tur: s.tur, from: run[0]! / file.fps, to: (run[run.length - 1]! + file.every) / file.fps, ayrinti: s.ayrinti, ...(s.kutular ? { kutular: s.kutular } : {}) });
       run = [];
     };
     for (const fr of s.frames) {
