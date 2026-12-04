@@ -126,7 +126,7 @@ scenario("units: lengths convert to metres, other units must match, the log scal
 scenario("the writer prompt describes chart, scale and orbit only for the categories that list them; war and no-recipe prompts carry none", () => {
   const brief = (kategori: string | undefined, dil: "en" | "tr", sure = 60): ScriptBrief => ({ konu: "Test topic", donem: "1929", ton: "mizahi", dil, hedefSureSn: sure, ...(kategori ? { kategori, kategoriTarifi: loadRecipe(contentRoot, kategori) } : {}) });
   const has = (text: string, kind: string) => text.includes(`{"tur": "${kind}"`);
-  const expected: Record<string, string[]> = { ekonomi: ["chart"], bilim: ["scale"], uzay: ["scale", "orbit"], siyaset: ["chart"], "tarih-olay": [] };
+  const expected: Record<string, string[]> = { ekonomi: ["chart"], bilim: ["scale"], icatlar: ["chart", "scale"], uzay: ["scale", "orbit"], siyaset: ["chart"], "tarih-olay": [] };
   for (const [id, kinds] of Object.entries(expected))
     for (const dil of ["en", "tr"] as const) {
       const prompt = writingPrompt(brief(id, dil), []);
@@ -149,8 +149,9 @@ scenario("recipes list the new kinds where the plan wants them and validate; the
   assert.ok(kartlar("bilim").includes("scale"));
   assert.ok(kartlar("uzay").includes("scale") && kartlar("uzay").includes("orbit"));
   assert.ok(kartlar("siyaset").includes("chart"));
+  assert.ok(kartlar("icatlar").includes("chart") && kartlar("icatlar").includes("scale"));
   assert.deepEqual(kartlar("tarih-savas"), ["guc", "sayac"]);
-  for (const id of ["ekonomi", "bilim", "uzay", "siyaset", "tarih-savas", "tarih-olay"]) assert.deepEqual(validateRecipe(JSON.parse(readFileSync(join(contentRoot, "kategoriler", `${id}.json`), "utf8")), id), [], id);
+  for (const id of ["ekonomi", "bilim", "uzay", "siyaset", "tarih-savas", "tarih-olay", "icatlar"]) assert.deepEqual(validateRecipe(JSON.parse(readFileSync(join(contentRoot, "kategoriler", `${id}.json`), "utf8")), id), [], id);
   const faults = validateRecipe({ ...JSON.parse(readFileSync(join(contentRoot, "kategoriler", "ekonomi.json"), "utf8")), kartlar: ["sayac", "grafik"] }, "ekonomi").join(" | ");
   assert.match(faults, /kartlar token "grafik"/, "the old planned names are gone");
 });

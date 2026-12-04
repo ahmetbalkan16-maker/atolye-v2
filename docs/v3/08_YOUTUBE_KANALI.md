@@ -97,15 +97,16 @@ bu riski düşürür; tempoyu kaliteden önce artırma.
 
 ## Çok kategorili kanal — Studio'ya girilecekler (3 Aralık 2026)
 
-Kanal artık altı kategoride video yapıyor (savaş tarihi, tarihî olaylar, ekonomi, siyaset, bilim, uzay). Aşağıdakiler
+Kanal artık yedi kategoride video yapıyor (savaş tarihi, tarihî olaylar, ekonomi, siyaset, bilim, uzay, icatlar —
+icatlar 4 Aralık 2026'da eklendi). Aşağıdakiler
 **Studio'da elle** girilir (YouTube API bağlantısı yalnız yükleme + okuma; kanal ayarlarını değiştirme izni yok). Yukarıdaki
 2 Kasım tablosundaki açıklama taslağı ve anahtar kelimeler **bunlarla değişti**.
 
 **Kanal açıklaması** (Studio → Özelleştirme → Temel bilgiler → Açıklama):
 
 > Crowns & Doodles turns the big stories of the world into hand-drawn animated documentaries. Emperors and battles,
-> famous heists and hoaxes, market crashes and money manias, revolutions and cold-war standoffs, the discoveries that
-> changed science and the race to space — all told by our own stick-figure cast, with real maps, archive pictures and
+> famous heists and hoaxes, market crashes and money manias, revolutions and cold-war standoffs, the discoveries and inventions that
+> changed science and daily life, and the race to space — all told by our own stick-figure cast, with real maps, archive pictures and
 > sources for every fact.
 >
 > New Shorts every Tuesday, Thursday and Saturday, and a longer documentary every week.
@@ -116,7 +117,7 @@ Kanal artık altı kategoride video yapıyor (savaş tarihi, tarihî olaylar, ek
 
 **Kanal anahtar kelimeleri** (Studio → Ayarlar → Kanal → Anahtar kelimeler; virgülle):
 `animated documentary, animated history, history explained, stick figure animation, world history, military history,
-economic history, financial history, political history, cold war, history of science, space history, space race,
+economic history, financial history, political history, cold war, history of science, history of inventions, inventors, space history, space race,
 famous heists, history shorts, Crowns and Doodles`
 
 **Oynatma listeleri** (Studio → İçerik → Oynatma listeleri → Yeni; görünürlük Herkese açık; her video kategorisinin
@@ -130,6 +131,7 @@ listesine eklenir — AYAS paketi açıklamaya "Playlist:" satırını yazar):
 | siyaset | Power & Politics — Animated Political History | Revolutions, coups, treaties and standoffs: who wanted what, and how it played out. |
 | bilim | Discoveries — Animated History of Science | The experiments, accidents and rivalries behind the discoveries that changed our lives. |
 | uzay | Space Race & Beyond — Animated Space History | Rockets, missions and close calls on the road to the Moon and beyond. |
+| icatlar | Inventions That Changed the World — Animated History | How the printing press, the telephone, the light bulb and more came to be: the failed attempts, the rivals and the breakthrough. |
 
 **Kanal sayfası düzeni** (Studio → Özelleştirme → Düzen → Bölüm ekle): en üstte "Short videolar", sonra her oynatma listesi
 ayrı bir bölüm (önce en çok izlenen kategori). Abone olmayanlar için tanıtım videosu: en iyi performanslı Short.

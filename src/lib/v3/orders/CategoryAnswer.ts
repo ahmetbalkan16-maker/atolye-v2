@@ -16,6 +16,7 @@ export const CATEGORY_NAMES_TR: Readonly<Record<string, string>> = {
   siyaset: "Siyaset",
   bilim: "Bilim",
   uzay: "Uzay",
+  icatlar: "İcatlar",
 };
 
 export function categoryNameTr(id: string): string {

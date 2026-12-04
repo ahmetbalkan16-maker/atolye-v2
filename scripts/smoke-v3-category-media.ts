@@ -110,9 +110,9 @@ async function main() {
       assert.equal(sourceOrderOf(recipe("tarih-savas")), undefined, "war");
       assert.deepEqual(sourceOrderOf(recipe("uzay")), ["nasa", "general"], "space asks NASA first");
       assert.deepEqual(sourceOrderOf(recipe("bilim")), ["general", "nasa"], "science: the general search, then NASA");
-      for (const id of ["ekonomi", "siyaset", "tarih-olay"]) assert.deepEqual(sourceOrderOf(recipe(id)), ["general", "newspaper"], `${id}: newspapers after the general search`);
+      for (const id of ["ekonomi", "siyaset", "tarih-olay", "icatlar"]) assert.deepEqual(sourceOrderOf(recipe(id)), ["general", "newspaper"], `${id}: newspapers after the general search`);
       assert.deepEqual(prioritySourcesOf(recipe("uzay")), ["nasa"]);
-      for (const id of ["ekonomi", "siyaset", "tarih-olay", "bilim", "tarih-savas"]) assert.deepEqual(prioritySourcesOf(recipe(id)), [], `${id}: no source is asked first`);
+      for (const id of ["ekonomi", "siyaset", "tarih-olay", "bilim", "icatlar", "tarih-savas"]) assert.deepEqual(prioritySourcesOf(recipe(id)), [], `${id}: no source is asked first`);
       assert.deepEqual(prioritySourcesOf(undefined), []);
     });
 
@@ -193,7 +193,7 @@ async function main() {
     await scenario("F: referee asks for recognisability only when the recipe asks (and never for war)", () => {
       assert.equal(recognisabilityAsked(undefined), false);
       assert.equal(recognisabilityAsked(recipe("tarih-savas")), false, "war's taninirlik flag is not acted on");
-      for (const id of ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay"]) assert.equal(recognisabilityAsked(recipe(id)), true, id);
+      for (const id of ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay", "icatlar"]) assert.equal(recognisabilityAsked(recipe(id)), true, id);
       const plain = judgePrompt(scene(), cand, "arsiv");
       const asked = judgePrompt(scene({ taninirlik: true }), cand, "arsiv");
       assert.ok(!/recognisable at first glance/.test(plain), "unchanged without the flag");
@@ -242,9 +242,9 @@ async function main() {
       assert.equal(compositionCaption(ep, "calm", undefined), old);
       assert.equal(musicLeanOf(undefined), undefined);
       assert.equal(musicLeanOf(recipe("tarih-savas")), undefined, "war: 'savas' is no bed, nothing added");
-      const leans = ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay"].map((id) => musicLeanOf(recipe(id)));
+      const leans = ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay", "icatlar"].map((id) => musicLeanOf(recipe(id)));
       assert.ok(leans.every((l) => typeof l === "string" && l.length > 10), "every non-war recipe has a lean");
-      assert.equal(new Set(leans).size, 4, "one phrase per bed (siyaset and tarih-olay share the dramatic bed)");
+      assert.equal(new Set(leans).size, 4, "one phrase per bed (siyaset and tarih-olay share the dramatic bed, bilim and icatlar the historical one)");
       const leaned = compositionCaption(ep, "calm", musicLeanOf(recipe("uzay")));
       assert.notEqual(leaned, old);
       assert.match(leaned, /Category colour: spacious and awe-struck/);
@@ -285,7 +285,7 @@ async function main() {
       assert.equal(autoTransition(a, otherMood, t("siyaset")), "beyaz", "a mood change flashes white");
       assert.equal(autoTransition(a, otherPlace, t("siyaset")), "kes");
       // Every answer is on the recipe's list, for every category, every case.
-      for (const id of ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay"]) for (const sc of [sameMood, otherPlace, otherMood]) assert.ok(t(id).includes(autoTransition(a, sc, t(id))), `${id}`);
+      for (const id of ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay", "icatlar"]) for (const sc of [sameMood, otherPlace, otherMood]) assert.ok(t(id).includes(autoTransition(a, sc, t(id))), `${id}`);
       assert.equal(allowedTransition("kaydir", ["murekkep"]), "murekkep", "nothing near on the list: its first");
       assert.equal(allowedTransition("kaydir", undefined), "kaydir");
     });

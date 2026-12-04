@@ -1,17 +1,17 @@
 {
   "$schema": "../tarif.schema.json",
   "id": "bilim",
-  "tanim": "Bilim tarihi: keşif, icat, felaket. Sonuç görüntüsü + soru ile açılır.",
+  "tanim": "Bilim tarihi: keşif, deney, felaket (belirli bir icadın hikâyesi icatlar tarifine gider). Sonuç görüntüsü + soru ile açılır.",
   "ornekKonular": ["penisilin", "Çernobil", "çiçek aşısı"],
   "tanimaIpuclari": [
-    "bilim", "bilimsel", "keşif", "icat", "laboratuvar", "deney", "nükleer", "atom", "radyasyon", "aşı",
-    "antibiyotik", "salgın", "fizik", "kimya", "biyoloji", "tıp", "bilimsel devrim", "reaktör", "manhattan projesi"
+    "bilim", "bilimsel", "keşif", "laboratuvar", "deney", "nükleer", "atom", "radyasyon", "aşı",
+    "antibiyotik", "salgın", "fizik", "kimya", "biyoloji", "tıp", "bilimsel devrim", "reaktör", "manhattan projesi", "evrim", "yerçekimi", "görelilik"
   ],
   "keywordsEn": [
-    "science", "scientific", "discovery", "invention", "experiment", "laboratory", "nuclear", "atomic",
+    "science", "scientific", "discovery", "experiment", "laboratory", "nuclear", "atomic",
     "radiation", "vaccine", "vaccination", "antibiotic*", "epidemic", "pandemic", "physics", "chemistry",
     "biology", "medicine", "scientist*", "reactor", "genetic*", "chernobyl", "manhattan project",
-    "scientific revolution"
+    "scientific revolution", "evolution", "gravity", "dna", "relativity"
   ],
   "adRisk": {"default":"safe","caution":"Bilim ve icat tam reklam alır; grafik hastalık/yara görüntüsü ve sağlık yanlış bilgisi kaçınılır."},
   "acilis": {
@@ -102,7 +102,7 @@
   },
   "cardBackdrop": "notebook",
   "youtube": {
-    "tagHints": ["history of science","scientific discoveries","science history explained","famous experiments","animated science history","inventions that changed the world","discoveries that changed the world","science explained"],
+    "tagHints": ["history of science","scientific discoveries","science history explained","famous experiments","animated science history","scientific breakthroughs","discoveries that changed the world","science explained"],
     "hashtags": ["#HistoryOfScience","#Science"],
     "descriptionLine": "An animated documentary on the experiments, accidents and rivalries behind the discoveries that changed our lives.",
     "playlist": "Discoveries — Animated History of Science"

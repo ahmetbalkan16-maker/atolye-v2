@@ -25,15 +25,15 @@ function scenario(name: string, run: () => void): void {
 }
 
 const ids = recipeIds(contentRoot);
-const NON_WAR = ["tarih-olay", "ekonomi", "siyaset", "bilim", "uzay"] as const;
-const NO_MAP = ["ekonomi", "bilim", "uzay"] as const;
+const NON_WAR = ["tarih-olay", "ekonomi", "siyaset", "bilim", "uzay", "icatlar"] as const;
+const NO_MAP = ["ekonomi", "bilim", "uzay", "icatlar"] as const;
 const GEO = ["tarih-olay", "siyaset"] as const;
 const recipe = (id: string): KategoriTarifi => loadRecipe(contentRoot, id);
 const brief = (over: Partial<ScriptBrief> & Pick<ScriptBrief, "hedefSureSn" | "dil">): ScriptBrief => ({ konu: "Eiffel Tower sale", donem: "1925", ton: "mizahi", ...over });
 const withRecipe = (id: string, over: Partial<ScriptBrief> & Pick<ScriptBrief, "hedefSureSn" | "dil">): ScriptBrief => brief({ kategori: id, kategoriTarifi: recipe(id), ...over });
 
 scenario("every recipe validates: id equals the file name, tokens known, a non-war recipe has its English twin, humour dose and two structures", () => {
-  assert.deepEqual([...ids].sort(), ["bilim", "ekonomi", "siyaset", "tarih-olay", "tarih-savas", "uzay"]);
+  assert.deepEqual([...ids].sort(), ["bilim", "ekonomi", "icatlar", "siyaset", "tarih-olay", "tarih-savas", "uzay"]);
   for (const id of ids) assert.deepEqual(validateRecipe(JSON.parse(readFileSync(join(contentRoot, "kategoriler", `${id}.json`), "utf8")), id), [], id);
   assert.equal(loadRecipeIfAny(contentRoot, "tarif.schema"), undefined);
   assert.equal(loadRecipeIfAny(contentRoot, "no-such-category"), undefined);
@@ -191,7 +191,7 @@ scenario("each category's structures differ, the topic's hash picks one determin
 });
 
 scenario("tone: a dose line per category, the red line in every non-war prompt (both languages); war's prompt untouched", () => {
-  const dose: Record<string, string> = { "tarih-olay": "high", ekonomi: "high", siyaset: "high", bilim: "medium", uzay: "medium" };
+  const dose: Record<string, string> = { "tarih-olay": "high", ekonomi: "high", siyaset: "high", bilim: "medium", uzay: "medium", icatlar: "medium" };
   for (const id of NON_WAR) {
     assert.equal(recipeExtras(recipe(id)).humorDose, dose[id], id);
     const en = writingPrompt(withRecipe(id, { hedefSureSn: 600, dil: "en" }), []);

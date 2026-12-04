@@ -76,6 +76,7 @@ async function main(): Promise<void> {
       ["Manhattan Projesi", "bilim"],
       ["Kosova Savaşı 1389", "tarih-savas"],
       ["Ay'a iniş 1969", "uzay"],
+  ["Daktilonun icadı", "icatlar"],
     ];
     for (const [topic, expected] of cases) {
       assert(!examples.has(foldTurkish(topic)), `${topic}: held-out konu ornekKonular içinde`);
