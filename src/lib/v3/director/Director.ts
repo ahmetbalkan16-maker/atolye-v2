@@ -211,6 +211,33 @@ export function placeScene(scene: EpisodeScene, visibleIds: ReadonlySet<string>)
   return slots;
 }
 
+/** Where a character stood and looked when a stage scene ended: the next scene in the same place starts from it. */
+export type ScreenSides = ReadonlyMap<string, { readonly x: number; readonly facing: "left" | "right" }>;
+
+/**
+ * Continuity editing across a cut (the 180-degree rule; Kurgu beyni's proposal, owner-approved 4 Dec 2026): when the next
+ * scene stays in the same place, the characters it shares with the last one keep their sides of the screen — a pair that
+ * swapped sides reads as a jump. Only a stage the writer did not block (no `sahne_duzeni`) is mirrored (x → 1 − x, facing
+ * turned), and only when that puts the shared characters back in the order they ended in; the writer's blocking wins.
+ */
+export function keepScreenSides(prev: ScreenSides | undefined, slots: Map<string, Slot>, scene: Pick<EpisodeScene, "sahne_duzeni">): boolean {
+  if (!prev || (scene.sahne_duzeni ?? []).some((b) => slots.has(b.karakter))) return false;
+  const shared = [...slots.keys()].filter((id) => prev.has(id) && !slots.get(id)!.mount && !slots.get(id)!.seated);
+  if (!shared.length) return false;
+  // Each shared pair's left-right order (a lone character: its half of the screen), then and now.
+  const order = (x: (id: string) => number) => (shared.length === 1 ? [x(shared[0]!) < 0.5] : shared.flatMap((a, i) => shared.slice(i + 1).map((b) => x(a) < x(b))));
+  const was = order((id) => prev.get(id)!.x);
+  const now = order((id) => slots.get(id)!.x);
+  const mirrored = order((id) => 1 - slots.get(id)!.x);
+  const fits = (o: boolean[]) => o.filter((v, i) => v === was[i]).length;
+  if (fits(mirrored) <= fits(now)) return false;
+  for (const slot of slots.values()) {
+    slot.x = 1 - slot.x;
+    slot.facing = slot.facing === "left" ? "right" : "left";
+  }
+  return true;
+}
+
 /** Splits a line's words into caption pages: at most 9 words and ~60 characters (two lines). */
 export function captionPages(line: LineTiming, fps: number, emphasis: readonly string[], text: string): V3CaptionPage[] {
   const words = line.words.length ? line.words : proportionalWords(line.duration, text);
@@ -1039,6 +1066,8 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
   // A Short: the stage is seen through a vertical window (ShotView) — not in a native vertical Short (mapStage), whose
   // shots are shown whole.
   const vertical = !!input.output && input.output.height > input.output.width && !input.mapStage;
+  // Where the last stage scene's characters ended, for the next cut into the same place (keepScreenSides).
+  let lastStage: { place: string; sides: ScreenSides } | undefined;
 
   episode.sahneler.forEach((scene, si) => {
     const st = timeline.scenes[si]!;
@@ -1053,6 +1082,9 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
     // A rider's face is higher than a walker's: close shots frame it there.
     const faceOf = (id: string) => (slots.get(id)?.mount ? FACE_Y - MOUNT_FACE_LIFT : FACE_Y);
     const mapped = Boolean(scene.harita?.merkez && scene.harita.genislik_km && input.mapData);
+    // Cut to the same place: the shared characters keep the sides they ended on (keepScreenSides).
+    const stagePlace = photo || mapped ? undefined : placeKey(scene.mekan);
+    if (stagePlace !== undefined && lastStage?.place === stagePlace && keepScreenSides(lastStage.sides, slots, scene)) input.log?.(`  kurgu: ${scene.id}: aynı mekânda karakterler önceki sahnedeki taraflarında tutuldu (sahne aynalandı)`);
     // The stage this scene's map is laid out on: a native vertical Short's tall one, else the 16:9 stage.
     const MW = mapped && input.mapStage ? input.mapStage.width : input.width;
     const MH = mapped && input.mapStage ? input.mapStage.height : input.height;
@@ -1566,6 +1598,7 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
       const backdrop = cardBackdropFor({ background: input.backgrounds[si]!, inserts, ...(geo ? { geoMap: geo } : {}) }, c, input.cardBackdrop);
       return backdrop === "scene" ? c : { ...c, backdrop };
     });
+    lastStage = stagePlace !== undefined && tracks.size ? { place: stagePlace, sides: new Map([...tracks].map(([id, t]) => [id, { x: t.x, facing: t.facing }])) } : undefined;
     shots.push({
       id: scene.id,
       sceneId: scene.id,

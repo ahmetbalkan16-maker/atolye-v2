@@ -17,7 +17,7 @@ import { previewUrls } from "../src/lib/v3/backgrounds/CommonsProvider";
 import { cpuThrottled, healthLine, healthVerdict, waitForPcHealth } from "../src/lib/v3/util/PcHealth";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { CostumePackError, costumesRoot, loadAccessories, svgBody } from "../src/lib/v3/costumes/CostumePackLoader";
-import { autoSlots, autoTransition, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
+import { autoSlots, autoTransition, keepScreenSides, placeScene, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
 import { blankOpening, cameraChangeFrames, MAP_PULSE_S, MAP_PULSE_ZOOM, mapPulse, OPENING_CHANGE_S, OPENING_TEMPO_S, openingBeats, openingTempoGaps, pictureChangeFrames } from "../src/lib/v3/director/Director";
 import { MAP_STAGE_TALL, mapStageFor, outputFrame } from "../src/lib/v3/render/Format";
 import type { Episode, EpisodeScene, MapUnits, SceneMap } from "../src/lib/v3/episode/EpisodeTypes";
@@ -3570,6 +3570,28 @@ async function main() {
     assert.equal(autoTransition(sc("merak", "İSTANBUL  Sarayı"), sc("merak", "istanbul sarayı ")), "cozul");
     assert.equal(autoTransition(sc("merak", "Kosovo", true), sc("merak", "Balkanlar", true)), "cozul");
     assert.equal(autoTransition(sc("merak", "Roma"), sc("merak", "Rubicon")), "kaydir");
+
+    // Continuity across a cut (180-degree rule): the next scene in the same place, unblocked, keeps the shared characters
+    // on the sides they ended on — mirrored, facings turned — and the writer's own blocking is never touched.
+    const talk = (ids: string[]) => ({ id: "s2", satirlar: ids.map((karakter) => ({ karakter, metin: "…", duygu: "notr" })) }) as unknown as EpisodeScene;
+    const ended = new Map([["caesar", { x: 0.73, facing: "left" as const }], ["brutus", { x: 0.27, facing: "right" as const }]]);
+    const swapped = placeScene(talk(["caesar", "brutus"]), new Set(["caesar", "brutus"]));
+    assert.ok(swapped.get("caesar")!.x < swapped.get("brutus")!.x, "without the rule Caesar speaks first and stands left: the pair swapped sides");
+    assert.equal(keepScreenSides(ended, swapped, {}), true);
+    assert.ok(swapped.get("caesar")!.x > 0.5 && swapped.get("brutus")!.x < 0.5, JSON.stringify([...swapped]));
+    assert.equal(swapped.get("caesar")!.facing, "left");
+    assert.equal(swapped.get("brutus")!.facing, "right");
+    const kept = placeScene(talk(["brutus", "caesar"]), new Set(["caesar", "brutus"]));
+    const before = JSON.stringify([...kept]);
+    assert.equal(keepScreenSides(ended, kept, {}), false, "already in order: unchanged");
+    assert.equal(JSON.stringify([...kept]), before);
+    const blocked = { sahne_duzeni: [{ karakter: "caesar", x: 0.3 }] } as unknown as EpisodeScene;
+    const own = placeScene({ ...talk(["caesar", "brutus"]), ...blocked }, new Set(["caesar", "brutus"]));
+    assert.equal(keepScreenSides(ended, own, blocked), false, "the writer's blocking wins");
+    assert.equal(own.get("caesar")!.x, 0.3);
+    assert.equal(keepScreenSides(undefined, placeScene(talk(["caesar"]), new Set(["caesar"])), {}), false, "no last scene: nothing to keep");
+    const lone = placeScene(talk(["caesar"]), new Set(["caesar"]));
+    assert.equal(keepScreenSides(ended, lone, {}), false, "a lone centred figure is on neither side to swap from");
 
     // The map camera: a key that comes while the camera is still moving turns it from where it is, never jumps back to
     // the last key (the move restarted from the previous target).
