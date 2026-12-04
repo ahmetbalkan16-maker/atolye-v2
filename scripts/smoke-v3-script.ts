@@ -14,7 +14,7 @@ import { infoboxFacts, parseInfobox, wikitextToPlain } from "../src/lib/v3/resea
 import { articleExcerpt, articleSource, castCandidates, castExcerpt, copiesWikipedia, factPrompt, fetchInfoboxFacts, normalizeForMatch, readTopic, researchDepth, researchTopic, resolveTopic, sourceId, topicPhrase, topicPrompt, verifyFacts, webSkipReason, wikidataFacts, wikidataItemIds, wikidataSource, wikidataTime } from "../src/lib/v3/research/SourceResearch";
 import { cleanUrl, htmlToText, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSourceId } from "../src/lib/v3/research/WebResearch";
 import { applyFactCheck, callsByName, changesPerson, confirmSupport, COPY_RUN_WORDS, copiedFromSources, correctionSupported, denseNarratorLines, dialogueSceneRatio, extractJson, FACT_CHECK_RETRY_MAX_TOKENS, MAX_LENGTH_DROPS, rewriteMaxTokens, knownNames, ScriptError, sceneShortfalls, unresolvedErrors, writerMaxTokens, writeScript } from "../src/lib/v3/script/ScriptEngine";
-import { ANTAGONIST_HUMOUR_RULE, bankFactLines, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { ANTAGONIST_HUMOUR_RULE, bankFactLines, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { closingSpeaker, closingText, ensureClosingLine, mainCharacter } from "../src/lib/v3/script/ClosingLine";
 import { bankSourcesOnly, carryShortfall, chapterBrief, chapterCount, chapterProblems, CHAPTER_CARRY_MAX, isLongForm, prefixScenes, readOutline, withChapterCard } from "../src/lib/v3/script/LongForm";
 import { clipSummary, fixFieldLimits, normalizeDraft, shortStrengthLabel } from "../src/lib/v3/script/DraftNormalizer";
@@ -562,6 +562,41 @@ async function main() {
         assert.ok(!grave.includes(ANTAGONIST_HUMOUR_RULE) && !grave.includes("menacing and absurd"), `${ton} ${hedefSureSn}s prompt must not carry the antagonist rule`);
       }
     }
+  });
+
+  await scenario("I11b humour follows the tone (owner, 4 Dec 2026; a serious Iran war Short still joked on 27 Nov): mizahi keeps the comedy rule, epik is sparse and light, ciddi has none, in both languages, Short and long", () => {
+    const quota = { en: "a punchline every", tr: "Her 20–40 saniyede bir espri" } as const;
+    const banned = { en: ["running gags and callbacks", "visual gag", "The jokes come in", "Twenty? I've seen farmhands", "always to the funny ones", "or a punchline", "a gag, a hit, an entrance or a punchline", "funny but historically accurate"], tr: ["mizahi ama tarihsel olarak doğru", "Espri sonraki satırlara kalır", "Twenty? I've seen farmhands"] } as const;
+    for (const dil of ["en", "tr"] as const) {
+      for (const hedefSureSn of [60, 240]) {
+        const at = (ton: "mizahi" | "epik" | "ciddi") => writingPrompt({ konu: "Iran war", donem: "2026", hedefSureSn, ton, dil }, CATALOG);
+        const light = at("mizahi");
+        const epic = at("epik");
+        const grave = at("ciddi");
+        const tag = `${dil} ${hedefSureSn}s`;
+        assert.ok(light.includes(quota[dil]), `${tag} mizahi lost the comedy rule`);
+        if (dil === "en") assert.ok(light.includes(ANTAGONIST_HUMOUR_RULE) && light.includes("funny but historically accurate") && light.includes("or a punchline"), `${tag} mizahi`);
+        else assert.ok(light.includes("mizahi ama tarihsel olarak doğru") && light.includes("sıcak ve esprili"), `${tag} mizahi`);
+        for (const [ton, text] of [["epik", epic], ["ciddi", grave]] as const) {
+          assert.ok(!text.includes(quota[dil]), `${tag} ${ton} must have no punchline quota`);
+          assert.ok(!text.includes(ANTAGONIST_HUMOUR_RULE), `${tag} ${ton} must not carry the antagonist rule`);
+          for (const b of banned[dil]) assert.ok(!text.includes(b), `${tag} ${ton} still carries: ${b}`);
+        }
+        if (dil === "en") {
+          assert.ok(epic.includes("Humour is sparse and light") && epic.includes("no joke quota, no running gags") && epic.includes("never over a dramatic moment"), `${tag} epik`);
+          assert.ok(grave.includes("NO jokes, gags, punchlines, sarcasm or comic asides") && grave.includes("for laughs") && grave.includes("warm, sincere") && !grave.includes("warm, witty"), `${tag} ciddi`);
+          assert.ok(!grave.includes("Humour is sparse"), `${tag} ciddi is not the epic rule`);
+        } else {
+          assert.ok(epic.includes("mizah seyrek ve hafiftir") && epic.includes("espri kotası"), `${tag} epik`);
+          assert.ok(grave.includes("espri, şaka, ters köşe, iğneleme ya da komik yan cümle YOK") && grave.includes("asla güldürmek için değil") && grave.includes("sıcak ve içten") && !grave.includes("sıcak ve esprili"), `${tag} ciddi`);
+          assert.ok(!grave.includes("mizah seyrek"), `${tag} ciddi is not the epic rule`);
+        }
+      }
+    }
+    // The length round and the per-scene asks only ask for a joke from a light script.
+    assert.ok(lengthPrompt("{}", 10, 100).includes("one more joke") && lengthPrompt("{}", 10, 100, [], "mizahi").includes("one more joke"));
+    for (const ton of ["ciddi", "epik"] as const) assert.ok(!lengthPrompt("{}", 10, 100, [], ton).includes("joke"), `${ton} length round`);
+    assert.ok(sceneShortfalls({ ...episode(), ton: "mizahi" }, 400)[0]!.includes("a joke") && !sceneShortfalls({ ...episode(), ton: "ciddi" }, 400)[0]!.includes("joke"));
   });
 
   await scenario("I2 retention beats (owner, 19 Nov 2026, from youtube-skills): a long video's cold open, promise, open question and re-hooks; a Short's callback; a greeting opening is warned", () => {

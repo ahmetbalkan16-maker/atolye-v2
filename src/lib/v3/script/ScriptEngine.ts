@@ -199,7 +199,7 @@ export function sceneShortfalls(episode: Episode, targetWords: number): string[]
     .filter((s) => s.want - s.has >= 6)
     .sort((a, b) => b.want - b.has - (a.want - a.has))
     .slice(0, 5)
-    .map((s) => `scene "${s.id}" has ${s.has} spoken words and needs about ${s.want}: add ${s.want - s.has} words there (new lines — a reply, a joke, a narrator detail from the facts)`);
+    .map((s) => `scene "${s.id}" has ${s.has} spoken words and needs about ${s.want}: add ${s.want - s.has} words there (new lines — a reply, ${episode.ton === "mizahi" ? "a joke" : "a plain observation"}, a narrator detail from the facts)`);
 }
 
 /** A narrator line over this many words breaks the writer's own rule (ScriptPrompts: "never more than 22"). */
@@ -774,7 +774,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     else if (!isShortBrief(brief) && brief.kategoriTarifi) extra.push(...longOpeningProblems(written, brief.kategoriTarifi));
     if (lastDrop) extra.push(`your previous revision was not used because ${lastDrop}`);
     const current = JSON.stringify(written);
-    const next = await budget.generate(`uzunluk-${lengthRounds}`, writerUsed, lengthPrompt(current, spokenWords(written), targetWords, extra), rewriteOpts(current));
+    const next = await budget.generate(`uzunluk-${lengthRounds}`, writerUsed, lengthPrompt(current, spokenWords(written), targetWords, extra, brief.ton), rewriteOpts(current));
     const revised = check(next.result.content);
     // A dropped round says why in the log (the Rubicon's three were dropped silently; the cause had to be replayed).
     if (revised.problems.length) {

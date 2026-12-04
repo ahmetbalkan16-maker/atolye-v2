@@ -414,7 +414,7 @@ export async function writeLongScript(d: LongFormDeps): Promise<LongFormDraft> {
     const has = wordsOf(chapter.sahneler as Record<string, unknown>[]);
     if (has < want * CHAPTER_LENGTH_MIN) {
       lengthRounds++;
-      const longer = check((await d.budget.generate(`bolum-${i + 1}-uzunluk`, writerUsed, lengthPrompt(JSON.stringify(chapter), has, want, d.shortfalls?.(chapter as unknown as Episode, want) ?? []), opts)).result.content);
+      const longer = check((await d.budget.generate(`bolum-${i + 1}-uzunluk`, writerUsed, lengthPrompt(JSON.stringify(chapter), has, want, d.shortfalls?.(chapter as unknown as Episode, want) ?? [], chBrief.ton), opts)).result.content);
       // Kept only if it keeps what the map rules won (they are not asked again after this round).
       if (!longer.problems.length && longer.quality.length <= state.quality.length && wordsOf((longer.value as Record<string, unknown>).sahneler as Record<string, unknown>[]) > has) chapter = longer.value as Record<string, unknown>;
     }
