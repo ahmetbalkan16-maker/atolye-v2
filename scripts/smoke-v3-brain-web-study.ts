@@ -56,7 +56,7 @@ const twoIdeas = (seen: { brain?: string; count?: number } = {}) => async (brain
 };
 
 async function main(): Promise<void> {
-  await scenario("every study brain is a council member and has 4 to 6 English queries", () => {
+  await scenario("every study brain is a council member and has 4 to 6 short English keyword queries", () => {
     assert.deepEqual([...STUDY_BRAIN_ORDER].sort(), Object.keys(BRAIN_STUDY_TOPICS).sort());
     assert.equal(STUDY_BRAIN_ORDER.length, 8, "seven production brains and the developer brain");
     assert.equal(STUDY_BRAIN_ORDER.at(-1), "gelistirici");
@@ -64,7 +64,11 @@ async function main(): Promise<void> {
       assert.ok(id in MEMBER_NAMES, `${id} is a council member`);
       const n = BRAIN_STUDY_TOPICS[id].length;
       assert.ok(n >= 4 && n <= 6, `${id} has ${n} queries`);
-      for (const q of BRAIN_STUDY_TOPICS[id]) assert.ok(q.length > 10 && !/[^\x20-\x7e]/.test(q), `query is plain English: ${q}`);
+      for (const q of BRAIN_STUDY_TOPICS[id]) {
+        assert.ok(q.length >= 5 && !/[^\x20-\x7e]/.test(q), `query is plain English: ${q}`);
+        // The key-free search APIs match every word: sentence-style queries found 0 pages on every run (4 Dec 2026).
+        assert.ok(q.split(" ").length <= 4, `query is a short keyword phrase, not a sentence: ${q}`);
+      }
     }
   });
 
