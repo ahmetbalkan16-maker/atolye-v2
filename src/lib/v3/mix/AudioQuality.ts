@@ -34,7 +34,7 @@ export interface WhineLine {
 
 const FFT_N = 4096;
 
-function fft(re: Float64Array, im: Float64Array): void {
+export function fft(re: Float64Array, im: Float64Array): void {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
@@ -132,9 +132,11 @@ export function whineLines(samples: Float32Array, rate: number, opts: { minHz?: 
  * The FFmpeg chain that takes the lines out: a narrow cut down to the neighbourhood at each (the strongest
  * MAX_NOTCHES), and a low-pass at CLEAN_LOWPASS_HZ. Empty when there is nothing to cut and no low-pass is asked.
  */
-export function cleanupFilter(lines: readonly WhineLine[], opts: { lowpass?: boolean } = {}): string {
+export function cleanupFilter(lines: readonly WhineLine[], opts: { lowpass?: boolean; lowpassHz?: number } = {}): string {
   const notches = lines.slice(0, MAX_NOTCHES).map((l) => `equalizer=f=${l.hz}:t=h:w=60:g=-${Math.min(30, Math.ceil(l.db + 2))}`);
-  return [...notches, ...(opts.lowpass === false ? [] : [`lowpass=f=${CLEAN_LOWPASS_HZ}:p=2`, `lowpass=f=${CLEAN_LOWPASS_HZ}:p=2`])].join(",");
+  // `lowpassHz` (a generated effect; Mixer.GENERATED_EFFECT_LOWPASS_HZ) swaps the 16 kHz low-pass for one gentle 12 dB/oct stage lower down.
+  const lowpass = opts.lowpassHz ? [`lowpass=f=${opts.lowpassHz}:p=2`] : [`lowpass=f=${CLEAN_LOWPASS_HZ}:p=2`, `lowpass=f=${CLEAN_LOWPASS_HZ}:p=2`];
+  return [...notches, ...(opts.lowpass === false ? [] : lowpass)].join(",");
 }
 
 /** A file as mono floats at `rate` (FFmpeg decodes anything; raw floats go through a temp file). */
@@ -168,13 +170,13 @@ export interface CleanResult {
  * Writes `src` to `out` (with `outArgs`, e.g. mono 16-bit for an effect) without its whine lines: every round cuts what
  * the last measurement still found, always from the original, at most CLEAN_ROUNDS times; the low-pass always applies.
  */
-export async function cleanAudioFile(paths: Pick<V3Paths, "ffmpeg" | "asciiTemp">, src: string, out: string, opts: { minHz?: number; outArgs: readonly string[] }): Promise<CleanResult> {
+export async function cleanAudioFile(paths: Pick<V3Paths, "ffmpeg" | "asciiTemp">, src: string, out: string, opts: { minHz?: number; lowpassHz?: number; outArgs: readonly string[] }): Promise<CleanResult> {
   const before = await measureWhine(paths, src, opts);
   let cut: WhineLine[] = [];
   let after = before;
   for (let round = 0; round < CLEAN_ROUNDS && (round === 0 || after.length); round++) {
     cut = [...cut, ...after];
-    await runChecked(paths.ffmpeg, ["-v", "error", "-y", "-i", src, "-af", cleanupFilter(cut), ...opts.outArgs, out], { timeoutMs: 10 * 60_000 });
+    await runChecked(paths.ffmpeg, ["-v", "error", "-y", "-i", src, "-af", cleanupFilter(cut, opts.lowpassHz ? { lowpassHz: opts.lowpassHz } : {}), ...opts.outArgs, out], { timeoutMs: 10 * 60_000 });
     after = await measureWhine(paths, out, opts);
   }
   return { file: out, before, after };

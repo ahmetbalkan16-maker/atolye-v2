@@ -427,6 +427,12 @@ async function monoAt48k(paths: V3Paths, file: string, tmp: string): Promise<Flo
  * crickets are the sound itself; above it MOSS left its 14 and 16 kHz whine.
  */
 export const EFFECT_LINE_MIN_HZ = 12_000;
+/**
+ * A generated period effect (MOSS-SoundEffect) is low-passed here, gently (12 dB/oct), instead of at 16 kHz: its sparkle above
+ * ~9 kHz is where a screech lives (owner, 4 Dec 2026, tulip-mania Short at 22–26 s), and a paper rustle, step or coin has
+ * nothing a listener misses up there. The designer refuses a screechy take (ScreechDetector); this tames what slips through.
+ */
+export const GENERATED_EFFECT_LOWPASS_HZ = 9500;
 
 export interface MixCleanup {
   readonly kaynak: string;
@@ -438,7 +444,7 @@ export interface MixInput {
   readonly duration: number;
   readonly dialogue: readonly { readonly file: string; readonly start: number }[];
   readonly music: readonly MusicSegment[];
-  readonly sfx: readonly { readonly file: string; readonly t: number; readonly id: SfxId; readonly gain?: number }[];
+  readonly sfx: readonly { readonly file: string; readonly t: number; readonly id: SfxId; readonly gain?: number; /** Made by the sound designer, not a recording: gets the gentle low-pass. */ readonly donem?: true }[];
   /** Quiet ambience of each scene's place (SfxDesigner), looped over the scene, under everything. */
   readonly ambience?: readonly { readonly start: number; readonly end: number; readonly file: string }[];
   /** The battle bed (BattleBed.renderBattleBed): one stereo file as long as the episode, ducked gently under speech. */
@@ -644,13 +650,13 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   // Every music bed, effect and ambience bed goes in without its whine (AudioQuality); each file is cleaned once.
   const cleanup: MixCleanup[] = [];
   const cleaned = new Map<string, string>();
-  const clean = async (file: string, kind: "muzik" | "efekt" | "ortam"): Promise<string> => {
-    const known = cleaned.get(`${kind}#${file}`);
+  const clean = async (file: string, kind: "muzik" | "efekt" | "ortam", generated = false): Promise<string> => {
+    const known = cleaned.get(`${kind}${generated ? "~" : ""}#${file}`);
     if (known) return known;
     const out = path.join(tmp, `temiz-${cleaned.size}.wav`);
     const outArgs = kind === "efekt" ? ["-ac", "1", "-ar", String(SAMPLE_RATE), "-c:a", "pcm_s16le"] : ["-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le"];
-    const r = await cleanAudioFile(paths, file, out, { outArgs, ...(kind === "muzik" ? {} : { minHz: EFFECT_LINE_MIN_HZ }) });
-    cleaned.set(`${kind}#${file}`, out);
+    const r = await cleanAudioFile(paths, file, out, { outArgs, ...(kind === "muzik" ? {} : { minHz: EFFECT_LINE_MIN_HZ }), ...(generated ? { lowpassHz: GENERATED_EFFECT_LOWPASS_HZ } : {}) });
+    cleaned.set(`${kind}${generated ? "~" : ""}#${file}`, out);
     if (r.before.length) cleanup.push({ kaynak: `${kind} ${path.basename(file)}`, once: r.before.length, sonra: r.after.length });
     return out;
   };
@@ -685,7 +691,7 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   };
   // An effect never steps out of or into silence either (a boing began at −2 dBFS on its first sample).
   const effects = new Float32Array(total);
-  for (const s of input.sfx) if (await playable(s.file, `efekt ${s.id}`)) placeSamples(effects, fadeClipEdges(await monoAt48k(paths, await clean(s.file, "efekt"), tmp), SAMPLE_RATE, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S), s.t, SFX_GAIN[s.id] * (s.gain ?? 1));
+  for (const s of input.sfx) if (await playable(s.file, `efekt ${s.id}`)) placeSamples(effects, fadeClipEdges(await monoAt48k(paths, await clean(s.file, "efekt", s.donem === true), tmp), SAMPLE_RATE, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S), s.t, SFX_GAIN[s.id] * (s.gain ?? 1));
   const dlgFile = path.join(tmp, "dialogue.wav");
   const sfxFile = path.join(tmp, "sfx.wav");
   await fs.writeFile(dlgFile, wavFloat32(dialogue));

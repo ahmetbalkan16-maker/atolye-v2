@@ -102,28 +102,28 @@ for (const id of categories) {
   scenario(`${id}: long prompt consumes only its long opening recipe`, () => {
     const prompt = writingPrompt({ konu: "A sample", donem: "2020", hedefSureSn: 600, ton: "ciddi", dil: "tr", kategori: id, kategoriTarifi: c }, scriptsCatalog);
     assert.ok(prompt.includes(c.acilis.video!), `${id} long recipe absent`);
-    assert.ok(prompt.includes("En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle"));
-    assert.equal(prompt.includes("Savaş açılışı harita üzerinde olur."), id === "tarih-savas");
+    assert.ok(prompt.includes("En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle"), "assert.ok(prompt.includes(\"En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle\"))");
+    assert.equal(prompt.includes("Savaş açılışı harita üzerinde olur."), id === "tarih-savas", "assert.equal(prompt.includes(\"Savaş açılışı harita üzerinde olur.\"), id === \"tarih-savas\")");
   });
   scenario(`${id}: Short prompt preserves its Short opening and excludes long-only 8s rule`, () => {
     const prompt = writingPrompt({ konu: "A sample", donem: "2020", hedefSureSn: 60, ton: "ciddi", dil: "tr", kategori: id, kategoriTarifi: c }, scriptsCatalog);
     assert.ok(prompt.includes(c.acilis.shorts!), `${id} Short recipe absent`);
-    assert.equal(prompt.includes("En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle"), false);
-    assert.equal(prompt.includes("Savaş açılışı harita üzerinde olur."), id === "tarih-savas");
+    assert.equal(prompt.includes("En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle"), false, "assert.equal(prompt.includes(\"En geç 8. saniyede kategoriye uygun gerçek bir görsel hamle\"), false)");
+    assert.equal(prompt.includes("Savaş açılışı harita üzerinde olur."), id === "tarih-savas", "assert.equal(prompt.includes(\"Savaş açılışı harita üzerinde olur.\"), id === \"tarih-savas\")");
   });
   scenario(`${id}: category-appropriate long opener passes`, () => {
     const ep = episodeFor(id);
-    assert.deepEqual(longOpeningProblems(ep, c), []);
-    assert.ok(longOpeningChecks(ep, timelineFor(ep), c).every((x) => x.ok));
+    assert.deepEqual(longOpeningProblems(ep, c), [], "assert.deepEqual(longOpeningProblems(ep, c), [])");
+    assert.ok(longOpeningChecks(ep, timelineFor(ep), c).every((x) => x.ok), "assert.ok(longOpeningChecks(ep, timelineFor(ep), c).every((x) => x.ok))");
   });
   scenario(`${id}: an approximate count in the hook is not mistaken for a date`, () => {
     const ep = episodeFor(id, { hook: "Around 100 people could lose everything." });
-    assert.deepEqual(longOpeningProblems(ep, c), []);
+    assert.deepEqual(longOpeningProblems(ep, c), [], "assert.deepEqual(longOpeningProblems(ep, c), [])");
   });
   scenario(`${id}: date opener is rejected before the hook`, () => {
     const ep = episodeFor(id, { hook: "In 1492, one mistake could kill 100 people." });
     assert.match(longOpeningProblems(ep, c).join(" "), /opens on a date\/time/);
-    assert.equal(longOpeningChecks(ep, timelineFor(ep), c)[0]!.ok, false);
+    assert.equal(longOpeningChecks(ep, timelineFor(ep), c)[0]!.ok, false, "assert.equal(longOpeningChecks(ep, timelineFor(ep), c)[0]!.ok, false)");
   });
   scenario(`${id}: background-first hook is rejected`, () => {
     const ep = episodeFor(id, { hook: "After he arrived, one mistake could kill 100 people." });
@@ -138,15 +138,15 @@ for (const id of categories) {
     const problems = longOpeningProblems(ep, c).join(" ");
     assert.match(problems, /first visible action comes after/);
     const qc = longOpeningChecks(ep, timelineFor(ep, 8.1), c);
-    assert.equal(qc[2]!.ok, false);
+    assert.equal(qc[2]!.ok, false, "assert.equal(qc[2]!.ok, false)");
   });
 }
 
 scenario("Long-video opening QC row is recognized by the quality gate", () => {
   const row = qcRowCheck("- [ ] Uzun video açılışı: gerçek görsel hamle YOK", false);
-  assert.ok(row?.known);
-  assert.equal(row?.area, "kanca");
-  assert.equal(row?.weight, 3);
+  assert.ok(row?.known, "assert.ok(row?.known)");
+  assert.equal(row?.area, "kanca", "assert.equal(row?.area, \"kanca\")");
+  assert.equal(row?.weight, 3, "assert.equal(row?.weight, 3)");
 });
 
 scenario("Short rules keep their existing first-action boundary", () => {
