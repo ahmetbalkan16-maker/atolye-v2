@@ -3,7 +3,7 @@
  * watcher (`yapim.ts izle`) runs a cycle by itself when no order waits and the pause since the last one is over; a cycle
  * stops at the next task when an order comes in.
  *
- *   npx tsx scripts/v3/gelisim.ts dongu [--zorla] [--yalniz istekler,karsilastir,oneriler,benzer,pekistir,sinav,ayar,ogren,beceri,arastir,policyWatch,brainStudy,gelistir]
+ *   npx tsx scripts/v3/gelisim.ts dongu [--zorla] [--yalniz istekler,karsilastir,oneriler,benzer,pekistir,sinav,ayar,ogren,beceri,arastir,policyWatch,nicheScout,brainStudy,gelistir]
  *   npx tsx scripts/v3/gelisim.ts birlestir                # the same want in other words → counted on the earlier one
  *   npx tsx scripts/v3/gelisim.ts durum                    # last cycles, exams, the brains' own changes
  *   npx tsx scripts/v3/gelisim.ts oneriler                 # code proposals for the owner (Gelişim Merkezi)
@@ -42,6 +42,9 @@ import { graceApproveTechnologyProposals, technologyWatchRound } from "../../src
 import { type CategoryStudySearch, CONSOLIDATE_AT, consolidationPrompt, gapLesson, isReferenceLesson, kindOf, listReferences, listStudyRequests, measureGaps, parseConsolidation, pickCategoryVideos, REFERENCE_SUMMARY, referenceTargets, saveStudyRequest, searchVideos, STUDY_BRAINS, STUDY_CATEGORY_ORDER, studyAttempts, type StudyRequest, studyRequestsDue, studyReference, tryCategoryStudyCandidates, type VideoMeasures } from "../../src/lib/v3/council/ReferenceStudy";
 import { activeAdditions, additionPrompt, beginCategoryStudy, categoryStudyDue, confirmedGain, CYCLE_TASKS, EXAMPLES_TRIAL_EVERY_DAYS, examplesTrialDue, nextStudyCategory, readCategoryStudySchedule, settingTriedWithin, settleCategoryStudy, STEADY_TRIAL_EVERY_DAYS, STEADY_TRIAL_RUNS, steadyVerdict, type CycleRecord, type CycleTask, cycleLine, decideProposal, harvestReport, improvementDir, proposeDevelopment, listCycles, listProposals, MIN_GAIN, readTuning, recordCycle, settleAddition, settleSetting, TASK_NAMES, type TaskResult, taskDue, triedBefore, tunedSetting, writeCategoryStudySchedule, writeTuning } from "../../src/lib/v3/council/SelfImprovement";
 import { listOrders, type ProductionOrder } from "../../src/lib/v3/orders/ProductionOrders";
+import { localDateOf } from "../../src/lib/v3/research/NicheAnalyst";
+import { readLatestNicheReport } from "../../src/lib/v3/research/NicheReportStore";
+import { runNicheScout } from "../../src/lib/v3/research/NicheScout";
 import { channelAnalystTick } from "../../src/lib/v3/publish/ChannelAnalystRun";
 import { loadChannelGoals } from "../../src/lib/v3/publish/ChannelGoals";
 import { youtubeAnalyticsTick } from "../../src/lib/v3/publish/YoutubeAnalytics";
@@ -320,6 +323,29 @@ async function runTask(task: CycleTask, paths: V3Paths, budget: ReturnType<typeo
     // zaman kontrol edilecek"). A page that cannot be read makes the task an error, so the next cycle tries again.
     const watched = await runPolicyWatch({ workRoot: paths.workRoot, fetchText: safeFetchText });
     return watched.failed ? { gorev: task, sonuc: "hata", ayrinti: watched.summary.slice(0, 300) } : ok(watched.summary);
+  }
+  if (task === "nicheScout") {
+    // The niche analyst (owner, 4 Dec 2026: "güncel günlük rapor"): once a day it reads what YouTube shows as most watched in our
+    // six categories (two searches each, 1,200 quota units at most), measures the titles and asks the free local model for topic
+    // ideas; the report lands in _kutuphane/nis/. Nothing while an order runs or waits, ideas only while the card is under 70 °C,
+    // one report a day unless --zorla; `ATOLYE_V3_NIS=0` stops it.
+    if (process.env.ATOLYE_V3_NIS === "0") return skip("kapalı (ATOLYE_V3_NIS=0)");
+    const now = new Date();
+    const last = await readLatestNicheReport(paths.workRoot);
+    if (last?.date === localDateOf(now) && !process.argv.includes("--zorla")) return skip(`niş raporu bugün yazıldı (${last.generatedAt.slice(0, 16)})`);
+    const result = await runNicheScout({
+      workRoot: paths.workRoot,
+      contentRoot: paths.contentRoot,
+      settings: youtubeSettings(paths.repoRoot),
+      fetcher: fetch,
+      ordersRunning: orders.some((o) => o.durum === "bekliyor" || o.durum === "calisiyor"),
+      gpuTempC: await gpuTemperature(),
+      now,
+      log,
+      // The free local model (Ollama), whose provider waits for a cool card; never the paid one.
+      ideate: async (prompt) => readJsonAnswer((await budget.budget.generate("nis-fikir", { provider: "ollama" }, prompt, { maxTokens: 900 })).result.content),
+    });
+    return result.ran ? ok(result.summary) : skip(result.summary);
   }
   if (task === "brainStudy") {
     // Every brain studies its own field on the web, one brain an hour in turn (owner, 3 Dec 2026): two searches, the local
@@ -646,8 +672,8 @@ async function cycle(paths: V3Paths): Promise<CycleRecord> {
     const record: CycleRecord = { basla, bitis: new Date().toISOString(), gorevler, ...(durdu ? { durdu } : {}), maliyetUsd: Math.round((budget.budget.spentUsd + dev.budget.spentUsd + writerSpent) * 1e6) / 1e6 };
     await recordCycle(paths.workRoot, record);
     // AYAS reads its inbox: the cycle's summary goes there like a production's report.
-    // The hourly brain study (its own cycle record) is not a cycle summary for AYAS's inbox: its proposals reach the Gelişim Merkezi.
-    const onlyBrainStudy = gorevler.length > 0 && gorevler.every((t) => t.gorev === "brainStudy");
+    // The hourly brain study and the daily niche report (their own cycle records) are not cycle summaries for AYAS's inbox: the proposals reach the Gelişim Merkezi, the report its console tab.
+    const onlyBrainStudy = gorevler.length > 0 && gorevler.every((t) => t.gorev === "brainStudy" || t.gorev === "nicheScout");
     if (!onlyBrainStudy && gorevler.some((t) => t.sonuc !== "atlandi")) await fs.appendFile(path.join(paths.workRoot, "_kutuphane", "ayas-gelen-kutusu.jsonl"), `${JSON.stringify({ tarih: record.bitis, kaynak: "atolye-v3-gelisim", ozet: cycleLine(record), maliyetUsd: record.maliyetUsd })}\n`);
     await fs.rm(lock, { force: true });
   }

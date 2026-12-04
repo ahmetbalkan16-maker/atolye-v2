@@ -23,6 +23,8 @@ import { brainStudyDue, readStudyState } from "../../src/lib/v3/council/BrainWeb
 import { ayasScopeEnabled, developerWindow, nextJob } from "../../src/lib/v3/council/DevQueue";
 import { openEvolutionJobs } from "../../src/lib/v3/council/EvolutionJobs";
 import { listStudyRequests } from "../../src/lib/v3/council/ReferenceStore";
+import { localDateOf, nicheScoutDue } from "../../src/lib/v3/research/NicheAnalyst";
+import { readLatestNicheReport } from "../../src/lib/v3/research/NicheReportStore";
 import { listLinkRequests, listSearchRequests } from "../../src/lib/ayas/research/AyasLinkRequests";
 import { categoryStudyIsDue, CYCLE_EVERY_H, cycleDue, improvementDir, listCycles, listProposals } from "../../src/lib/v3/council/SelfImprovement";
 import { answerCategory, type CategoryResolution, categoryChoices, EXIT_CATEGORY_PENDING, listOrders, orderDir, ordersSummary, placeOrder, productionCommand, type ProductionOrder, publishLine, recoverInterrupted, saveOrder, waitForCategory } from "../../src/lib/v3/orders/ProductionOrders";
@@ -197,6 +199,54 @@ async function hourlyBrainStudy(paths: V3Paths): Promise<void> {
   console.log(`beyinlerin internet çalışması bitti (çıkış ${code})`);
 }
 
+/** A niche-report run is killed after this long (a stuck search or model call must not hold the watcher). */
+const NICHE_SCOUT_TIMEOUT_MS = 20 * 60_000;
+let lastNicheScoutFailure = 0;
+
+/**
+ * The niche analyst's daily report (owner, 4 Dec 2026: "güncel günlük rapor"): once a local day after 07:00, while no order
+ * runs or waits, the watcher starts `gelisim.ts dongu --zorla --yalniz nicheScout` itself (--zorla: the 20-hour task pause must not hide a day that has no report; the task keeps its own one-report-a-day guard) (`nicheScoutDue` decides; the run checks
+ * the orders and the card again). `ATOLYE_V3_NIS=0` stops it. A non-zero exit is retried after half an hour.
+ */
+async function dailyNicheScout(paths: V3Paths): Promise<void> {
+  if (process.env.ATOLYE_V3_GELISIM === "0") return;
+  const ordersRunning = (await listOrders(paths.workRoot)).some((x) => x.order.durum === "bekliyor" || x.order.durum === "calisiyor");
+  const lastReportDate = (await readLatestNicheReport(paths.workRoot))?.date;
+  if (!nicheScoutDue({ now: new Date(), ordersRunning, ...(lastReportDate ? { lastReportDate } : {}), ...(lastNicheScoutFailure ? { lastFailureAt: lastNicheScoutFailure } : {}) })) return;
+  const dir = improvementDir(paths.workRoot);
+  await fs.mkdir(dir, { recursive: true });
+  const logFile = createWriteStream(path.join(dir, "nis-analisti.log"), { flags: "a" });
+  logFile.write(`
+=== ${new Date().toISOString()} niş analisti günlük raporu
+`);
+  console.log("niş analisti günlük raporu başladı");
+  const code = await new Promise<number>((resolve) => {
+    const child = spawn(process.execPath, [path.join(paths.repoRoot, "node_modules", "tsx", "dist", "cli.mjs"), path.join(paths.repoRoot, "scripts", "v3", "gelisim.ts"), "dongu", "--zorla", "--yalniz", "nicheScout"], { cwd: paths.repoRoot, env: process.env, windowsHide: true });
+    const timer = setTimeout(() => {
+      logFile.write(`zaman aşımı (${NICHE_SCOUT_TIMEOUT_MS / 60_000} dk): süreç durduruldu
+`);
+      child.kill();
+    }, NICHE_SCOUT_TIMEOUT_MS);
+    child.stdout.pipe(logFile, { end: false });
+    child.stderr.pipe(logFile, { end: false });
+    child.on("exit", (c) => {
+      clearTimeout(timer);
+      resolve(c ?? 1);
+    });
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve(1);
+    });
+  });
+  logFile.write(`çıkış ${code}
+`);
+  logFile.end();
+  // A clean exit that left no report for today (an order came in, the PC was resting) is retried after the same half hour,
+  // never every 30 s.
+  if (code !== 0 || (await readLatestNicheReport(paths.workRoot))?.date !== localDateOf(new Date())) lastNicheScoutFailure = Date.now();
+  console.log(`niş analisti günlük raporu bitti (çıkış ${code})`);
+}
+
 /** After an evening run the watcher looks at the development queue again this much later at the soonest. */
 const EVENING_RECHECK_MS = 10 * 60_000;
 let lastEvening = 0;
@@ -334,6 +384,7 @@ async function main() {
       await idleImprovement(paths).catch((e: Error) => console.error(`gelişim döngüsü hatası: ${e.message}`));
       await hourlyCategoryStudy(paths).catch((e: Error) => console.error(`saatlik kategori video incelemesi hatası: ${e.message}`));
       await hourlyBrainStudy(paths).catch((e: Error) => console.error(`beyinlerin internet çalışması hatası: ${e.message}`));
+      await dailyNicheScout(paths).catch((e: Error) => console.error(`niş analisti hatası: ${e.message}`));
       await eveningDevelopment(paths).catch((e: Error) => console.error(`akşam geliştirmesi hatası: ${e.message}`));
       await new Promise((r) => setTimeout(r, 30_000));
     }

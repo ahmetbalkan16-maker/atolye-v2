@@ -45,6 +45,8 @@ export const TASK_BRAIN: Readonly<Record<CycleTask, CouncilMember>> = {
   beceri: "gelistirici",
   arastir: "gelistirici",
   policyWatch: "arastirma",
+  // No brain of its own: the niche analyst is research work (what is watched now, which topics), so the research brain speaks for it.
+  nicheScout: "arastirma",
   brainStudy: "sef",
   gelistir: "gelistirici",
 };
