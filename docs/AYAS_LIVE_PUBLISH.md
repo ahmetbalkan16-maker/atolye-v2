@@ -79,6 +79,10 @@ Varsayılan commit `HEAD`; başka biri için `-Commit <sha>`. Uygulama dosyalar�
 5. Yeni uygulama 3000 portunda giriş kapısıyla yanıt verene ve denetçi `healthy` yazana kadar
    beklenir (varsayılan 240 sn). Olmazsa eski dosyalar geri konur ve önceki kopya yeniden başlatılır.
 
-Telefon erişimi geçiş sırasında yaklaşık bir dakika kesilir. Eski `ayas-live-*` kopyaları geri dönüş
-için silinmez; yer açmak gerekirse yayın seçicisinin göstermediği kopyalar
-`git worktree remove <yol>` ile kaldırılabilir.
+Telefon erişimi geçiş sırasında yaklaşık bir dakika kesilir. Sağlıklı bir geçişten sonra yalnız iki kopya
+kalır: yayındaki yeni kopya ve geri dönüş için bir önceki (owner, 7 Aralık 2026: "bir canlı şu anki dursun,
+bir yedek dursun, ondan öncekileri her yenisi oluştuğunda silsin"). Daha eski `ayas-live-<sha8>` kopyaları
+`Remove-OldSnapshots` ile `git worktree remove --force` + `worktree prune` kaldırılır. Bu deponun worktree
+kaydında olmayan, 2 saatten yeni (bekleyen bir `-Prepare`) ya da içinden süreç çalışan kopyaya dokunulmaz.
+Her silmeden önce yayın seçicisi yeniden okunur. Temizlik hatası yayını başarısız saymaz, yalnız `[BILGI]`
+satırı yazar. Yedekler (`handover\live-publish\`) silinmez.

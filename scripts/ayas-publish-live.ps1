@@ -22,7 +22,9 @@
   running), swap both files, relaunch the supervisor through the same hidden
   launcher as the Startup shortcut and wait for a healthy origin. When the new
   snapshot is not healthy in time, the previous files are restored and the
-  previous snapshot is started again. Old snapshots and backups are kept.
+  previous snapshot is started again. After a healthy swap only the new
+  snapshot and the previous one (the rollback target) are kept; older
+  ayas-live-* worktrees are removed (Remove-OldSnapshots). Backups are kept.
   It never edits runtime/authority/project data, never builds the canonical
   repo and refuses while the live app has a running child job.
   -Restart: the current snapshot again, after a runtime input changed (the
@@ -196,6 +198,35 @@ function Wait-Healthy([string]$root, [datetime]$since) {
   }
   return [pscustomobject]@{ ok = $false; local = $local }
 }
+# Old snapshots are pruned after a healthy publication (owner, 7 Dec 2026: "bir canli suanki dursun bir yedek dursun ondan
+# oncekileri her yenisi olustugunda silsin"; seven 1.3 GB copies had piled up on the HDD). Kept: the published one and
+# the rollback target. Only registered `ayas-live-<sha8>` worktrees of this repo are removed, never one a process runs
+# from, never one younger than $PruneGraceHours (a -Prepare waiting for its -Apply). The selector is read again before
+# each removal, so a publication landing meanwhile keeps its pair. A failure is reported and never fails the publication.
+$PruneGraceHours = 2
+function Remove-OldSnapshots([string]$keepLive, [string]$keepPrevious) {
+  $keep = @((Split-Path -Leaf $keepLive), (Split-Path -Leaf $keepPrevious))
+  $registered = @(git -C $repo worktree list --porcelain | Where-Object { $_ -match '^worktree .*/Atolye/(ayas-live-[0-9a-f]{8})$' } | ForEach-Object { $Matches[1] })
+  if ($LASTEXITCODE -ne 0) { Say 'BILGI' 'Eski snapshot temizligi atlandi: git worktree listesi okunamadi.'; return }
+  $atolye = Join-Path $production 'Atolye'
+  $old = @(Get-ChildItem -LiteralPath $atolye -Directory -Filter 'ayas-live-*' | Where-Object { $_.Name -cmatch '^ayas-live-[0-9a-f]{8}$' -and $keep -notcontains $_.Name })
+  foreach ($dir in $old) {
+    $live = Split-Path -Leaf ([string](Read-Json $publicationFile).applicationRoot)
+    if ($dir.Name -ceq $live) { continue }
+    if ($registered -notcontains $dir.Name) { Say 'BILGI' "Eski snapshot birakildi (bu deponun worktree kaydinda yok): $($dir.Name)"; continue }
+    if ($dir.CreationTime -gt (Get-Date).AddHours(-$PruneGraceHours)) { Say 'BILGI' "Eski snapshot birakildi ($PruneGraceHours saatten yeni): $($dir.Name)"; continue }
+    $root = $dir.FullName.TrimEnd('\') + '\'
+    $users = @(Get-CimInstance Win32_Process | Where-Object { ([string]$_.CommandLine).Replace('/', '\').IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or ([string]$_.ExecutablePath).IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    if ($users.Count -gt 0) { Say 'BILGI' "Eski snapshot birakildi (calisan surec var: $(($users | ForEach-Object { $_.ProcessId }) -join ',')): $($dir.Name)"; continue }
+    $previous = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $null = git -C $repo worktree remove --force $dir.FullName 2>&1; $removed = $LASTEXITCODE -eq 0 } finally { $ErrorActionPreference = $previous }
+    if (-not $removed) { Say 'BILGI' "Eski snapshot silinemedi (git worktree remove): $($dir.Name)"; continue }
+    # git can leave an emptied .next shell behind; rmdir never follows the snapshot's own junctions.
+    if (Test-Path -LiteralPath $dir.FullName) { cmd.exe /d /c rmdir /s /q $dir.FullName | Out-Null }
+    Say 'YAPILDI' "Eski snapshot silindi: $($dir.Name)"
+  }
+  $null = git -C $repo worktree prune 2>&1
+}
 
 if (-not (Test-Path -LiteralPath $publicationFile -PathType Leaf)) { throw "Yayin secicisi yok: $publicationFile" }
 $sha = [string](@(git -C $repo rev-parse --verify "$Commit^{commit}")[0])
@@ -306,6 +337,7 @@ if ($result.ok) {
   Write-Utf8Atomic (Join-Path $backup 'receipt.json') ($receipt | ConvertTo-Json -Compress)
   Say 'TAMAM' "Yayinda: $target (PID $($result.listenerPid), dis erisim: $($result.publicHealth))"
   Say 'BILGI' "Onceki snapshot geri donus icin duruyor: $current"
+  try { Remove-OldSnapshots $target $current } catch { Say 'BILGI' "Eski snapshot temizligi yarida kaldi: $($_.Exception.Message)" }
   return
 }
 Say 'SORUN' "Yeni snapshot $HealthTimeoutSeconds sn icinde saglikli olmadi; geri donuluyor."
