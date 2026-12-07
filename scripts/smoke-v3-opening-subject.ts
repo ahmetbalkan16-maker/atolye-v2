@@ -48,23 +48,23 @@ const describe = (known: Readonly<Record<string, string>>) => (src: string) => k
 
 async function main() {
   await scenario("the title's content words: stop words and hashtags dropped", () => {
-    assert.deepEqual(titleSubjectWords("How Did One Tulip Cost More Than a House? #shorts"), ["tulip", "house"]);
-    assert.deepEqual(titleSubjectWords(STALINGRAD), ["axis", "troops", "escape", "stalingrad"]);
-    assert.deepEqual(titleSubjectWords("Tulip #shorts House #history"), ["tulip", "house"]);
+    assert.deepEqual(titleSubjectWords("How Did One Tulip Cost More Than a House? #shorts"), ["tulip", "house"], "assert.deepEqual(titleSubjectWords(\"How Did One Tulip Cost More Than a House? #shorts\"), [\"tulip\", \"house\"])");
+    assert.deepEqual(titleSubjectWords(STALINGRAD), ["axis", "troops", "escape", "stalingrad"], "assert.deepEqual(titleSubjectWords(STALINGRAD), [\"axis\", \"troops\", \"escape\", \"stalingrad\"])");
+    assert.deepEqual(titleSubjectWords("Tulip #shorts House #history"), ["tulip", "house"], "assert.deepEqual(titleSubjectWords(\"Tulip #shorts House #history\"), [\"tulip\", \"house\"])");
   });
 
   await scenario("sameWord: plurals meet, unrelated words do not", () => {
-    assert.equal(sameWord("houses", "house"), true);
-    assert.equal(sameWord("house", "houses"), true);
-    assert.equal(sameWord("spaniards", "spaniard"), true);
-    assert.equal(sameWord("tulips", "tulip"), true);
-    assert.equal(sameWord("axis", "axes"), false);
-    assert.equal(sameWord("tulip", "house"), false);
+    assert.equal(sameWord("houses", "house"), true, "assert.equal(sameWord(\"houses\", \"house\"), true)");
+    assert.equal(sameWord("house", "houses"), true, "assert.equal(sameWord(\"house\", \"houses\"), true)");
+    assert.equal(sameWord("spaniards", "spaniard"), true, "assert.equal(sameWord(\"spaniards\", \"spaniard\"), true)");
+    assert.equal(sameWord("tulips", "tulip"), true, "assert.equal(sameWord(\"tulips\", \"tulip\"), true)");
+    assert.equal(sameWord("axis", "axes"), false, "assert.equal(sameWord(\"axis\", \"axes\"), false)");
+    assert.equal(sameWord("tulip", "house"), false, "assert.equal(sameWord(\"tulip\", \"house\"), false)");
     // A short name meets the archive's long one (7 Dec 2026: "fridges" in the title, "Refrigerator" in the Commons file).
-    assert.equal(sameWord("fridges", "refrigerator"), true);
-    assert.equal(sameWord("refrigerators", "fridge"), true);
-    assert.equal(sameWord("telephone", "phones"), true);
-    assert.equal(sameWord("fridge", "phone"), false);
+    assert.equal(sameWord("fridges", "refrigerator"), true, "assert.equal(sameWord(\"fridges\", \"refrigerator\"), true)");
+    assert.equal(sameWord("refrigerators", "fridge"), true, "assert.equal(sameWord(\"refrigerators\", \"fridge\"), true)");
+    assert.equal(sameWord("telephone", "phones"), true, "assert.equal(sameWord(\"telephone\", \"phones\"), true)");
+    assert.equal(sameWord("fridge", "phone"), false, "assert.equal(sameWord(\"fridge\", \"phone\"), false)");
   });
 
   await scenario("a drawn set and a card outside the words fail the tulip opening", () => {
@@ -77,9 +77,9 @@ async function main() {
       shot({ start: 199, inserts: [insert("houses.jpg")] }),
     ]);
     const r = openingSubjectCheck({ title: TITLE, plan, describe: describe({ "houses.jpg": "canal houses in Amsterdam" }) });
-    assert.equal(r.ok, false);
-    assert.deepEqual(r.words, ["tulip", "house"]);
-    assert.deepEqual(r.shown, []);
+    assert.equal(r.ok, false, "assert.equal(r.ok, false)");
+    assert.deepEqual(r.words, ["tulip", "house"], "assert.deepEqual(r.words, [\"tulip\", \"house\"])");
+    assert.deepEqual(r.shown, [], "assert.deepEqual(r.shown, [])");
     assert.ok(r.text.startsWith("Açılış konusu:"), r.text);
     assert.ok(r.text.includes("tulip") && r.text.includes("house"), r.text);
   });
@@ -87,28 +87,28 @@ async function main() {
   await scenario("a picture of the subject on the first line passes", () => {
     const plan = planOf([shot({ start: 0, inserts: [insert("tulip.jpg")] })]);
     const r = openingSubjectCheck({ title: TITLE, plan, describe: describe({ "tulip.jpg": "Semper Augustus tulip drawing" }) });
-    assert.equal(r.ok, true);
-    assert.deepEqual(r.shown.map((s) => [s.word, s.where, s.atS]), [["tulip", "resim", 0]]);
-    assert.equal(r.text, 'Açılış konusu: "tulip" 0.0 sn\'de resimde görünüyor (ilk 3 sn)');
+    assert.equal(r.ok, true, "assert.equal(r.ok, true)");
+    assert.deepEqual(r.shown.map((s) => [s.word, s.where, s.atS]), [["tulip", "resim", 0]], "assert.deepEqual(r.shown.map((s) => [s.word, s.where, s.atS]), [[\"tulip\", \"resim\", 0]])");
+    assert.equal(r.text, 'Açılış konusu: "tulip" 0.0 sn\'de resimde görünüyor (ilk 3 sn)', "assert.equal(r.text, 'Açılış konusu: \"tulip\" 0.0 sn\\'de resimde görünüyor (ilk 3 sn)')");
   });
 
   await scenario("a map name passes it, the question itself never counts", () => {
     const geoMap = { land: "l.png", lakes: "lakes.png", rivers: "rivers.png", territories: [], cities: [{ x: 1, y: 2, label: "Stalingrad" }], armies: [], arrows: [] };
     const withQuestion = { question: STALINGRAD, ...planOf([shot({ start: 0, geoMap })]) };
     const r = openingSubjectCheck({ title: STALINGRAD, plan: withQuestion, describe: () => "" });
-    assert.equal(r.ok, true);
-    assert.deepEqual(r.shown.map((s) => [s.word, s.where]), [["stalingrad", "harita"]]);
+    assert.equal(r.ok, true, "assert.equal(r.ok, true)");
+    assert.deepEqual(r.shown.map((s) => [s.word, s.where]), [["stalingrad", "harita"]], "assert.deepEqual(r.shown.map((s) => [s.word, s.where]), [[\"stalingrad\", \"harita\"]])");
     // plan.question is the question, not its object: a title written there alone is not on screen.
     const questionOnly = { question: TITLE, ...planOf([shot({ start: 0 })]) };
     const q = openingSubjectCheck({ title: TITLE, plan: questionOnly, describe: () => "" });
-    assert.equal(q.ok, false);
+    assert.equal(q.ok, false, "assert.equal(q.ok, false)");
   });
 
   await scenario("a cover card with the title does not count", () => {
     const plan = planOf([shot({ start: 0, titleCards: [{ text: TITLE, start: 0, end: 90, style: "kapak" }] })]);
     const r = openingSubjectCheck({ title: TITLE, plan, describe: () => "" });
-    assert.equal(r.ok, false);
-    assert.deepEqual(r.shown, []);
+    assert.equal(r.ok, false, "assert.equal(r.ok, false)");
+    assert.deepEqual(r.shown, [], "assert.deepEqual(r.shown, [])");
   });
 
   await scenario("the opening picture: real before designed, video skipped, none undefined", () => {
@@ -117,14 +117,14 @@ async function main() {
       { src: "film.mp4", text: "tulip archive film", designed: false, video: true },
       { src: "real.jpg", text: "Semper Augustus tulip", designed: false },
     ];
-    assert.equal(openingSubjectPicture(["tulip"], candidates)?.src, "real.jpg");
-    assert.equal(openingSubjectPicture(["house"], candidates), undefined);
+    assert.equal(openingSubjectPicture(["tulip"], candidates)?.src, "real.jpg", "assert.equal(openingSubjectPicture([\"tulip\"], candidates)?.src, \"real.jpg\")");
+    assert.equal(openingSubjectPicture(["house"], candidates), undefined, "assert.equal(openingSubjectPicture([\"house\"], candidates), undefined)");
     assert.equal(
       openingSubjectPicture(["tulip"], [
         { src: "first.jpg", text: "tulip one", designed: true },
         { src: "second.jpg", text: "tulip two", designed: true },
       ])?.src,
-      "first.jpg",
+      "first.jpg", "assert.equal(\n      openingSubjectPicture([\"tulip\"], [\n        { src: \"first.jpg\", text: \"tulip one\", designed: true },\n        { src: \"second.jpg\", text: \"tulip two\", designed: true },\n      ])?.src,\n      \"first.jpg\",\n    )",
     );
   });
 
@@ -140,29 +140,29 @@ async function main() {
     assert.ok(Math.abs(share - 55 / 160) < 0.02, `share ${share}`);
     const noisy = new Uint8Array(w * h);
     for (let i = 0; i < noisy.length; i++) noisy[i] = Math.round(noise());
-    assert.equal(flatBottomShare(noisy, w, h), 0);
-    assert.equal(FLAT_BOTTOM_SHARE, 0.25);
+    assert.equal(flatBottomShare(noisy, w, h), 0, "assert.equal(flatBottomShare(noisy, w, h), 0)");
+    assert.equal(FLAT_BOTTOM_SHARE, 0.25, "assert.equal(FLAT_BOTTOM_SHARE, 0.25)");
   });
 
   await scenario("emptyBottomCheck: a flat band over half the frames, a clean opening, no frames", () => {
     const fail = emptyBottomCheck([0.34, 0.34, 0.34, 0.34, 0.34, 0.03], 3);
-    assert.equal(fail.ok, false);
+    assert.equal(fail.ok, false, "assert.equal(fail.ok, false)");
     assert.ok(fail.text.includes("%34") && fail.text.includes("6 karenin 5'inde"), fail.text);
-    assert.equal(emptyBottomCheck([0, 0, 0, 0], 3).ok, true);
+    assert.equal(emptyBottomCheck([0, 0, 0, 0], 3).ok, true, "assert.equal(emptyBottomCheck([0, 0, 0, 0], 3).ok, true)");
     const unmeasured = emptyBottomCheck([], 3);
-    assert.equal(unmeasured.ok, false);
-    assert.equal(unmeasured.text, "Açılış ekranı dolu: ölçülemedi (kare okunamadı)");
+    assert.equal(unmeasured.ok, false, "assert.equal(unmeasured.ok, false)");
+    assert.equal(unmeasured.text, "Açılış ekranı dolu: ölçülemedi (kare okunamadı)", "assert.equal(unmeasured.text, \"Açılış ekranı dolu: ölçülemedi (kare okunamadı)\")");
   });
 
   await scenario("the two QC rows are known and score the hook", () => {
     const subject = qcRowCheck("- [ ] Açılış konusu: x", true);
-    assert.equal(subject?.known, true);
-    assert.equal(subject?.area, "kanca");
-    assert.equal(subject?.weight, 3);
+    assert.equal(subject?.known, true, "assert.equal(subject?.known, true)");
+    assert.equal(subject?.area, "kanca", "assert.equal(subject?.area, \"kanca\")");
+    assert.equal(subject?.weight, 3, "assert.equal(subject?.weight, 3)");
     const empty = qcRowCheck("- [x] Açılış ekranı dolu: x", true);
-    assert.equal(empty?.known, true);
-    assert.equal(empty?.area, "kanca");
-    assert.equal(empty?.weight, 2);
+    assert.equal(empty?.known, true, "assert.equal(empty?.known, true)");
+    assert.equal(empty?.area, "kanca", "assert.equal(empty?.area, \"kanca\")");
+    assert.equal(empty?.weight, 2, "assert.equal(empty?.weight, 2)");
   });
 
   console.log(`PASS (${scenarios} scenarios)`);
