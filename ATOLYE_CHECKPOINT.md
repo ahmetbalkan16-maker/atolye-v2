@@ -1,3 +1,15 @@
+## 7 Aralık 2026 (2) — Buzdolabı Short'u teslim (Salı 14:00), anlatıcı sesi düzeltildi; kanal kararları: takvim, kapanış, niş takvimi; kapak kaldırıldı (dalda, CANLIYA ALINMADI)
+
+- Short 20261207T091906 (icatlar, mizahi, 68 sn): elle senaryo/kostüm düzeltmeleri, görsel elle seçim, kapanış kartı "YES OR NO?"; açıklamadaki Einstein–Freon yanlışı düzeltildi; OpenAI $0.477 (sınır $0.86). İlk yükleme anlatıcı kısık diye owner tarafından silindi; yeniden miks (fon 10 dB, ses 6 dB: 5.6 → 15.1 LU) → https://youtu.be/U6bH7X-G7oY, 8 Ara Salı 14:00 TR planlı. Vakalar: açıklama yanlışı, küçük bilgi kartı, QC yanlış ölçüm, sesin gömülmesi.
+- ed0f15cc: kapak resmi çizilmiyor (owner kendisi yapıyor; ATOLYE_V3_KAPAK=1 açar), kapak adımı YouTube paketini yazmaya devam eder.
+- 61dd988f: SoundRepair.voiceLift + ses-rotus anlaticiDb + MixInput.voiceLiftDb — müzik kesimi bitince sesler bütün fonun üstüne kaldırılır (≤6 dB).
+- cf7b75dd: Short slotları — Salı/Cumartesi yalnız tarih (tarih-savas, tarih-olay, siyaset), Perşembe genel; bir günde tek video (elle 14:00'e konan video o günü tutar, 6b9c40e8).
+- e5eae5d5: Short kapanışı tek kelimeyle cevaplanan soru + kısa takip çağrısı (yazar TR/EN, ClosingLine.oneWordAnswerable, kapı satırı).
+- 6b9c40e8: Niş beyni takvime göre öneriyor (NicheCalendar; panelde "Takvimimize göre önümüzdeki Short'lar" + Sipariş et, AYAS sohbeti), istem yalnız Short ister (uzun videolar durdu).
+- 64fae8c6 / 4de7e916: soluk dönem resimleri indirilirken restore; web çalışması filtresi bizde olanları (üniforma atlası, Foley, restorasyon) eler.
+- BEKLEYEN: (1) "ilk 12 sn harita yok" + ilk karede ad+sayı kuralı — savaş Short'larının harita açılışını değiştirdiği için owner kararı bekliyor; (2) QC'nin el düzenli bölümde ilk olayı/diyalog oranını yanlış ölçmesi; (3) VoxCPM2 0xC0000005 çökmesi (her ses adımında, Kokoro'ya düşüyor); (4) toplu canlıya alım — NicheReportPanel UI değişikliği için önce ayas-ui-audit.
+- Doğrulama: tsc 0, lint 0/0; smoke youtube 12, youtube-yukleme 12, niche-view 12, niche 15, channel-goals 21, brain-intervention-2 14, mix 26, script 75, episode-director 95, council 21, firewall 13.
+
 ## 7 Aralık 2026 — Lale Short'u izlenmedi (zayıf kanca) → Short açılış kontrolleri; telefon erişimi; temp, canlı kopya ve patch sandbox birikmesi (canlı a5946869)
 
 - Teşhis: lale Short'u Z0oFADeqBvI (%39 izlemeye devam) — sorunun nesnesi ilk 3 sn'de ekranda yoktu, alt yarı boştu. b27a6d8f (ücretsiz model, Claude incelemesi): `council/OpeningSubject.ts` (başlıktaki konu ilk 3 sn'de görünmüyorsa seçilen resimle sahne 0 yeniden planlanır), `PixelCheck.emptyBottomCheck`; QC satırları "Açılış konusu:" (kurgu/kanca 3) ve "Açılış ekranı dolu:" (animasyon/kanca 2). "İlk satır başlığı tekrar etmesin" kuralı owner'ın 23 Kasım kuralıyla çeliştiği için eklenmedi (owner karar verirse değişir).
