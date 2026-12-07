@@ -340,6 +340,12 @@ async function main(): Promise<void> {
     assert.equal(studyFitRefusal(idea("Integrate USGS historical topographic map data")), "tek ülkeye özel veri");
     assert.equal(studyFitRefusal(idea("Implement high-performance TypeScript tooling", "Adopt Deepkit or tsz (Rust-based).")), "derleyici değişimi videoyu iyileştirmez");
     assert.equal(studyFitRefusal(idea("Integrate an FFmpeg command generator tool")), "dış araç/servis ekleme");
+    // Already in the studio (owner, 7 Dec 2026): the three ideas that reached the queue and were built for nothing.
+    assert.equal(studyFitRefusal(idea("Add historical uniform evolution to research", "An archive of the evolution of uniforms and weapons.")), "bizde zaten var: dönem atlası + dönem arşivcisi");
+    assert.equal(studyFitRefusal(idea("Use analog-style Foley techniques for sound effects")), "bizde zaten var: kayıtlı fiziksel efekt sesleri");
+    assert.equal(studyFitRefusal(idea("Add digital restoration step to map assets", "Digital restoration improves vintage maps.")), "bizde zaten var: soluk resim restorasyonu");
+    assert.equal(studyFitRefusal(idea("Restore faded maps before use")), "bizde zaten var: soluk resim restorasyonu");
+    assert.equal(studyFitRefusal(idea("Give each soldier a rank badge on the uniform")), undefined, "a plain uniform detail is not the atlas");
     assert.equal(studyFitRefusal(idea("Integrate automated video editing tools")), "dış araç/servis ekleme");
     assert.equal(studyFitRefusal({ ...idea("Keep battle arrows clear of state names"), part: "marketing" }), "stüdyonun bir parçasına bağlı değil");
     assert.equal(studyFitRefusal({ title: "Keep battle arrows clear of state names", reason: "r".repeat(30), sources: [] }), "stüdyonun bir parçasına bağlı değil");

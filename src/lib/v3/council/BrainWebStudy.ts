@@ -282,6 +282,9 @@ export const STUDIO_ALREADY_HAS: readonly string[] = [
   "local royalty-free music composition (ACE-Step) and a sound effect library",
   "a short-shot rule (no shot under 1.5 s) and narrated actions acted on stage",
   "maps from OpenStreetMap, a map library and a period atlas, for any place in the world",
+  "period uniforms and costumes: an atlas of each era's sides and ranks, and an archivist that writes any missing era once and keeps it",
+  "recorded physical sound effect takes (Foley-style) before synthesis, with period prompts naming the real sources",
+  "faded period pictures (sketches, yellowed maps, dark paintings) get their tones and paper tint restored when downloaded",
 ];
 
 /** The studio's fixed limits, shown to the model. */
@@ -302,6 +305,10 @@ const FIT_RULES: readonly (readonly [RegExp, string])[] = [
   [/\b(dau|recommend(er|ation)s?|user retention)\b/i, "platform öneri sistemi konusu"],
   [/\busgs\b/i, "tek ülkeye özel veri"],
   [/\b(compiler|bundler|rust-based|deepkit|tsz)\b/i, "derleyici değişimi videoyu iyileştirmez"],
+  // Already in the studio (owner, 7 Dec 2026: "bizde olanları yapmakla uğraşmasın, onaya gelmesin").
+  [/\b(evolution|history) of (military )?uniforms?\b|\buniforms?\b[^.]{0,40}\b(evolution|archive|period|historical)\b/i, "bizde zaten var: dönem atlası + dönem arşivcisi"],
+  [/\bfoley\b/i, "bizde zaten var: kayıtlı fiziksel efekt sesleri"],
+  [/\bdigital(ly)? restor\w*|\brestor\w* (of )?(old |vintage |faded |antique )?(pictures?|images?|photos?|prints?|maps?|scans?)\b/i, "bizde zaten var: soluk resim restorasyonu"],
 ];
 
 /** Why an idea does not fit this studio (Turkish, for the log), or undefined when it does. Pure. */
