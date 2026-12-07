@@ -15,9 +15,12 @@ function git(cwd: string, args: readonly string[]): string {
   return execFileSync("git", [...args], { cwd, encoding: "utf8", windowsHide: true }).trim();
 }
 
+/** Every fixture repo this run made, removed when it ends (7 Dec 2026: 123 were left in the shared temp folder). */
+const fixtureRepos: string[] = [];
 /** A real, tiny, isolated git repo — never the real Atölye repo — so every sandbox test is a genuine `git worktree` operation with zero risk to the actual working tree. */
 function makeFixtureRepo(): { readonly repoRoot: string; readonly head: string } {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ayas-patch-sandbox-fixture-repo-"));
+  fixtureRepos.push(repoRoot);
   git(repoRoot, ["init", "-q"]);
   git(repoRoot, ["config", "user.email", "fixture@example.com"]);
   git(repoRoot, ["config", "user.name", "fixture"]);
@@ -226,4 +229,6 @@ async function main(): Promise<void> {
   console.log(`AYAS patch sandbox smoke: PASS (${count} scenarios)`);
   console.log(JSON.stringify({ status: "PASS", suite: "ayas-patch-sandbox", scenarios: count }));
 }
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => {
+  for (const dir of fixtureRepos) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+});
