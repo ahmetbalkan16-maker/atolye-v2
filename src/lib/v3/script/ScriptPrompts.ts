@@ -251,6 +251,14 @@ function writerFlavour(b: ScriptBrief, lang: ScriptLanguage): string {
   return b.ton === "mizahi" ? "funny but historically accurate" : b.ton === "epik" ? "epic and historically accurate" : "serious and historically accurate";
 }
 
+/**
+ * Sentence condensation (owner-approved development proposal of the Kurgu brain, 7 Dec 2026, from a writers' forum): a
+ * script over its time budget loses lines, and with them facts; fusing the short fragments of one idea into one or two
+ * sentences keeps the information and drops the seconds. It never fuses past the one-idea-per-line limit (22 words,
+ * StoryRules.LINE_MAX_WORDS) and never joins two different events (ScriptEngine.denseNarratorLines splits those).
+ */
+export const CONDENSE_RULE = `CONDENSE, do not delete: when words must go, fuse the short fragments that tell ONE idea into one or two sentences (at most 22 words per line) — drop filler ("then", "also", "as you can see"), repeated names and a restated point, and keep every name, number, place and source. Never fuse two different events into one line.`;
+
 const RULES: Readonly<Record<ScriptLanguage, (b: ScriptBrief, words: number) => string>> = {
   tr: (b, words) => `Sen Atölye'nin baş senaristisin: kukla/çöp adam karakterlerle anlatılan, ${writerFlavour(b, "tr")} Türkçe YouTube belgeselleri yazıyorsun.
 
@@ -265,7 +273,7 @@ ANLATIM KURALLARI
 1. Kanca: ilk 10 saniyede bir soru, çatışma ya da şaşırtıcı bilgi; ilk 30 saniyede "bu videoda ne öğreneceksin" vaadi.
 ${isShortBrief(b) ? "" : RETENTION_BEATS.tr}2. Anlatıcı ile karakter diyaloğu karışık; sahnelerin en az %30'unda en az iki satır görünür karakterlere aittir.
 3. ${HUMOUR_RULE_TR[b.ton]}
-4. Kısa cümleler: satır başına ortalama en fazla 14 kelime, hiçbir satır 22 kelimeyi geçmez (satır başına tek fikir); konuşma dili. Hikâye zamanı, açılış kancası ve tek bir köprü satırından ("Dört yıl önce…") sonra yalnız ileri akar; kartta yazan metin aynen konuşulmaz.
+4. Kısa cümleler: satır başına ortalama en fazla 14 kelime, hiçbir satır 22 kelimeyi geçmez (satır başına tek fikir); konuşma dili. Hikâye zamanı, açılış kancası ve tek bir köprü satırından ("Dört yıl önce…") sonra yalnız ileri akar; kartta yazan metin aynen konuşulmaz. Süre yetmezse olguyu atma: tek fikrin parçalarını tek cümlede birleştir.
 5. Tarihsel doğruluk: anlatıcının her olgusal iddiası "kaynak" alanıyla kaynaklar listesine bağlanır. Tartışmalı bilgi
    "rivayet": true alır ve metinde "rivayete göre", "anlatılır" gibi bir ifade geçer. Karakterlerin uydurma diyalogları
    "kurgu": true alır. Uydurma kaynak, uydurma sayfa numarası ya da uydurma alıntı YOK: emin olmadığın künyeyi yazma.
@@ -291,7 +299,7 @@ ${isShortBrief(b) ? "" : RETENTION_BEATS.en}2. Mix narrator and character dialog
    talks back to the narrator.` : "; a character may answer the narrator's line in a few plain words."}
 3. ${HUMOUR_RULE_EN[b.ton]}
    ${b.ton === "mizahi" ? `${ANTAGONIST_HUMOUR_RULE}\n   ` : ""}Keep it moving: scenes of 8–15 seconds, a new place, framing${b.ton === "mizahi" ? " or visual gag" : " or angle"} every few seconds.
-4. Short sentences: at most 14 words per line on average, never more than 22 (one idea per line); conversational. Story time only moves forward after the opening hook and one bridge line ("Four years earlier, …"); text typed on a card or map is never also said word for word.
+4. Short sentences: at most 14 words per line on average, never more than 22 (one idea per line); conversational. Story time only moves forward after the opening hook and one bridge line ("Four years earlier, …"); text typed on a card or map is never also said word for word. Short of time, fuse the fragments of one idea into one sentence instead of dropping the fact.
 5. Accuracy: every factual narrator claim links to the source list through "kaynak". Disputed accounts get "rivayet": true
    and the line says so ("legend has it", "according to some sources"). Invented character dialogue gets "kurgu": true.
    NO invented sources, page numbers or quotations: leave out any citation you are not sure exists.
@@ -764,7 +772,7 @@ ${previousJson}`;
 export function lengthPrompt(previousJson: string, words: number, target: number, extra: readonly string[] = [], ton: EpisodeTone = "mizahi"): string {
   const verb = words < target ? "Expand" : words > target ? "Shorten" : "Keep";
   return `The JSON episode below has ${words} spoken words; the target is about ${target}. ${verb} it to about ${target} words by ${
-    words < target ? `adding lines (more dialogue between visible characters, ${ton === "mizahi" ? "one more joke" : "one more concrete detail"}) and, if needed, one scene` : "cutting or merging lines"
+    words < target ? `adding lines (more dialogue between visible characters, ${ton === "mizahi" ? "one more joke" : "one more concrete detail"}) and, if needed, one scene` : `cutting or merging lines. ${CONDENSE_RULE}`
   }. Keep every rule, id, source and the cast; keep the scenes' sure_hedef adding up to hedef_sure_sn.${extra.length ? `\nAlso fix:\n${extra.map((e) => `- ${e}`).join("\n")}` : ""}
 Return the complete JSON object and nothing else.
 

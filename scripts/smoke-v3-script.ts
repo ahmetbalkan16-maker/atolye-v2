@@ -14,7 +14,7 @@ import { infoboxFacts, parseInfobox, wikitextToPlain } from "../src/lib/v3/resea
 import { articleExcerpt, articleSource, castCandidates, castExcerpt, copiesWikipedia, factPrompt, fetchInfoboxFacts, normalizeForMatch, readTopic, researchDepth, researchTopic, resolveTopic, sourceId, topicPhrase, topicPrompt, verifyFacts, webSkipReason, wikidataFacts, wikidataItemIds, wikidataSource, wikidataTime } from "../src/lib/v3/research/SourceResearch";
 import { cleanUrl, htmlToText, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSourceId } from "../src/lib/v3/research/WebResearch";
 import { applyFactCheck, callsByName, changesPerson, confirmSupport, COPY_RUN_WORDS, copiedFromSources, correctionSupported, denseNarratorLines, dialogueSceneRatio, extractJson, FACT_CHECK_RETRY_MAX_TOKENS, MAX_LENGTH_DROPS, rewriteMaxTokens, knownNames, ScriptError, sceneShortfalls, unresolvedErrors, writerMaxTokens, writeScript } from "../src/lib/v3/script/ScriptEngine";
-import { ANTAGONIST_HUMOUR_RULE, bankFactLines, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { ANTAGONIST_HUMOUR_RULE, bankFactLines, CONDENSE_RULE, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { closingSpeaker, closingText, ensureClosingLine, mainCharacter } from "../src/lib/v3/script/ClosingLine";
 import { bankSourcesOnly, carryShortfall, chapterBrief, chapterCount, chapterProblems, CHAPTER_CARRY_MAX, isLongForm, prefixScenes, readOutline, withChapterCard } from "../src/lib/v3/script/LongForm";
 import { clipSummary, fixFieldLimits, normalizeDraft, shortStrengthLabel } from "../src/lib/v3/script/DraftNormalizer";
@@ -32,7 +32,7 @@ import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookAnchorProblems, type
 import { actionLines, backstoryPhrases, backstoryProblems, openingBeforeAction, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { slopHits, slopProblems } from "../src/lib/v3/script/SlopCheck";
 import { NEWS_RUN_MIN, newsRuns, SATIRE_MAX_ASKS, satireProblems } from "../src/lib/v3/script/SatireCheck";
-import { datedMoments, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
+import { datedMoments, LINE_MAX_WORDS, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
 import { cachedDiscountUsd, cachedTokensOf, fellBackChecks, V3Budget, V3BudgetError, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { OpenAITextProvider } from "../src/lib/v3/script/OpenAIText";
 import { voxcpmLanguages } from "../src/lib/v3/tts/Voxcpm";
@@ -597,6 +597,19 @@ async function main() {
     assert.ok(lengthPrompt("{}", 10, 100).includes("one more joke") && lengthPrompt("{}", 10, 100, [], "mizahi").includes("one more joke"));
     for (const ton of ["ciddi", "epik"] as const) assert.ok(!lengthPrompt("{}", 10, 100, [], ton).includes("joke"), `${ton} length round`);
     assert.ok(sceneShortfalls({ ...episode(), ton: "mizahi" }, 400)[0]!.includes("a joke") && !sceneShortfalls({ ...episode(), ton: "ciddi" }, 400)[0]!.includes("joke"));
+  });
+
+  await scenario("I1b sentence condensation (Kurgu proposal, 7 Dec 2026): a too-long script is shortened by fusing fragments, never by dropping facts; an expand round does not carry it", () => {
+    for (const ton of ["mizahi", "ciddi", "epik"] as const) {
+      const shorten = lengthPrompt("{}", 200, 100, [], ton);
+      assert.ok(shorten.includes("Shorten") && shorten.includes(CONDENSE_RULE) && shorten.includes("do not delete"), `${ton} shorten round asks to condense`);
+      assert.ok(!lengthPrompt("{}", 10, 100, [], ton).includes("CONDENSE"), `${ton} expand round`);
+    }
+    assert.ok(CONDENSE_RULE.includes(String(LINE_MAX_WORDS)), "the rule keeps the one-idea-per-line limit");
+    for (const dil of ["en", "tr"] as const) {
+      const p = writingPrompt({ konu: "Fall of Rome", donem: "476", hedefSureSn: 600, ton: "ciddi", dil }, CATALOG);
+      assert.ok(dil === "en" ? p.includes("fuse the fragments of one idea") : p.includes("tek fikrin parçalarını tek cümlede birleştir"), `${dil} writing prompt carries the rule`);
+    }
   });
 
   await scenario("I2 retention beats (owner, 19 Nov 2026, from youtube-skills): a long video's cold open, promise, open question and re-hooks; a Short's callback; a greeting opening is warned", () => {
