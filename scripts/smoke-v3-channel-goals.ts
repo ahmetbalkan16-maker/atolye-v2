@@ -23,7 +23,7 @@ import {
   PERFORMANCE_METRICS, performanceLessons, pilotTrends, recordViewRatio, scenePlanCheck, shortBeatRule, shortBeats, subscribeTexts, type VideoPerformanceRecord, viewTargetSeconds,
 } from "../src/lib/v3/publish/ChannelGoals";
 import { slotDaysText } from "../src/lib/v3/publish/PublishCalendar";
-import { closingQuestion } from "../src/lib/v3/script/ClosingLine";
+import { closingQuestion, invitesToSubscribe, oneWordAnswerable } from "../src/lib/v3/script/ClosingLine";
 import type { Episode } from "../src/lib/v3/episode/EpisodeTypes";
 import { keepRound, restoreRound } from "../src/lib/v3/council/RetouchBrain";
 import { judgeAndTeach, linkCandidates, linkOrder, loadTimeline, ordersWithPackages } from "../src/lib/v3/publish/ChannelLearning";
@@ -575,6 +575,14 @@ async function main() {
     assert.equal(closingQuestion(ep("(grinning) We won. But will Rome forgive me? Subscribe to Crowns & Doodles!")), "But will Rome forgive me?");
     assert.equal(closingQuestion(ep("Subscribe to Crowns & Doodles — who wins next?")), undefined, "a question after the invitation is not the opening question");
     assert.equal(closingQuestion(ep("Who blinks first now?")), undefined, "no invitation");
+    // Channel decision, 7 Dec 2026: a question answered in one word, then a short follow call.
+    assert.equal(closingQuestion(ep("Would you have bought one? Yes or no? Follow for more.")), "Would you have bought one? Yes or no?");
+    assert.equal(closingQuestion(ep("Sen alır mıydın? Evet mi hayır mı? Devamı için takip et.")), "Sen alır mıydın? Evet mi hayır mı?");
+    assert.equal(invitesToSubscribe("They follow the river north."), false, "a bare follow is no invitation");
+    assert.deepEqual(
+      ["Would you have bought one? Yes or no?", "Hero or villain?", "So who blinks first now?", "What did it change?", "Kahraman mı, hain mi?", "Sen alır mıydın?", "Kim geri adım atacak?", "Who wins, Rome or Carthage?"].map(oneWordAnswerable),
+      [true, true, false, false, true, true, false, true],
+    );
     const en = subscribeTexts(goals, "en", "So who blinks first now?");
     assert.equal(en.aciklama, "Crowns & Doodles: history's most insane moments, told on a map in about a minute. A new one every Tue, Thu & Sat — subscribe so you don't miss the next.");
     assert.equal(en.sabitYorum, "So who blinks first now? Tell us in the comments 👇 A new insane history moment every Tue, Thu & Sat — subscribe so you don't miss it.");

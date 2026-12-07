@@ -9,8 +9,11 @@ import { LONG_FORM_MIN_S } from "./V3Budget";
  * given to the main character, or one is added. No model.
  */
 
-/** Words that make a line a subscribe invitation. */
-const SUBSCRIBE = /\b(?:subscrib\p{L}*)|abone/iu;
+/**
+ * Words that make a line the closing invitation: subscribe, or since the channel decision of 7 Dec 2026 a short follow
+ * call ("Follow for more.", "Devamı için takip et."). A bare "follow" is no invitation ("they follow the river").
+ */
+const SUBSCRIBE = /\b(?:subscrib\p{L}*)|abone|\bfollow\s+(?:for|us|me|crowns|the\s+channel)\b|takip\s+et/iu;
 
 /** Whether a line invites the viewer to subscribe (a long episode has it once, at its very end: LongForm.chapterProblems). */
 export const invitesToSubscribe = (text: string): boolean => SUBSCRIBE.test(text);
@@ -25,8 +28,31 @@ export function closingQuestion(episode: Pick<Episode, "sahneler">): string | un
   if (!end || !invitesToSubscribe(end.metin)) return undefined;
   const speech = end.metin.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
   // The last question sentence before the invitation's word ("Who blinks first now?").
-  const asked = speech.slice(0, speech.search(SUBSCRIBE)).match(/[^.!?…]*\?/g)?.at(-1)?.trim();
-  return asked && /\p{L}/u.test(asked) ? asked : undefined;
+  const questions = (speech.slice(0, speech.search(SUBSCRIBE)).match(/[^.!?…]*\?/g) ?? []).map((q) => q.trim()).filter((q) => /\p{L}/u.test(q));
+  const last = questions.at(-1);
+  if (!last) return undefined;
+  // "Would you have bought one? Yes or no?": a bare choice belongs to the question before it.
+  const prev = questions.at(-2);
+  return prev && BARE_CHOICE.test(last) ? `${prev} ${last}` : last;
+}
+
+/** A bare one-word choice standing alone after a question ("Yes or no?", "Evet mi hayır mı?"). */
+const BARE_CHOICE = /^\p{L}+\s+(?:or|mi|mı|mu|mü|yoksa)\s+\p{L}+(?:\s+(?:mi|mı|mu|mü))?\s*\?$/iu;
+
+/**
+ * Whether a closing question can be answered in one word (channel decision, 7 Dec 2026: comments were near zero; a
+ * one-word answer is the comment a scroller writes): a yes/no question (it opens on an auxiliary verb, or carries a
+ * Turkish question particle), or a choice between two ("Hero or villain?", "Kahraman mı, hain mi?"). An open
+ * "what/who/how" question is not one.
+ */
+export function oneWordAnswerable(question: string): boolean {
+  const q = question.trim();
+  if (/\byes\s+or\s+no\b|\bevet\s+mi\b/iu.test(q)) return true;
+  if (/^(?:so\s+|and\s+|but\s+|well,?\s+)?(?:would|could|did|do|does|was|were|is|are|should|can|will|have|has|had|am)\b/iu.test(q)) return true;
+  if (/\b\p{L}+\s+or\s+\p{L}+\s*\?$/iu.test(q)) return true;
+  if (/^(?:so\s+)?(?:who|what|whom|which|why|how|when|where|kim|ne|neden|nasıl|niçin|hangi)\b/iu.test(q)) return false;
+  // The Turkish question particle with its endings ("mı", "mıydın", "musun", "miyiz") as its own word.
+  return /\s(?:mi|mı|mu|mü)(?:y?[dsmzn]\p{L}*)?(?:\s*[,?]|\s+\p{L}+\s*\?)/iu.test(q);
 }
 
 /**

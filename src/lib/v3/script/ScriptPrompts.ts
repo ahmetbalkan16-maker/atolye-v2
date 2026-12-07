@@ -465,11 +465,11 @@ ${b.kisaZamanHaritasi ?? ""}${b.hedefSureSn >= SHORT_SHARES_FROM_S ? shortShares
 - "Ne öğreneceksin" vaadi ve sonraki videoya köprü YOK.
 - Son, başa bağlanır: davetten hemen önceki satır sorunun cevabını tek cümlede, sorunun kendi sözleriyle söyler; video
   başa döndüğünde soru yeniden anlam kazanır.
-- EN SON satırı ANA KARAKTER (en çok konuşan görünür karakter, son sahnede) kendi üslubuyla söyler: izleyiciyi kanalımız
-  Crowns & Doodles'a abone olmaya davet eden, konuya bağlı, ${inviteTone(b, "tr")} bir cümle. Bu satır konuyla ilgili merak
-  uyandıran AÇIK bir soruyla başlar — hikâyenin bıraktığı, henüz cevaplanmamış bir soru (ne olacak, kim geri adım atacak,
-  bu neyi değiştirdi); kaynak bankasında olmayan bir olay uydurmaz — sonra daveti söyler (toplam en fazla 20 kelime).
-  Böylece Short soruyla açılır ve soruyla kapanır.`,
+- EN SON satırı ANA KARAKTER (en çok konuşan görünür karakter, son sahnede) kendi üslubuyla söyler, konuya bağlı ve
+  ${inviteTone(b, "tr")}: önce izleyicinin TEK KELİMEYLE yorum yazabileceği bir soru (evet/hayır ya da iki seçenek: "Sen
+  alır mıydın? Evet mi hayır mı?", "Kahraman mı, hain mi?"), sonra kısa bir takip çağrısı ("Devamı için takip et.").
+  Toplam en fazla 16 kelime; kaynak bankasında olmayan bir olay uydurmaz. Böylece Short soruyla açılır, yorum isteyen
+  bir soruyla kapanır (kanal kararı, 7 Ara 2026: yorum ve abone neredeyse sıfır; tek kelimelik cevap yorum yazdırır).`,
   en: (b, words) => `
 
 YOUTUBE SHORT — this is a YouTube Short of ${b.hedefSureSn} seconds or less, watched upright on a phone in a feed: every map is drawn vertically and fills the screen; a character scene is shown whole across the middle of the screen with the question written above it. Where these rules differ from the rules above or below, these win:
@@ -509,11 +509,11 @@ ${b.kisaZamanHaritasi ?? ""}${b.hedefSureSn >= SHORT_SHARES_FROM_S ? shortShares
 - The end ties back to the start: the line just before the invitation answers the question in one sentence, in the
   question's own words, so when the Short starts over the question lands again.
 - The VERY LAST line is spoken by the MAIN CHARACTER (the visible character with the most lines, on stage in the last
-  scene), in their own voice: a ${inviteTone(b, "en")} invitation to subscribe to our channel Crowns & Doodles, tied to the topic.
-  The line OPENS with one intriguing, OPEN question about the topic — one the story leaves unanswered (what happens
-  next, who backs down first, what it changed) and that invents no event outside the source bank — then gives the
-  invitation, at most 20 words in all ("So who blinks first now? Subscribe to Crowns & Doodles and find out."). So the
-  Short opens on a question and closes on one.`,
+  scene), in their own voice, ${inviteTone(b, "en")} and tied to the topic: first a question the viewer can answer in ONE
+  WORD in the comments (yes/no, or one of two choices: "Would you have bought one? Yes or no?", "Hero or villain?"),
+  then a short follow call ("Follow for more."). At most 16 words in all; it invents no event outside the source bank.
+  So the Short opens on a question and closes on one that asks for a comment (channel decision, 7 Dec 2026: comments
+  and subscribers were near zero; a one-word answer is the comment a scroller actually writes).`,
 };
 
 function bankText(bank: SourceBank | undefined): string {

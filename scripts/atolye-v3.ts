@@ -97,7 +97,7 @@ import { applySoundFix, planSoundFixes, readSoundState, retakeKey, SOUND_STATE_F
 import { DESCRIPTION_MAX_BYTES, fitDescriptionReport, REQUIRED_CREDIT } from "../src/lib/v3/publish/YoutubeUpload";
 import { PREVIEW_SCALE } from "../src/lib/v3/render/RemotionRunner";
 import { checkFacts, dialogueSceneRatio, ScriptError, writeScript } from "../src/lib/v3/script/ScriptEngine";
-import { closingQuestion, ensureClosingLine } from "../src/lib/v3/script/ClosingLine";
+import { closingQuestion, ensureClosingLine, oneWordAnswerable } from "../src/lib/v3/script/ClosingLine";
 import { OPENING_PICTURE_FLOOR, SHORT_MIN_PICTURES, SHORT_SHARES_FROM_S, toldNotShown } from "../src/lib/v3/script/MapRules";
 import { slopHits } from "../src/lib/v3/script/SlopCheck";
 import { openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
@@ -2001,7 +2001,7 @@ async function main() {
         { stage: "export", area: "gorsel", ok: pixelCount === 0, weight: Math.min(3, Math.max(1, pixelCount ?? 1)), unmeasured: pixelCount === undefined, text: `Piksel: ${pixelCount ?? "ölçülmedi"} kusur (karanlık bant, flaş)` },
         ...(session ? [{ stage: "senaryo" as const, area: "hikaye" as const, ok: session.puan >= 7, weight: 2, text: `Yönetmen kurulu ${session.puan}/10 (${session.raporlar.map((r) => `${BRAIN_NAMES[r.beyin]} ${r.puan}`).join(", ")}; hedef ≥ 7)` }] : [{ stage: "senaryo" as const, area: "hikaye" as const, ok: false, unmeasured: true, text: "Yönetmen kurulu: oturum yok" }]),
         { stage: "senaryo", area: "dogruluk", ok: !history.length, weight: 4, block: "tarih", text: `Araştırma beyninin eksikleri: ${history.length ? history.map((x) => `${x.baslik} (${x.yer ?? "senaryo"})`).join("; ") : "yok"}` },
-        ...(shorts ? [{ stage: "senaryo" as const, area: "final" as const, ok: Boolean(ending), weight: 3, text: `Kapanış: ${ending ? `açık soruyla bitiyor ("${ending.slice(0, 80)}") + abone daveti` : "son satır açık soru + abone daveti değil (ClosingLine)"}` }] : []),
+        ...(shorts ? [{ stage: "senaryo" as const, area: "final" as const, ok: Boolean(ending) && oneWordAnswerable(ending!), weight: 3, text: `Kapanış: ${ending ? `soruyla bitiyor ("${ending.slice(0, 80)}")${oneWordAnswerable(ending) ? " — tek kelimeyle cevaplanır" : " — TEK KELİMEYLE CEVAPLANMAZ"} + takip/abone çağrısı` : "son satır soru + takip/abone çağrısı değil (ClosingLine)"} (kanal kararı 7 Ara 2026: evet/hayır ya da iki seçenekli soru, sonra kısa takip çağrısı)` }] : []),
         { stage: "kurgu", area: "final", ok: holdS <= (shorts ? 4 : 8), weight: shorts ? 1 : 3, text: `Kapanış duruşu: son görsel olaydan sona ${holdS.toFixed(1)} sn (${tc(durationS - holdS)}–${tc(durationS)}; hedef ≤ ${shorts ? 4 : 8} sn, final hareketsiz beklememeli)` },
         // The picture's own changes in the last CLOSING_TEMPO_S (the Iran war Short held one framing 54–64 s while lines
         // still counted as events above); the Director cuts beats in there (withOpeningBeats `from`), a map is reported.
