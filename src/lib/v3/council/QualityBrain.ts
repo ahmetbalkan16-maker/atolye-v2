@@ -8,7 +8,7 @@ import { type CouncilLog, readJsonAnswer } from "./Council";
 import { exampleDir, type Lesson, recall, remember } from "./ExperienceMemory";
 import { type LayoutFault, type LayoutFile, layoutFaults, shortsUiFaults } from "./LayoutCheck";
 import { mapFramingFaults } from "./MapFramingCheck";
-import { type PixelFault, pixelFaults, popFaults, scanVideo } from "./PixelCheck";
+import { flickerFaults, type PixelFault, pixelFaults, popFaults, scanVideo } from "./PixelCheck";
 
 /**
  * The quality brain (Kalite beyni) watches the finished video the way the owner asked a person to: a frame every few
@@ -250,6 +250,7 @@ const PIXEL_TITLES: Readonly<Record<PixelFault["tur"], { baslik: string; oneri: 
   zemin: { baslik: "zemin rengi bir an bozuk", oneri: "harita zemini (kabartma resmi) yüklenmeden kare çizilmiş: render parçası başı ya da geçiş" },
   karanlik: { baslik: "bir an kararan görüntü", oneri: "geçişte ya da render parçası başında boş kare" },
   sicrama: { baslik: "planlanmamış ani sıçrama", oneri: "bir görsel/karakter bir karede belirdi ya da kaydı; geçişi ya da yüklenmeyi kontrol et" },
+  titreme: { baslik: "görüntü titriyor", oneri: "kareler art arda farklı durumdan çizilmiş: geç yüklenen font/görsel, rastgele (Math.random) değer ya da render parçası dikişi; animasyon yalnız kareden hesaplanmalı" },
 };
 
 /**
@@ -307,8 +308,8 @@ export async function pixelReview(input: { readonly paths: Pick<V3Paths, "ffmpeg
   const frames = await scanVideo(input.paths.ffmpeg, input.video, { fps: input.plan.fps, width: input.plan.width, height: input.plan.height });
   const faults = pixelFaults(frames, pixelSkip(input.plan));
   for (const x of faults) input.council.find({ beyin: "kalite", onem: x.to - x.from >= MEASURED_FAULT_S ? "eksik" : "uyari", baslik: PIXEL_TITLES[x.tur].baslik, ayrinti: x.ayrinti, oneri: PIXEL_TITLES[x.tur].oneri, tur: "kod", yer: span(x.from, x.to) });
-  // Pops are a warning only (never part of the count above: not the retouch round's fault count, not the delivery gate).
-  for (const x of popFaults(frames, pixelSkip(input.plan), plannedCuts(input.plan))) input.council.find({ beyin: "kalite", onem: "uyari", baslik: PIXEL_TITLES.sicrama.baslik, ayrinti: x.ayrinti, oneri: PIXEL_TITLES.sicrama.oneri, tur: "kod", yer: span(x.from, x.to) });
+  // Pops and flicker are a warning only (never part of the count above: not the retouch round's fault count, not the delivery gate).
+  for (const x of [...popFaults(frames, pixelSkip(input.plan), plannedCuts(input.plan)), ...flickerFaults(frames, pixelSkip(input.plan), plannedCuts(input.plan))]) input.council.find({ beyin: "kalite", onem: "uyari", baslik: PIXEL_TITLES[x.tur].baslik, ayrinti: x.ayrinti, oneri: PIXEL_TITLES[x.tur].oneri, tur: "kod", yer: span(x.from, x.to) });
   return faults.length;
 }
 

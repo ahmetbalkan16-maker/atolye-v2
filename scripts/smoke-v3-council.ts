@@ -14,7 +14,7 @@ import { designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameE
 import { mapFramingFaults } from "../src/lib/v3/council/MapFramingCheck";
 import { cutSides, layoutFaults, MIN_PROBES, overlapShare } from "../src/lib/v3/council/LayoutCheck";
 import { examScore, eyeQuestion, faultsAt, type FrameQuestion, MIN_EYE_QUESTIONS, questionProblems } from "../src/lib/v3/council/QualityExam";
-import { BAND_MIN_FRAMES, frameDiff, frameStats, PIXEL_H, PIXEL_W, pixelFaults, POP_MIN_DIFF, popFaults } from "../src/lib/v3/council/PixelCheck";
+import { BAND_MIN_FRAMES, flickerFaults, frameDiff, frameStats, meanLuma, PIXEL_H, PIXEL_W, pixelFaults, POP_MIN_DIFF, popFaults } from "../src/lib/v3/council/PixelCheck";
 import type { V3LayoutBox } from "../src/lib/v3/render/RenderPlanTypes";
 import { decideRepair, describeRepair, knownRemedy, parseRepair, type RepairContext } from "../src/lib/v3/council/RepairBrain";
 import { type ExamManifest, type ExamQuestion, gradeAnswer } from "../src/lib/v3/council/BrainExam";
@@ -430,6 +430,32 @@ async function main() {
     // The plan's own cuts: shot starts with their transition, period pictures and cards.
     const cuts = plannedCuts({ fps: 30, shots: [{ start: 0, duration: 60, transitionIn: "kes", titleCards: [] }, { start: 60, duration: 60, transitionIn: "kaydir", inserts: [{ start: 30, end: 45 }], titleCards: [{ start: 50, end: 59 }] }] } as unknown as Parameters<typeof plannedCuts>[0]);
     assert.deepEqual(cuts.map((c) => [Math.round(c.from * 30), Math.round(c.to * 30)]), [[0, 0], [60, 72], [90, 90], [105, 105], [110, 110], [119, 119]]);
+  });
+
+  await scenario("P3 the flicker detector (7 Dec 2026): brightness alternating brighter/darker on many frames in a row is a warning; fades, one flash, shimmer, planned cuts are not; never part of pixelFaults", () => {
+    const calm = { sea: 0, dark: 0 };
+    const scan = (luma: (i: number) => number, n = 90) => Array.from({ length: n }, (_, i) => ({ t: i / 30, s: calm, luma: luma(i) }));
+    assert.ok(Math.abs(meanLuma(new Uint8Array([100, 100, 100, 200, 200, 200]), 2, 1) - 150) < 1e-6, "grey pixels: the mean of their values");
+    assert.deepEqual(flickerFaults(scan(() => 120)), [], "a steady picture has none");
+    const flick = flickerFaults(scan((i) => (i >= 30 && i < 45 ? (i % 2 ? 150 : 120) : 120)));
+    assert.equal(flick.length, 1, "one run");
+    assert.equal(flick[0]!.tur, "titreme");
+    assert.ok(flick[0]!.from >= 29 / 30 - 1e-9 && flick[0]!.to <= 46 / 30 + 1e-9, `${flick[0]!.from}-${flick[0]!.to}`);
+    assert.ok(flick[0]!.ayrinti.includes("30.0"), flick[0]!.ayrinti);
+    // Not a flicker: a shimmer under the step, a single flash, a slow fade, a run too short.
+    assert.deepEqual(flickerFaults(scan((i) => 120 + (i % 2 ? 3 : 0))), [], "old-film shimmer (±3)");
+    assert.deepEqual(flickerFaults(scan((i) => (i === 40 ? 200 : 120))), [], "one flash is the pop/flash checks'");
+    assert.deepEqual(flickerFaults(scan((i) => 20 + i * 2)), [], "a steady fade changes the same way every frame");
+    assert.deepEqual(flickerFaults(scan((i) => (i >= 30 && i < 34 ? (i % 2 ? 150 : 120) : 120))), [], "four flips are no flicker");
+    // Frames without luma (an older scan) are not judged.
+    assert.deepEqual(flickerFaults(Array.from({ length: 90 }, (_, i) => ({ t: i / 30, s: calm }))), []);
+    // Designed moments: skipped times and the plan's own cuts break the run.
+    const wild = (i: number) => (i % 2 ? 150 : 120);
+    assert.deepEqual(flickerFaults(scan(wild), (t) => t < 90 / 30), [], "a skipped video is not judged");
+    assert.deepEqual(flickerFaults(scan(wild, 40), undefined, [{ from: 0, to: 40 / 30 }]), [], "a planned cut covering the run");
+    assert.equal(flickerFaults(scan(wild, 40), undefined, [{ from: 20 / 30, to: 20 / 30 }]).length, 2, "a cut in the middle splits it in two runs of 6+");
+    // Warning only: pixelFaults never reports it.
+    assert.deepEqual(pixelFaults(scan(wild)), []);
   });
 
   await scenario("L the layout check (owner, 2 Nov 2026): a box cut by the edge or printed over another, only when it lasts; covers and skipped frames", () => {

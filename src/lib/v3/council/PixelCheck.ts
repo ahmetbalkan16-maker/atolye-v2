@@ -84,11 +84,20 @@ export function frameDiff(a: Uint8Array, b: Uint8Array): number {
   return n ? sum / n : 0;
 }
 
-/** One scanned frame: its time, its measures and `diff`, its difference from the frame before (none for the first). */
+/** Mean luma of one shrunk RGB frame, 0..255: how bright the whole picture is (the flicker check's one number). */
+export function meanLuma(rgb: Uint8Array, w = PIXEL_W, h = PIXEL_H): number {
+  const n = w * h;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += lumaOf(rgb[i * 3]!, rgb[i * 3 + 1]!, rgb[i * 3 + 2]!);
+  return n ? sum / n : 0;
+}
+
+/** One scanned frame: its time, its measures, `diff` (its difference from the frame before, none for the first) and `luma` (its mean brightness). */
 export interface ScannedFrame {
   readonly t: number;
   readonly s: PixelStats;
   readonly diff?: number;
+  readonly luma?: number;
 }
 
 /** Every frame of `video` (or of `from`–`to` seconds) at `fps`, measured, each with its difference from the frame before. */
@@ -106,7 +115,7 @@ export async function scanVideo(ffmpeg: string, video: string, opts: { readonly 
       pending = pending.length ? Buffer.concat([pending, d]) : d;
       while (pending.length >= size) {
         const frame = pending.subarray(0, size);
-        out.push({ t: from + out.length / opts.fps, s: frameStats(frame, PIXEL_W, PIXEL_H, opts.width, opts.height), ...(prev ? { diff: frameDiff(prev, frame) } : {}) });
+        out.push({ t: from + out.length / opts.fps, s: frameStats(frame, PIXEL_W, PIXEL_H, opts.width, opts.height), luma: meanLuma(frame), ...(prev ? { diff: frameDiff(prev, frame) } : {}) });
         prev = frame;
         pending = pending.subarray(size);
       }
@@ -119,7 +128,7 @@ export async function scanVideo(ffmpeg: string, video: string, opts: { readonly 
 }
 
 export interface PixelFault {
-  readonly tur: "serit" | "zemin" | "karanlik" | "sicrama";
+  readonly tur: "serit" | "zemin" | "karanlik" | "sicrama" | "titreme";
   readonly from: number;
   readonly to: number;
   readonly ayrinti: string;
@@ -237,6 +246,47 @@ export function popFaults(frames: readonly ScannedFrame[], skip?: (t: number) =>
     if (planned(t) || planned(frames[i - 1]!.t)) continue;
     faults.push({ tur: "sicrama", from: t, to: t + step, ayrinti: `bir karede ani sıçrama (kare farkı ${d[i]!.toFixed(1)}, çevresinde tipik ${((limit - 1) / POP_MULT).toFixed(1)})` });
   }
+  return faults;
+}
+
+/** A frame-to-frame change of the whole picture's mean luma under this (0..255) is not a flicker: a torch or old-film shimmer is ~1–3. */
+export const FLICKER_MIN_STEP = 6;
+/** Alternating brighter/darker changes in a row (at 30 fps ≈ 0.2 s) before it is a flicker and not a single flash. */
+export const FLICKER_MIN_FLIPS = 6;
+
+/**
+ * Flicker (Remotion's classic fault: a frame rendered from a different state than its neighbours — a font, image or
+ * state loaded late, a non-deterministic value, two render pieces' seam): the whole picture's mean brightness jumps
+ * brighter, darker, brighter… by at least FLICKER_MIN_STEP on FLICKER_MIN_FLIPS frames in a row. The pop check sees one
+ * isolated frame and the flash check a block of sea or black; neither sees a rapid alternation, whose big differences
+ * follow each other. `skip(t)` and `cuts` as in popFaults (a designed transition or card is not judged and breaks the run).
+ * A WARNING only, like pops: never part of pixelFaults, so never the retouch round's fault count or the delivery gate.
+ */
+export function flickerFaults(frames: readonly ScannedFrame[], skip?: (t: number) => boolean, cuts: readonly { readonly from: number; readonly to: number }[] = []): PixelFault[] {
+  const step = frames.length > 1 ? frames[1]!.t - frames[0]!.t : 1 / 30;
+  const planned = (t: number) => cuts.some((c) => t >= c.from - step * 0.5 && t <= c.to + step * 1.5);
+  const faults: PixelFault[] = [];
+  let run: { t: number; d: number }[] = [];
+  const closeRun = () => {
+    if (run.length >= FLICKER_MIN_FLIPS) {
+      const mean = run.reduce((a, r) => a + Math.abs(r.d), 0) / run.length;
+      faults.push({ tur: "titreme", from: run[0]!.t - step, to: run[run.length - 1]!.t + step, ayrinti: `parlaklık ${run.length} karede art arda inip çıktı (kare başına ortalama ${mean.toFixed(1)} birim)` });
+    }
+    run = [];
+  };
+  for (let i = 1; i < frames.length; i++) {
+    const [a, b] = [frames[i - 1]!, frames[i]!];
+    const d = a.luma !== undefined && b.luma !== undefined ? b.luma - a.luma : 0;
+    const designed = !!skip && (skip(b.t) || skip(a.t));
+    if (designed || planned(b.t) || planned(a.t) || Math.abs(d) < FLICKER_MIN_STEP) {
+      closeRun();
+      continue;
+    }
+    // Same direction as the change before: a fade or a move, not an alternation.
+    if (run.length && Math.sign(d) === Math.sign(run[run.length - 1]!.d)) closeRun();
+    run.push({ t: b.t, d });
+  }
+  closeRun();
   return faults;
 }
 
