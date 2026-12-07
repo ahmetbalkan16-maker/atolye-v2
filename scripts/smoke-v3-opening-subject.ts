@@ -60,6 +60,11 @@ async function main() {
     assert.equal(sameWord("tulips", "tulip"), true);
     assert.equal(sameWord("axis", "axes"), false);
     assert.equal(sameWord("tulip", "house"), false);
+    // A short name meets the archive's long one (7 Dec 2026: "fridges" in the title, "Refrigerator" in the Commons file).
+    assert.equal(sameWord("fridges", "refrigerator"), true);
+    assert.equal(sameWord("refrigerators", "fridge"), true);
+    assert.equal(sameWord("telephone", "phones"), true);
+    assert.equal(sameWord("fridge", "phone"), false);
   });
 
   await scenario("a drawn set and a card outside the words fail the tulip opening", () => {

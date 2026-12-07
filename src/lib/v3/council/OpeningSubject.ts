@@ -46,12 +46,26 @@ export function titleSubjectWords(title: string): string[] {
 }
 
 /**
- * Whether two words name the same thing despite a plural: a trailing "es" or "s" is dropped from either word when it is
+ * Short and long names of one object, mapped to one form: a question title says "fridge" while the archive's file and
+ * caption say "refrigerator" (7 Dec 2026, preparing "Why Were Early Fridges Deadly?"). Only exact everyday pairs.
+ */
+const SAME_THING: ReadonlyMap<string, string> = new Map([
+  ["refrigerator", "fridge"],
+  ["telephone", "phone"],
+  ["airplane", "plane"], ["aeroplane", "plane"],
+  ["automobile", "car"],
+  ["lightbulb", "bulb"],
+  ["television", "tv"],
+]);
+
+/**
+ * Whether two words name the same thing despite a plural or a short name (SAME_THING): a trailing "es" or "s" is dropped from either word when it is
  * longer than 4 letters ("houses" = "house", "spaniards" = "spaniard", "tulips" = "tulip"). Both readings are tried, so
  * "houses" (whose "es" is the word's own ending) still meets "house"; "axes" does not meet "axis".
  */
 export function sameWord(a: string, b: string): boolean {
-  const forms = (w: string) => (w.length > 4 ? [w, ...(w.endsWith("s") ? [w.slice(0, -1)] : []), ...(w.endsWith("es") ? [w.slice(0, -2)] : [])] : [w]);
+  const plain = (w: string) => (w.length > 4 ? [w, ...(w.endsWith("s") ? [w.slice(0, -1)] : []), ...(w.endsWith("es") ? [w.slice(0, -2)] : [])] : [w]);
+  const forms = (w: string) => plain(w).map((x) => SAME_THING.get(x) ?? x);
   const other = new Set(forms(b));
   return forms(a).some((w) => other.has(w));
 }
