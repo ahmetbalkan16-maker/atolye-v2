@@ -10,7 +10,7 @@ import path from "node:path";
 import { openai } from "../src/lib/ai/client";
 import type { AIProvider, AIProviderResult } from "../src/lib/ai/providers/AIProvider";
 import { BRAIN_NAMES, chiefItems, CouncilLog, councilMarkdown, isMeasureBrain, MEASURE_BRAINS, readInbox, writeCouncilReport } from "../src/lib/v3/council/Council";
-import { designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameExamples, frameKindAt, judgeFrame, layoutReview, layoutSkip, narratedSpans, pixelSkip, plannedCuts, qualityPrompt, qualityTimes, teachFrame } from "../src/lib/v3/council/QualityBrain";
+import { classifyQuickCuts, designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, frameChecks, frameExamples, frameKindAt, judgeFrame, layoutReview, layoutSkip, narratedSpans, pixelSkip, plannedCuts, qualityPrompt, qualityTimes, teachFrame } from "../src/lib/v3/council/QualityBrain";
 import { mapFramingFaults } from "../src/lib/v3/council/MapFramingCheck";
 import { cutSides, layoutFaults, MIN_PROBES, overlapShare } from "../src/lib/v3/council/LayoutCheck";
 import { examScore, eyeQuestion, faultsAt, type FrameQuestion, MIN_EYE_QUESTIONS, questionProblems } from "../src/lib/v3/council/QualityExam";
@@ -430,6 +430,19 @@ async function main() {
     // The plan's own cuts: shot starts with their transition, period pictures and cards.
     const cuts = plannedCuts({ fps: 30, shots: [{ start: 0, duration: 60, transitionIn: "kes", titleCards: [] }, { start: 60, duration: 60, transitionIn: "kaydir", inserts: [{ start: 30, end: 45 }], titleCards: [{ start: 50, end: 59 }] }] } as unknown as Parameters<typeof plannedCuts>[0]);
     assert.deepEqual(cuts.map((c) => [Math.round(c.from * 30), Math.round(c.to * 30)]), [[0, 0], [60, 72], [90, 90], [105, 105], [110, 110], [119, 119]]);
+  });
+
+  await scenario("P2b two cuts within 1.5 s on the finished video are told apart by the plan (7 Dec 2026, Fridge Short 64.1–65.4 s): transition / planned short shot / cut the plan does not make", () => {
+    type Plan = Parameters<typeof classifyQuickCuts>[1];
+    // A dissolve shot starts at 64 s (15 frames = 0.5 s); a cutaway runs 70.0–71.2 s; nothing else is planned.
+    const plan = { fps: 30, shots: [{ start: 1920, duration: 150, transitionIn: "cozul", titleCards: [] }, { start: 2070, duration: 300, transitionIn: "kes", inserts: [{ start: 30, end: 66 }], titleCards: [] }] } as unknown as Plan;
+    assert.deepEqual(classifyQuickCuts([10, 20, 30], plan, 1.5), [], "cuts far apart are none");
+    assert.deepEqual(classifyQuickCuts([64.1, 64.45], plan, 1.5).map((q) => q.kind), ["gecis"], "both cuts inside the dissolve's window: the transition itself");
+    assert.deepEqual(classifyQuickCuts([70.05, 71.2], plan, 1.5).map((q) => q.kind), ["plan"], "a cutaway's own start and end: a short shot the plan makes");
+    const stray = classifyQuickCuts([80, 81.3], plan, 1.5);
+    assert.deepEqual(stray.map((q) => q.kind), ["serbest"], "a pair the plan does not make is the real fault");
+    assert.equal(stray[0]!.from, 80);
+    assert.deepEqual(classifyQuickCuts([64.1, 65.4], plan, 1.5).map((q) => q.kind), ["serbest"], "1.3 s apart, past the dissolve window: not explained by it");
   });
 
   await scenario("P3 the flicker detector (7 Dec 2026): brightness alternating brighter/darker on many frames in a row is a warning; fades, one flash, shimmer, planned cuts are not; never part of pixelFaults", () => {

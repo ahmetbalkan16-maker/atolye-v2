@@ -266,6 +266,27 @@ export function plannedCuts(plan: Pick<V3RenderPlan, "fps" | "shots">): { from: 
   ]);
 }
 
+/** How far a measured cut may sit from a planned change and still be that change (seconds; scene detection is frame-rough). */
+const QUICK_CUT_SLACK_S = 0.2;
+
+/**
+ * Two picture changes closer than `holdS` on the finished video, each told apart by the plan (owner's quality proposal,
+ * 7 Dec 2026, Fridge Short: "videoda 1.5 sn içinde iki kesme — o anları kare kare izle: kısa çekim mi, geçiş mi"):
+ * `gecis` — both cuts lie in one transition's window (a dissolve or ink flash counts twice on the scene filter), nothing to
+ * fix; `plan` — each cut sits on a change the plan itself makes (a cutaway or card edge, a shot start), a short shot that
+ * shortShots reports from the plan; `serbest` — a cut the plan does not make (a stray flash or a render seam), the real fault.
+ */
+export function classifyQuickCuts(cuts: readonly number[], plan: Pick<V3RenderPlan, "fps" | "shots">, holdS: number): { from: number; to: number; kind: "gecis" | "plan" | "serbest" }[] {
+  const planned = plannedCuts(plan);
+  const near = (t: number) => planned.some((p) => t >= p.from - QUICK_CUT_SLACK_S && t <= p.to + QUICK_CUT_SLACK_S);
+  return cuts.slice(1).flatMap((to, i) => {
+    const from = cuts[i]!;
+    if (!(to - from < holdS)) return [];
+    const inTransition = planned.some((p) => p.to > p.from && from >= p.from - QUICK_CUT_SLACK_S && to <= p.to + QUICK_CUT_SLACK_S);
+    return [{ from, to, kind: inTransition ? ("gecis" as const) : near(from) && near(to) ? ("plan" as const) : ("serbest" as const) }];
+  });
+}
+
 const span = (from: number, to: number) => `${from.toFixed(1)}–${to.toFixed(1)}. sn`;
 
 /** A Short's map framing fault (MapFramingCheck): what acts on the map is outside the window or cut at its edge. */
