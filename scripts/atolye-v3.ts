@@ -1680,7 +1680,7 @@ async function main() {
             ...((b) => (b ? { blank: b } : {}))(blankOpening(plan)),
           }),
           // The first action and the stakes line on the screen itself (owner, 27 Nov 2026, the Gaugamela Short's hook).
-          ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode),
+          ...openingScreenChecks(episode, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode, { names: episodeNames(episode) }),
           // Every category but war names its own first turn (the money crashing, the discovery, the launch): checked in the
           // Short's first seconds from the voice timeline (council/FirstTurn); war keeps the first-move rows above.
           ...((c) => (c ? [c] : []))(firstTurnCheck(episode, openingRecipe, (si, li) => timeline.lines.find((l) => l.sceneIndex === si && l.lineIndex === li)?.start, realPictureWindows(plan))),

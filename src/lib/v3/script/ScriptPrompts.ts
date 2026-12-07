@@ -23,6 +23,7 @@ import { briefMapMode, categoryStyleRules, nonWarOpeningBlock, nonWarShortShares
 import { mapBlocksText, sceneKindText } from "./ScriptMapPrompts";
 import { SHORT_SHARES_FROM_S } from "./MapRules";
 import { HOOK_FOLLOW_MAX_WORDS } from "./HookFollow";
+import { NO_MAP_BEFORE_S } from "./ShortOpening";
 import { ORIGINS, SOCIAL_CLASSES } from "../costumes/DefaultLook";
 
 /**
@@ -373,9 +374,14 @@ function shortOpeningVisualRule(brief: ScriptBrief, language: ScriptLanguage): s
       : "- The first scene is a MAP scene: the question's region is coloured and labelled from its first frame; frame both sides and the decisive terrain at a useful, readable scale (no black screen or title card first).";
   }
   const recipe = (tariff ? openingTexts(tariff, language).shorts : "") || opening.aciklama || "İlk kare kategoriye uygun, tanınır bir görüntüyle açılır.";
+  // Channel decision, 7 Dec 2026 (outside war; ShortOpening.NO_MAP_BEFORE_S and firstFrameNameNumber check it).
   return language === "tr"
-    ? `- İlk sahne kategori görüntüsüyle açılır: ${recipe} Siyah ekran ya da önce yazı kartı yok; açılış türü harita değilse ilk sahneye harita koyma.`
-    : `- Open the first scene on the category image: ${recipe} No black screen or title card first. When the selected opener is not a map, do not force a map into the first scene.`;
+    ? `- İlk sahne kategori görüntüsüyle açılır: ${recipe} Siyah ekran ya da önce yazı kartı yok; açılış türü harita değilse ilk sahneye harita koyma.
+- İLK ${NO_MAP_BEFORE_S} SANİYEDE HARİTA YOK: coğrafya gerekiyorsa harita sahnesi en erken ${NO_MAP_BEFORE_S}. saniyeden sonra gelir.
+- İLK KARE BİLİNEN BİR AD VE BİR SAYI VERİR: soru başlığında ya da ilk iki satırdan birinin "bilgi"/"yer_tarih" kartında tanınan bir kişi, yer ya da marka ve bir sayı (yıl, fiyat, miktar) — örnek kart: "1922 fridge: $714" / "Ford Model T: $476".`
+    : `- Open the first scene on the category image: ${recipe} No black screen or title card first. When the selected opener is not a map, do not force a map into the first scene.
+- NO MAP IN THE FIRST ${NO_MAP_BEFORE_S} SECONDS: when the story needs geography, the map scene comes after second ${NO_MAP_BEFORE_S} at the earliest.
+- THE FIRST FRAME GIVES A KNOWN NAME AND A NUMBER: in the question title or on a "bilgi"/"yer_tarih" card of one of the first two lines, a person, place or brand the viewer knows and a number (a year, a price, an amount) — e.g. a card "1922 fridge: $714" / "Ford Model T: $476".`;
 }
 
 function shortStakesMotionRule(brief: ScriptBrief, language: ScriptLanguage): string {

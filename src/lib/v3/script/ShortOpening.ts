@@ -46,8 +46,31 @@ interface OpeningScene {
     readonly teslim?: readonly { readonly satir?: number }[];
   };
   readonly kalabalik?: readonly { readonly hareket?: { readonly tur?: string; readonly satir?: number } }[];
+  readonly yazi_karti?: readonly { readonly metin?: string; readonly alt_metin?: string; readonly satir?: number }[];
 }
-export interface OpeningEpisode { readonly oyuncu_kadrosu?: readonly { readonly id?: string; readonly gorunur?: boolean }[]; readonly sahneler?: readonly OpeningScene[] }
+export interface OpeningEpisode { readonly oyuncu_kadrosu?: readonly { readonly id?: string; readonly gorunur?: boolean }[]; readonly sahneler?: readonly OpeningScene[]; readonly soru?: string }
+
+/**
+ * The channel's opening rules outside war (owner, 7 Dec 2026, after the channel review — "savaş dışında uygula"): no map
+ * before this second (the viewer decides in the first seconds and a map there reads as a lesson), and the first frames
+ * give a known name and a number. War Shorts keep their map opening.
+ */
+export const NO_MAP_BEFORE_S = 12;
+/** The first scene's lines whose cards count as the "first frame" for the name-and-number rule (the question and the stakes line). */
+const FIRST_FRAME_LINES = 2;
+
+/**
+ * The known name and the number the first frames give: the question title (on screen as the title band) and the first
+ * scene's cards on its first FIRST_FRAME_LINES lines. `names` are the episode's proper names (HookFollow.episodeNames).
+ */
+export function firstFrameNameNumber(episode: OpeningEpisode, names: readonly string[]): { readonly ad?: string; readonly sayi?: string } {
+  const cards = (episode.sahneler?.[0]?.yazi_karti ?? []).filter((k) => (k.satir ?? 0) < FIRST_FRAME_LINES).flatMap((k) => [k.metin ?? "", k.alt_metin ?? ""]);
+  const text = [episode.soru ?? "", ...cards].join(" ");
+  const sayi = /\$?\d[\d,.]*/.exec(text)?.[0];
+  const words = new Set(text.split(/[^\p{L}\d'-]+/u).filter(Boolean));
+  const ad = names.find((n) => words.has(n));
+  return { ...(ad ? { ad } : {}), ...(sayi ? { sayi } : {}) };
+}
 
 const fold = (text: string) => text.replace(/ı/g, "i").replace(/İ/g, "I").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const wordCount = (text: string) => text.split(/\s+/).filter((w) => /\p{L}|\d/u.test(w)).length;
@@ -198,6 +221,7 @@ export function openingScreenChecks(
   pictures: readonly { readonly start: number; readonly end: number }[],
   floor: number,
   mode: MapMode = "war",
+  opts: { readonly names?: readonly string[] } = {},
 ): { ok: boolean; text: string }[] {
   const o = scanOpening(episode);
   const scenes = episode.sahneler ?? [];
@@ -206,11 +230,16 @@ export function openingScreenChecks(
   const openEnd = lineStart(0, floor) ?? Infinity;
   const covered = pictures.filter((p) => Math.min(p.end, openEnd) - p.start > 0.5);
   if (mode !== "war") {
+    // Channel decision, 7 Dec 2026 (outside war): no map before NO_MAP_BEFORE_S, a known name and a number in the first frames.
+    const mapAt = scenes.map((s, i) => (s.harita ? lineStart(i, 0) : undefined)).find((t) => t !== undefined);
+    const nn = firstFrameNameNumber(episode, opts.names ?? []);
     return [
       {
         ok: at !== undefined && at <= FIRST_ACTION_BY_S,
         text: `Açılışta ilk olay: ${at === undefined ? "ekranda olay YOK" : `${at.toFixed(1)} sn'de (${o.action!.sahne} ${o.action!.satir}. satır)`} (hedef ≤ ${FIRST_ACTION_BY_S} sn: kategorinin kendi görüntüsünde olayın kendisi; harita hamlesi ve iki taraf aranmaz)`,
       },
+      { ok: mapAt === undefined || mapAt >= NO_MAP_BEFORE_S, text: `İlk ${NO_MAP_BEFORE_S} sn harita: ${mapAt === undefined ? "yok" : mapAt >= NO_MAP_BEFORE_S ? `ilk harita ${mapAt.toFixed(1)} sn'de` : `VAR — ${mapAt.toFixed(1)} sn'de`} (kanal kararı 7 Ara 2026: savaş dışı Short ilk ${NO_MAP_BEFORE_S} sn haritasız)` },
+      { ok: !!nn.ad && !!nn.sayi, text: `İlk kare ad ve sayı: ${nn.ad ? `ad "${nn.ad}"` : "bilinen ad YOK"}, ${nn.sayi ? `sayı "${nn.sayi}"` : "sayı YOK"} (soru başlığında ya da ilk iki satırın kartında; kanal kararı 7 Ara 2026)` },
     ];
   }
   return [

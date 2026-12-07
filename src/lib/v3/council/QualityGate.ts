@@ -248,6 +248,9 @@ const ROW_RULES: readonly RowRule[] = [
   // its own first turn weighs like the war Short's first move; "something happens" stays a one-point row.
   { test: /^Açılışta ilk dönüş \(/, stage: "sahneler", area: "kanca", weight: 3 },
   { test: /^Açılışta ilk olay:/, stage: "sahneler", area: "kanca", weight: 1 },
+  // Channel decision, 7 Dec 2026 (outside war): no map in the first 12 s, a known name and a number in the first frames.
+  { test: /^İlk 12 sn harita:/, stage: "senaryo", area: "kanca", weight: 2 },
+  { test: /^İlk kare ad ve sayı:/, stage: "senaryo", area: "kanca", weight: 1 },
   { test: /^Açılış resmi:/, stage: "kurgu", area: "kanca", weight: 2 },
   // The question's object on screen and a filled frame in the first 3 s (owner, 7 Dec 2026, the tulip Short: 58.9 % swiped
   // away while every opening row had passed).

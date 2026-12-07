@@ -12,7 +12,7 @@ import { loadRecipe, loadRecipeIfAny, mapModeOf, pickStructure, recipeExtras, re
 import { briefMapMode } from "../src/lib/v3/script/CategoryPrompts";
 import { chapterBrief, chapterPrompt, outlinePrompt } from "../src/lib/v3/script/LongForm";
 import { keepOpeningOnMap, mapProblems, shareProblems } from "../src/lib/v3/script/MapRules";
-import { openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
+import { firstFrameNameNumber, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { type ScriptBrief, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 
 const contentRoot = join(process.cwd(), "content", "v3");
@@ -259,13 +259,31 @@ scenario("keepOpeningOnMap and the opening-picture / first-move rows are war's: 
   assert.equal(openingScreenChecks(eiffel, lineStart, pictures, 2).length, 2, "the default is war");
   for (const mode of ["geo", "none"] as const) {
     const rows = openingScreenChecks(eiffel, lineStart, pictures, 2, mode);
-    assert.equal(rows.length, 1, `${mode}: the opening-picture row is war's`);
+    assert.equal(rows.length, 3, `${mode}: the opening-picture row is war's; the map and name-number rows are not`);
     assert.ok(rows[0]!.text.startsWith("Açılışta ilk olay:") && !rows[0]!.text.includes("ilk hamle"), `${mode}: neutral wording`);
     assert.equal(rows[0]!.ok, true, `${mode}: the swindle acts on screen by 8 s`);
+    assert.ok(rows[1]!.text.startsWith("İlk 12 sn harita:") && rows[2]!.text.startsWith("İlk kare ad ve sayı:"));
   }
+  // Channel decision, 7 Dec 2026, outside war: no map before 12 s, a known name and a number in the first frames.
+  const fridge = {
+    soru: "Why were early fridges deadly?",
+    sahneler: [
+      { id: "s1", satirlar: [{ karakter: "anlatici", metin: "Why were early fridges deadly?" }, { karakter: "anlatici", metin: "A 1922 fridge cost $714, more than a Ford Model T." }], yazi_karti: [{ metin: "1922 fridge: $714", alt_metin: "Ford Model T: $476", satir: 1 }] },
+      { id: "s2", satirlar: [{ karakter: "anlatici", metin: "In Berlin, a family died." }, { karakter: "anlatici", metin: "Then Einstein read about it." }], harita: { genislik_km: 900 } },
+    ],
+  };
+  const at = (si: number, li: number): number => si * 6 + li * 3;
+  const fr = openingScreenChecks(fridge, at, [], 2, "none", { names: ["Ford", "Einstein", "Berlin"] });
+  assert.equal(fr[1]!.ok, false, "a map at 6 s");
+  assert.match(fr[1]!.text, /VAR — 6\.0 sn'de/);
+  assert.equal(fr[2]!.ok, true, "Ford and $714 on the stakes line's card");
+  assert.deepEqual(firstFrameNameNumber({ ...fridge, sahneler: [{ ...fridge.sahneler[0]!, yazi_karti: [] }] }, ["Ford"]), {}, "the bare question has neither");
+  const late = openingScreenChecks(fridge, (si, li) => si * 14 + li * 3, [], 2, "geo", { names: ["Ford"] });
+  assert.equal(late[1]!.ok, true, "the map from 14 s");
+  assert.equal(openingScreenChecks(fridge, at, [], 2, "war").length, 2, "war keeps its map opening and two rows");
   // The production script hands the category's mode to that gate and reads the recipe for Shorts too.
   const script = readFileSync(join(process.cwd(), "scripts", "atolye-v3.ts"), "utf8");
-  assert.ok(script.includes("realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode)"), "atolye-v3 passes the map mode");
+  assert.ok(script.includes("realPictureWindows(plan), OPENING_PICTURE_FLOOR, openingMapMode, { names: episodeNames(episode) })"), "atolye-v3 passes the map mode and the names");
   assert.ok(!script.includes("const openingCategoryId = !shorts"), "atolye-v3 reads kategori-cozumu.json for Shorts as well");
 });
 
