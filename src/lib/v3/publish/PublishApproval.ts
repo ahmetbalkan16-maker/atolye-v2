@@ -1,6 +1,6 @@
 import { MONETIZATION_BLOCK_PREFIX } from "../council/QualityGate";
 import type { ProductionOrder } from "../orders/ProductionOrders";
-import { nextSlot, type VideoKind, videoKind } from "./PublishCalendar";
+import { isHistoryTopic, nextSlot, type VideoKind, videoKind } from "./PublishCalendar";
 
 /**
  * The owner's YouTube approval of a delivered V3 video (owner, 2 Nov 2026: "ilk videolarda yükleme yapmasın, kalite
@@ -38,7 +38,7 @@ export function approvePublish(order: ProductionOrder, others: readonly Producti
   if (order.kalite?.karar === "engelli" && !opts.zorla) throw new Error(`YOUTUBE_QUALITY_BLOCKED: kalite kapısı yayını durdurdu — ${order.kalite.engeller.slice(0, 3).join(" · ")}`);
   if (order.yayin && order.yayin.durum !== "hata") throw new Error(`YOUTUBE_ALREADY: bu videonun yayını zaten "${order.yayin.durum}"`);
   const kind = videoKind(order.sure);
-  order.yayin = hemen ? { durum: "onaylandi", onay: now.toISOString(), hemen: true } : { durum: "onaylandi", onay: now.toISOString(), yayinZamani: nextSlot(kind, takenSlots(kind, others.filter((o) => o.id !== order.id)), now) };
+  order.yayin = hemen ? { durum: "onaylandi", onay: now.toISOString(), hemen: true } : { durum: "onaylandi", onay: now.toISOString(), yayinZamani: nextSlot(kind, takenSlots(kind, others.filter((o) => o.id !== order.id)), now, { history: isHistoryTopic(order.category) }) };
   return order;
 }
 

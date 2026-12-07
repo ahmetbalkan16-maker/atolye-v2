@@ -12,7 +12,7 @@ import { resolveAyasPreReasoningIntent } from "../src/lib/ayas/AyasIntentRouting
 import { approveFromChat, detectAyasVideoIntent } from "../src/lib/ayas/AyasVideoOrder";
 import { listOrders, orderProgress, type ProductionOrder } from "../src/lib/v3/orders/ProductionOrders";
 import { approvePublish, awaitingApproval } from "../src/lib/v3/publish/PublishApproval";
-import { nextSlot, slotText, videoKind } from "../src/lib/v3/publish/PublishCalendar";
+import { isHistoryTopic, nextSlot, slotText, videoKind } from "../src/lib/v3/publish/PublishCalendar";
 import { MAX_UPLOAD_PASSES, publishApproved } from "../src/lib/v3/publish/PublishOrder";
 import { consentUrl, type Fetcher, readClient, tokenSource, YOUTUBE_SCOPES, youtubeSettings } from "../src/lib/v3/publish/YoutubeAuth";
 import { descriptionImageLines } from "../src/lib/v3/backgrounds/LicenseFilter";
@@ -173,6 +173,12 @@ async function main() {
     assert.equal(nextSlot("uzun", [], new Date("2026-07-06T12:00:00Z")), "2026-07-09T19:00:00.000Z", "summer: EDT");
     assert.equal(nextSlot("short", [], new Date("2026-11-03T19:00:00Z")), "2026-11-05T20:00:00.000Z", "an hour away is too close");
     assert.equal(slotText("2026-11-05T20:00:00.000Z"), "5 Kasım Perşembe 23:00");
+    // Owner, 7 Dec 2026: Tuesday and Saturday history, Thursday any topic.
+    assert.equal(nextSlot("short", [], monday, { history: false }), "2026-11-05T20:00:00.000Z", "a general Short waits for Thursday");
+    assert.equal(nextSlot("short", ["2026-11-05T20:00:00.000Z"], monday, { history: false }), "2026-11-12T20:00:00.000Z", "Thursday taken: next Thursday, never a history day");
+    assert.equal(nextSlot("short", [], monday, { history: true }), "2026-11-03T20:00:00.000Z", "a history Short takes Tuesday");
+    assert.equal(nextSlot("uzun", [], monday, { history: false }), "2026-11-05T20:00:00.000Z", "long videos keep their Thursday");
+    assert.deepEqual(["tarih-savas", "tarih-olay", "siyaset", undefined, "icatlar", "bilim", "uzay", "ekonomi"].map(isHistoryTopic), [true, true, true, true, false, false, false, false]);
   });
 
   await scenario("D approval: only a delivered video, the next free slot of its kind, 'hemen' without one, never twice", () => {
@@ -184,6 +190,8 @@ async function main() {
     assert.equal(b.yayin!.yayinZamani, "2026-11-12T20:00:00.000Z", "the second long video waits a week");
     const s = approvePublish(order("s", { sure: "60sn" }), [a, b], false, now);
     assert.equal(s.yayin!.yayinZamani, "2026-11-03T20:00:00.000Z", "a Short has its own days");
+    const inv = approvePublish(order("i", { sure: "60sn", category: "icatlar" }), [a, b, s], false, now);
+    assert.equal(inv.yayin!.yayinZamani, "2026-11-05T20:00:00.000Z", "an inventions Short takes Thursday, not Saturday");
     assert.deepEqual(approvePublish(order("h"), [], true, now).yayin, { durum: "onaylandi", onay: now.toISOString(), hemen: true });
     assert.throws(() => approvePublish(a, [], false, now), /YOUTUBE_ALREADY/);
     const failed = order("f", { yayin: { durum: "hata", onay: now.toISOString(), hata: "x" } });

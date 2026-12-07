@@ -4,7 +4,7 @@ import { listOrders, type ProductionOrder, saveOrder } from "../orders/Productio
 import type { YoutubePackage } from "../thumbnail/YoutubePackage";
 import { type Fetcher, loadClient, loadToken, myChannel, tokenSource, type YoutubeSettings } from "./YoutubeAuth";
 import { monetizationBlockers, takenSlots } from "./PublishApproval";
-import { nextSlot, videoKind } from "./PublishCalendar";
+import { isHistoryTopic, nextSlot, videoKind } from "./PublishCalendar";
 import { checkUploadedVideo } from "./YoutubeVideoStatus";
 import { isTransientUploadError, recentUploads, sameTitle, sendFile, setThumbnail, startUpload, uploadMeta, uploadStatus } from "./YoutubeUpload";
 
@@ -101,7 +101,7 @@ async function publishOne(workRoot: string, file: string, order: ProductionOrder
   const kind = videoKind(order.sure);
   // A slot that went by while the approval waited (no connection yet) moves to the next free one before the upload.
   if (!y.hemen && y.durum === "onaylandi" && (!y.yayinZamani || Date.parse(y.yayinZamani) < now().getTime() + 30 * 60_000)) {
-    y.yayinZamani = nextSlot(kind, takenSlots(kind, all.filter((o) => o.id !== order.id)), now());
+    y.yayinZamani = nextSlot(kind, takenSlots(kind, all.filter((o) => o.id !== order.id)), now(), { history: isHistoryTopic(order.category) });
   }
   const meta = uploadMeta({ paket: yt.paket, aciklama: await fs.readFile(path.join(dir, "aciklama.txt"), "utf8"), dil: order.dil, ...(y.hemen ? {} : { publishAt: y.yayinZamani! }) });
   const size = (await fs.stat(video)).size;

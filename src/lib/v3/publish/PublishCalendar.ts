@@ -26,6 +26,16 @@ export function videoKind(sure: string): VideoKind {
 export const WEEKLY_SLOTS: Readonly<Record<VideoKind, readonly number[]>> = { uzun: [4], short: [2, 4, 6] };
 export const SLOT_HOUR_NEW_YORK = 15;
 
+/**
+ * The channel's topic mix (owner, 7 Dec 2026, after the channel review: "salı tarih, perşembe her hangi bir konu,
+ * cumartesi tarih"; two history Shorts and one general a week): Tuesday's and Saturday's Short slots take history only,
+ * Thursday's any topic. History is a war, an event or political history; an order without a category is the studio's
+ * old default, a history topic.
+ */
+export const HISTORY_ONLY_SHORT_DAYS: readonly number[] = [2, 6];
+export const HISTORY_CATEGORIES: ReadonlySet<string> = new Set(["tarih-savas", "tarih-olay", "siyaset"]);
+export const isHistoryTopic = (category: string | undefined): boolean => !category || HISTORY_CATEGORIES.has(category);
+
 const DAY_NAMES: Readonly<Record<"tr" | "en", readonly string[]>> = {
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   tr: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"],
@@ -57,13 +67,17 @@ export function newYorkTime(y: number, m: number, d: number, hour: number): Date
   return new Date(Date.UTC(y, m - 1, d, hour + behindH));
 }
 
-/** The next free slot of the kind (ISO), skipping slots the other approved/uploaded videos of that kind hold. */
-export function nextSlot(kind: VideoKind, taken: readonly string[], now = new Date()): string {
+/**
+ * The next free slot of the kind (ISO), skipping slots the other approved/uploaded videos of that kind hold. A Short
+ * that is not history (`history: false`) skips the history-only days; without the option every day of the kind is open.
+ */
+export function nextSlot(kind: VideoKind, taken: readonly string[], now = new Date(), opts: { readonly history?: boolean } = {}): string {
   const busy = taken.map((t) => Date.parse(t)).filter(Number.isFinite);
   const today = newYorkClock(now);
   for (let i = 0; i < 7 * 52; i++) {
     const day = new Date(Date.UTC(today.y, today.m - 1, today.d + i));
     if (!WEEKLY_SLOTS[kind].includes(day.getUTCDay())) continue;
+    if (kind === "short" && opts.history === false && HISTORY_ONLY_SHORT_DAYS.includes(day.getUTCDay())) continue;
     const at = newYorkTime(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), SLOT_HOUR_NEW_YORK);
     if (at.getTime() < now.getTime() + SLOT_LEAD_MS || busy.some((b) => Math.abs(b - at.getTime()) < 60_000)) continue;
     return at.toISOString();
