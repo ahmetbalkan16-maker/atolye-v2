@@ -530,6 +530,22 @@ FIGURES — read the bank's numbers (strengths, losses, prices, populations, dat
 - Do the arithmetic only from figures the bank gives, once, and round it honestly. A figure the bank lacks is never
   estimated: leave it out or mark it "rivayet": true.`;
 
+/**
+ * Connection reading of the source bank (Araştırma brain's proposal from The Codex, owner-approved 7 Dec 2026: map
+ * relationships the way a graph database does, to surface non-obvious links between people and events). The writer
+ * treats the bank's people, places and events as nodes and its facts as edges, and tells a link only when two facts
+ * of the bank give both ends of it — the model never gets a database, only the habit of following the edges.
+ */
+const CONNECTIONS_RULE = `
+CONNECTIONS — read the bank's people, places and events as a web: each fact is a link between them (who ordered, who
+met, who paid, what led to what):
+- Look for a name, place or date that two facts share; a link that joins two parts of the story the viewer would not
+  connect on their own ("the same banker who funded the fleet also held the king's debt") is worth a line.
+- Tell a link only when facts of the bank give BOTH ends of it, and cite both sources. A link the bank does not show is
+  never inferred from general knowledge: leave it out or mark it "rivayet": true.
+- Follow a chain of at most three links (cause → step → outcome) and name each person or place by the same name in
+  every line, so the viewer can follow the thread.`;
+
 function bankText(bank: SourceBank | undefined): string {
   if (!bank) return "";
   const facts = bankFactLines(bank, EVIDENCE_CHARS.writer);
@@ -548,7 +564,8 @@ ships, dates, numbers). Tell every fact in YOUR OWN words: never copy an evidenc
 of its words, into a line — the sources are other authors' writing. A real person's short famous saying may be quoted.`
       : ""
   }
-${QUANTITATIVE_RULE}`;
+${QUANTITATIVE_RULE}
+${CONNECTIONS_RULE}`;
 }
 
 /** The historical atlas's polities near the episode's year, as an option for the map territories. */
