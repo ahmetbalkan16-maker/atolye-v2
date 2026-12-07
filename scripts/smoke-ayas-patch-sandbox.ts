@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { ayasAccessSettleWait, ayasRecoveryStateFile } from "../src/lib/brain/autonomy/AyasAccessSettle";
 import { createAyasPatchSandbox, applyAyasPatchReplacementsInSandbox, runAyasPatchSandboxValidators, captureAyasPatchSandboxDiff, destroyAyasPatchSandbox, sweepStaleAyasPatchSandboxes, AYAS_STALE_SANDBOX_AGE_MS, AyasPatchSandboxError } from "../src/lib/brain/autonomy/AyasPatchSandbox";
 import { AyasValidatorFailedError } from "../src/lib/brain/autonomy/AyasMutationValidators";
 
@@ -171,6 +172,30 @@ async function main(): Promise<void> {
     } finally {
       await destroyAyasPatchSandbox(sandbox);
     }
+  });
+
+  await scenario("a registration a killed `worktree add` left locked \"initializing\", its folder gone, is reclaimed by the sweep (7 Dec 2026)", async () => {
+    const fixture = makeFixtureRepo();
+    const dead = await createAyasPatchSandbox(fixture.repoRoot, fixture.head);
+    git(fixture.repoRoot, ["worktree", "lock", "--reason", "initializing", dead.sandboxRoot]);
+    fs.rmSync(dead.sandboxRoot, { recursive: true, force: true });
+    git(fixture.repoRoot, ["worktree", "prune"]);
+    assert.match(git(fixture.repoRoot, ["worktree", "list", "--porcelain"]), new RegExp(path.basename(dead.sandboxRoot)), "a locked registration survives prune");
+    const removed = await sweepStaleAyasPatchSandboxes(fixture.repoRoot, Date.now());
+    assert.deepEqual(removed, [path.basename(dead.sandboxRoot)]);
+    assert.doesNotMatch(git(fixture.repoRoot, ["worktree", "list", "--porcelain"]), new RegExp(path.basename(dead.sandboxRoot)), "unlocked, then pruned");
+  });
+
+  await scenario("no sandbox while the phone access settles: not healthy, or a prebuilt check running; no state file never waits", async () => {
+    const lines = (l: readonly string[]) => async () => l;
+    const healthy = JSON.stringify({ result: "healthy" });
+    assert.match((await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => JSON.stringify({ result: "fail-closed" }), commandLines: lines([]) }))!, /sağlıklı değil \(fail-closed\)/);
+    assert.match((await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => healthy, commandLines: lines(['"C:\\node.exe" D:\\x\\scripts\\ayas-prebuilt-runtime.mjs --check D:\\x\\ayas-live-1 D:\\m.json']) }))!, /doğruluyor/);
+    assert.equal(await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => healthy, commandLines: lines(["node next start"]) }), undefined);
+    assert.equal(await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => undefined }), undefined);
+    assert.equal(await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => healthy, commandLines: async () => { throw new Error("query failed"); } }), undefined, "a failed process query never stalls discovery");
+    assert.match((await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => "{oops" }))!, /okunamadı/);
+    assert.equal(ayasRecoveryStateFile(path.join("D:", "P", "Atolye", "atolye-v2")), path.join("D:", "P", "private", "AtolyeAyasAccess", "recovery-state.json"));
   });
 
   await scenario("sweepStaleAyasPatchSandboxes reclaims only this repository's old, exactly named sandboxes under the temp root", async () => {

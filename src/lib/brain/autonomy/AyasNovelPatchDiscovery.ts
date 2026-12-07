@@ -8,6 +8,7 @@ import { measureAyasGraphifyImportCount } from "./AyasBatchGraphifyCheck";
 import { AYAS_GENERATOR_SOURCES, checkAyasNovelPatchLimits, runAyasDiscoveryFindings, type AyasDiscoveryFinding, type AyasGeneratedNovelPatch } from "./AyasPatchDetectors";
 import { classifyAyasMicroCandidate } from "./AyasMicroClassifier";
 import { AyasValidatorFailedError } from "./AyasMutationValidators";
+import { ayasAccessSettleWait } from "./AyasAccessSettle";
 import { createAyasPatchSandbox, applyAyasPatchReplacementsInSandbox, runAyasPatchSandboxValidators, captureAyasPatchSandboxDiff, destroyAyasPatchSandbox, sweepStaleAyasPatchSandboxes } from "./AyasPatchSandbox";
 import { createAyasPatchArtifactStore, computeAyasPatchHash, type AyasPatchArtifact } from "./AyasPatchArtifact";
 import { createAyasSandboxUnvalidatableStore, contentFingerprintOf, type AyasSandboxUnvalidatableStore } from "./AyasSandboxUnvalidatableStore";
@@ -40,6 +41,8 @@ export interface AyasNovelPatchDiscoveryDeps {
   readonly sandboxUnvalidatableStore?: AyasSandboxUnvalidatableStore;
   /** Test seam only. Production measures with the same Graphify AST extraction the execution-time check uses. */
   readonly measureGraphifyImportCount?: (content: string, filePath: string) => number;
+  /** Test seam only. Production waits while the phone access settles (`ayasAccessSettleWait`). */
+  readonly accessSettleWait?: () => Promise<string | undefined>;
 }
 
 /**
@@ -121,6 +124,10 @@ export async function discoverAyasNovelPatchCandidates(deps: AyasNovelPatchDisco
   if (!observation.repoClean || observation.graphifyFresh !== true || (observation.machineAction !== "ALLOW" && observation.machineAction !== "THROTTLE")) {
     return { candidates: [], rejections: [], findings };
   }
+
+  // No sandbox while the phone access settles (owner, 7 Dec 2026): after a logon the supervisor's snapshot check and a
+  // ~100 MB worktree checkout every tick fought over the D: HDD and the access came up after 34 minutes.
+  if (await (deps.accessSettleWait ?? (() => ayasAccessSettleWait(repoRoot)))()) return { candidates: [], rejections: [], findings };
 
   // A sandbox whose process was killed or whose destroy met a locked file is still registered here; reclaim it first.
   await sweepStaleAyasPatchSandboxes(repoRoot, Date.parse(observation.now)).catch(() => []);
