@@ -158,6 +158,27 @@ export const GARMENT_NOTES: Readonly<Record<(typeof GARMENTS)[number], string>> 
   elbise: "long dress with sash (women of any era)",
 };
 
+/**
+ * What each social class could wear in cloth, and what no class of an era could (Kostüm brain proposal, 7 Dec 2026: "ensure
+ * stick-figure outfits reflect the wearer's status and the era's material limitations"). The garment's colours ("renkler")
+ * are the only place cloth shows in a stick figure, so the rule is about colour: cheap dyes are dull, costly ones (purple,
+ * deep red, indigo-blue, bright green) and silk, velvet and fur are rank. Read by the writer's cast rules.
+ */
+export const CLASS_FABRIC_NOTES: Readonly<Record<(typeof SOCIAL_CLASSES)[number], string>> = {
+  halk: "undyed or home-dyed wool, linen, hemp or leather in dull earth tones (grey, brown, oatmeal, faded blue); no silk, velvet, fur or bright dye",
+  esnaf: "good woven wool, linen or cotton in clear single colours (madder red, woad blue, green); a little trim, silk only as a scarf or sash",
+  asil: "fine wool, silk, velvet and fur in costly dyes (purple, crimson, deep blue, gold thread), layered and richly trimmed",
+};
+
+/**
+ * Limits of the era's materials, whatever the rank: no class could dye or weave what was not yet known. Names the cut-offs
+ * a writer is most likely to cross.
+ */
+export const ERA_MATERIAL_LIMITS =
+  "Before the 1850s there were no synthetic dyes: vivid purple, neon or pure bright colours belong to royalty and wealth only " +
+  "(Tyrian purple was reserved by law in Rome and Byzantium), never to a commoner. Cotton cloth was rare in Europe before " +
+  "the 1600s (linen and wool). No zips, rubber, nylon or mass-printed cloth before the 1900s.";
+
 export const SHOES = ["kahve-cizme", "kahve-mest", "kirmizi-cizme", "kirmizi-mest", "sari-cizme", "sari-mest", "siyah-cizme"] as const;
 
 /**
@@ -613,7 +634,8 @@ CAST / KADRO
 - "sinif": EVERY visible character's social class, one of ${SOCIAL_CLASSES.join(", ")} (halk: peasants, labourers, common
   soldiers; esnaf: merchants, craftsmen, townsfolk; asil: nobles, rulers, high clergy). Dress follows it as the period
   divided it: plain undyed or cheap-dyed cloth and no trim for halk, good cloth for esnaf, costly dyes, furs and trim for
-  asil — so a lord and a farmer in one scene never look alike.
+  asil — so a lord and a farmer in one scene never look alike. Cloth by class: ${SOCIAL_CLASSES.map((k) => `${k}: ${CLASS_FABRIC_NOTES[k]}`).join("; ")}.
+  ${ERA_MATERIAL_LIMITS}
 - NEVER invent a real-sounding person: a commander, admiral, pilot or minister you cannot name from the sources is an
   unnamed role ("Italian Admiral", "Swordfish Pilot"), and an invented character gets a role or a first name only,
   never a rank and a full name. Every "portre" article is checked; a made-up one stops the script (the Taranto Short's
