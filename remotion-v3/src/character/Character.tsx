@@ -59,7 +59,7 @@ export function Character({ member, state, accessories, cheap = false }: { membe
       <g transform={`${fallen > 0 ? `${fallTransform(fallen)} ` : ""}scale(${inv} ${pose.squash})`}>
         {cape ? (
           <g transform={bodyTransform}>
-            <CapeBack color={cape} seated={state.seated} />
+            <CapeBack color={cape} seated={state.seated} {...(state.capeSwing ? { swing: state.capeSwing } : {})} />
           </g>
         ) : null}
         {/* Small bobs (walking, talking) move only the body; the feet leave the floor only in a real jump. */}

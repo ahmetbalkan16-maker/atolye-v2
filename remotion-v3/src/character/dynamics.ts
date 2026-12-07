@@ -48,3 +48,20 @@ export function followThrough(
   }
   return { value: x, velocity: v };
 }
+
+/** A cloak's trail: a loose spring, so it lags a start, streams behind a walk and swings on past a stop. */
+const CAPE_SPRING: SpringSpec = { hz: 1.7, zeta: 0.4 };
+/** Degrees of skew per stage width walked per second, and the most a cloak ever streams. */
+const CAPE_DEG_PER_SPEED = 65;
+const CAPE_MAX_DEG = 14;
+
+/**
+ * Loose clothing is moved by where the body has been, not by the pose alone (owner-approved proposal, 4 Dec 2026): the
+ * horizontal skew in degrees of a cloak hung from the shoulders. `speedAt` is the speed the figure walks at (stage
+ * widths per second, along its facing) at a frame; the cloak's target is to stream back against it, and the spring
+ * above adds the inertia. Negative streams behind a figure facing +x. Like `followThrough`, a pure function of the frame.
+ */
+export function capeSwing(speedAt: (frame: number) => number, frame: number, fps: number, warmup: number): number {
+  const target = (f: number) => [-Math.min(CAPE_MAX_DEG, Math.max(0, speedAt(f)) * CAPE_DEG_PER_SPEED)];
+  return followThrough(target, frame, fps, [CAPE_SPRING], warmup).value[0]!;
+}

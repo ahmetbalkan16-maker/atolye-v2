@@ -86,12 +86,13 @@ function robePath(hem: number, k: number, flare: number): string {
 
 /**
  * A cloak (a Roman general's paludamentum, a mantle): the back hangs from the shoulders behind the body and the legs,
- * wider than the body so it shows at both sides, its inside a shade darker; drawn before the legs.
+ * wider than the body so it shows at both sides, its inside a shade darker; drawn before the legs. `swing` skews it
+ * sideways about the shoulders (degrees, negative streams behind the figure) so the hem trails a walk.
  */
-export function CapeBack({ color, seated }: { color: string; seated: boolean }) {
+export function CapeBack({ color, seated, swing = 0 }: { color: string; seated: boolean; swing?: number }) {
   const hem = seated ? -150 : -46;
   return (
-    <g>
+    <g {...(swing ? { transform: `translate(0 -334) skewX(${swing.toFixed(2)}) translate(0 334)` } : {})}>
       {outlined(`M-78 -334 C-126 -280 -138 -160 -128 ${hem} Q-64 ${hem + 18} 0 ${hem + 6} Q64 ${hem + 18} 128 ${hem} C138 -160 126 -280 78 -334 Q0 -350 -78 -334 Z`, color)}
       <path d={`M-104 -250 C-112 -180 -110 -110 -100 ${hem + 6} M104 -250 C112 -180 110 -110 100 ${hem + 6}`} fill="none" stroke={shade(color, -0.28)} strokeWidth={4.5} strokeLinecap="round" />
       <path d={`M-118 ${hem - 6} Q-64 ${hem + 10} 0 ${hem - 2} Q64 ${hem + 10} 118 ${hem - 6}`} fill="none" stroke={shade(color, -0.22)} strokeWidth={4} />

@@ -1,5 +1,5 @@
 import type { V3Effect, V3Emotion, V3Performer, V3Viseme } from "../../../src/lib/v3/render/RenderPlanTypes";
-import { followThrough, type SpringSpec } from "./dynamics";
+import { capeSwing, followThrough, type SpringSpec } from "./dynamics";
 import { blendPose, gesturePose, HEAD_CY, HIP_Y, type Point, type Pose, REST_POSE, seededRandom, smootherstep, walkPose, wave } from "./rig";
 
 /** One step covers this much of the frame width. */
@@ -23,6 +23,8 @@ export interface PerformerState {
   readonly seated: boolean;
   /** 0 standing .. 1 lying on the back (struck down, V3Performer.falls). */
   readonly fallen?: number;
+  /** Skew in degrees of a cloak hanging behind the figure (dynamics.capeSwing); absent while it hangs still. */
+  readonly capeSwing?: number;
 }
 
 /**
@@ -285,6 +287,11 @@ export function performerState(p: V3Performer, frame: number, fps: number): Perf
   const fallen = p.falls !== undefined ? fallProgress((frame - p.falls) / fps) : 0;
   if (fallen > 0.9) eyesClosed = Math.max(eyesClosed, speaking ? 0.5 : 1);
 
+  // A cloak trails the walk: only a figure that moves at all pays for the extra simulation, a seated one hangs still.
+  const cape = p.moves.length && !p.seated
+    ? capeSwing((f) => Math.abs(placeAt(p, f + 1, fps).x - placeAt(p, f, fps).x) * fps, frame, fps, Math.round(fps * WARMUP_S))
+    : 0;
+
   return {
     visible,
     x,
@@ -298,6 +305,7 @@ export function performerState(p: V3Performer, frame: number, fps: number): Perf
     effects,
     seated: !!p.seated,
     ...(fallen > 0 ? { fallen } : {}),
+    ...(Math.abs(cape) > 0.01 ? { capeSwing: cape } : {}),
   };
 }
 

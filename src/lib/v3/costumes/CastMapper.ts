@@ -41,7 +41,7 @@ export function toLook(y: CastFace): V3Look {
 /** Episode cast (Turkish keys) → render cast. The off-screen narrator has no render member. */
 /** `donem`: the episode's period (Episode.donem), for bare legs under an ancient tunic. */
 export function toRenderCast(cast: readonly CastEntry[], style: V3CharacterStyle, donem?: string): V3CastMember[] {
-  return cast.filter((c) => c.gorunur && c.kostum).map((c) => ({ id: c.id, name: c.ad, scale: c.olcek ?? 1, style, costume: toCostume(c.kostum_paketi, c.kostum!, { id: c.id, rol: c.rol, ad: c.ad, ses_id: c.ses_id, ...(c.koken ? { koken: c.koken } : {}), ...(donem !== undefined ? { donem } : {}) }) }));
+  return cast.filter((c) => c.gorunur && c.kostum).map((c) => ({ id: c.id, name: c.ad, scale: c.olcek ?? 1, style, costume: toCostume(c.kostum_paketi, c.kostum!, { id: c.id, rol: c.rol, ad: c.ad, ses_id: c.ses_id, ...(c.koken ? { koken: c.koken } : {}), ...(c.sinif ? { sinif: c.sinif } : {}), ...(donem !== undefined ? { donem } : {}) }) }));
 }
 
 /** Render-cast id of a scene's crowd group. */
