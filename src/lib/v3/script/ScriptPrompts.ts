@@ -516,6 +516,20 @@ ${b.kisaZamanHaritasi ?? ""}${b.hedefSureSn >= SHORT_SHARES_FROM_S ? shortShares
   Short opens on a question and closes on one.`,
 };
 
+/**
+ * Quantitative reading of the source bank (Araştırma brain's proposal, owner-approved 7 Dec 2026: use quantitative
+ * historical methods, not only qualitative narrative). The writer weighs the bank's figures against each other instead
+ * of quoting the first one, and tells a trend or a proportion as a number the viewer can picture.
+ */
+const QUANTITATIVE_RULE = `
+FIGURES — read the bank's numbers (strengths, losses, prices, populations, dates, distances) as data, not as colour:
+- When two facts give different figures for the same thing, never pick one silently: say the range ("between 50,000 and
+  70,000") or hedge it ("historians disagree: …"), and keep that one number everywhere in the script.
+- Compare, don't only list: a ratio, a share or a change over time taken from the bank's own figures ("two to one",
+  "half the army", "prices doubled in a decade") shows the scale better than an adjective ("huge").
+- Do the arithmetic only from figures the bank gives, once, and round it honestly. A figure the bank lacks is never
+  estimated: leave it out or mark it "rivayet": true.`;
+
 function bankText(bank: SourceBank | undefined): string {
   if (!bank) return "";
   const facts = bankFactLines(bank, EVIDENCE_CHARS.writer);
@@ -533,7 +547,8 @@ A fact's "evidence" is the source's own sentence, shown only so you know exactly
 ships, dates, numbers). Tell every fact in YOUR OWN words: never copy an evidence sentence, or a run of more than eight
 of its words, into a line — the sources are other authors' writing. A real person's short famous saying may be quoted.`
       : ""
-  }`;
+  }
+${QUANTITATIVE_RULE}`;
 }
 
 /** The historical atlas's polities near the episode's year, as an option for the map territories. */

@@ -1535,6 +1535,15 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.ok(lines.text.includes("- [wikipedia-x] Fact 199.") && !lines.text.includes(" 199\""));
   });
 
+  await scenario("N7b the writer reads the bank's figures as data: ranges when sources differ, ratios from the bank only; no bank, no rule", () => {
+    const bank = { kaynaklar: [{ id: "wikipedia-x", kunye: 'Wikipedia, "X" (revision 1, 2026-11-01)' }], olgular: [{ metin: "The army had 50,000 men.", kaynak: "wikipedia-x" }] };
+    const prompt = writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en", kaynakBankasi: bank }, CATALOG);
+    assert.match(prompt, /FIGURES — read the bank's numbers/);
+    assert.ok(prompt.includes("say the range") && prompt.includes("only from figures the bank gives"));
+    assert.ok(prompt.indexOf("FIGURES —") > prompt.indexOf("VERIFIED FACTS"), "the rule follows the facts it is about");
+    assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("FIGURES —"), "without a bank the prompt is unchanged");
+  });
+
   await scenario("N8 a line that copies a source sentence word for word is sent back to be told in its own words", () => {
     const bank = { kaynaklar: [], olgular: [], alintilar: [{ metin: "f", kaynak: "wikipedia-x", alinti: "The Japanese never again tried to bring battleships into the waters off Guadalcanal during the campaign." }] };
     const ep = { sahneler: [{ id: "s3", satirlar: [{ metin: "And after that, the Japanese never again tried to bring battleships into the waters off Guadalcanal!" }, { metin: "Tokyo kept its battleships away from Guadalcanal after that." }] }] };
