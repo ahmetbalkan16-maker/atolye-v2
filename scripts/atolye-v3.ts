@@ -45,7 +45,7 @@ import { checkEpisodePlaces, wikipediaPlaces } from "../src/lib/v3/maps/PlaceChe
 import { HISTORICAL_BASEMAPS_CREDIT, loadSnapshot, nearestSnapshots, snapshotNames, withAtlasYears, yearLabel } from "../src/lib/v3/maps/HistoricalBorders";
 import { withRouteZoom } from "../src/lib/v3/maps/RouteZoom";
 import { canvaCoverFor } from "../src/lib/v3/thumbnail/CanvaClient";
-import { designThumbnail, type ThumbnailResult } from "../src/lib/v3/thumbnail/ThumbnailDesigner";
+import { coverWanted, designThumbnail, type ThumbnailResult } from "../src/lib/v3/thumbnail/ThumbnailDesigner";
 import { categoryDescriptionBlock, chapterScenes, chapters, chapterText, descriptionLead, packagePrompt, packageQuestion, readPackage, uploadFileName, type YoutubePackage } from "../src/lib/v3/thumbnail/YoutubePackage";
 import { BRAIN_NAMES, chiefReview, CouncilLog, councilMarkdown, isMeasureBrain, writeCouncilReport } from "../src/lib/v3/council/Council";
 import { brainBudget, brainVision, steadyJudge } from "../src/lib/v3/council/BrainModels";
@@ -1429,9 +1429,11 @@ async function main() {
       if (paket.aciklamaDenetim?.length) log(`Açıklama girişi: ${paket.aciklamaDenetim.map((s) => s.metin).join("; ")}`);
       if (paket.reklamDenetim?.length) log(`⚠ Paket reklam uygunluğu: ${paket.reklamDenetim.map((s) => s.metin).join("; ")}`);
       if (paket.oynatmaListesi) log(`  kategori: oynatma listesi "${paket.oynatmaListesi}"`);
-      const coverStyle = thumbnailStyleOf(await productionRecipe(paths, work, log));
+      // The owner makes the covers (7 Dec 2026): no drawing, no judge, unless ATOLYE_V3_KAPAK=1 (see coverWanted).
+      const coverStyle = coverWanted() ? thumbnailStyleOf(await productionRecipe(paths, work, log)) : undefined;
       if (coverStyle) log(`  kapak: kategori stili "${coverStyle}"`);
-      const kapak = await designThumbnail({ paths, episode, cast: plan.cast, accessories: plan.accessories, sets: backgrounds.map((b) => ({ src: b.src, kind: b.kind, ...(b.drawn ? { drawn: b.drawn } : {}) })), publicDir: path.join(work, "public"), headlines: paket.kapakBasliklari, judge: visionJudge(), workDir: work, log, ...(coverStyle ? { style: coverStyle } : {}) });
+      if (!coverWanted()) log("  kapak resmi çizilmedi: kapağı sahibi kendisi yapıyor (ATOLYE_V3_KAPAK=1 ile açılır)");
+      const kapak = !coverWanted() ? undefined : await designThumbnail({ paths, episode, cast: plan.cast, accessories: plan.accessories, sets: backgrounds.map((b) => ({ src: b.src, kind: b.kind, ...(b.drawn ? { drawn: b.drawn } : {}) })), publicDir: path.join(work, "public"), headlines: paket.kapakBasliklari, judge: visionJudge(), workDir: work, log, ...(coverStyle ? { style: coverStyle } : {}) });
       // Optional Canva cover (ATOLYE_V3_CANVA=1, owner 13 Nov 2026): kapak-canva.jpg becomes the uploaded thumbnail; kapak.jpg stays.
       const canva = kapak ? await canvaCoverFor({ paths, episode, workDir: work, publicDir: path.join(work, "public"), cover: kapak, headline: paket.kapakBasliklari[0], title: paket.basliklar[0], shorts, log }) : undefined;
       const result: YoutubeFile = { paket, ...(kapak ? { kapak: canva ? { ...kapak, file: canva } : kapak } : {}) };
@@ -1732,7 +1734,7 @@ async function main() {
       ),
       row(!parts.some((p) => p.kaynak === "basarisiz"), `Gardırop: ${parts.filter((p) => p.kaynak === "tasarim").length} yeni parça tasarlandı, ${parts.filter((p) => p.kaynak === "aile").length} aileden (ücretsiz), ${parts.filter((p) => p.kaynak === "kutuphane").length} kütüphaneden${parts.some((p) => p.kaynak === "basarisiz") ? `, ${parts.filter((p) => p.kaynak === "basarisiz").length} parça kabul edilmedi (kostümden çıkarıldı: ${parts.filter((p) => p.kaynak === "basarisiz").map((p) => p.tarif).join("; ")})` : ""}`),
       row(likenesses.every((l) => l.kaynak !== "degismedi" && (l.benzerlik ?? 10) >= LIKENESS_OK), `Gerçek kişiler: ${likenesses.filter((l) => l.kaynak !== "degismedi").length}/${episode.oyuncu_kadrosu.filter((c) => c.gorunur && c.portre?.wiki).length} portreden ve ${episode.donem} yılına göre çizildi${likenesses.length ? ` (${likenesses.map((l) => `${l.castId}: ${l.kaynak === "kutuphane" ? "kişi kütüphanesinden" : l.kaynak === "degismedi" ? "çizilemedi" : `portre ${l.portre ? "var" : "yok"}${l.benzerlik !== undefined ? `, benzerlik ${l.benzerlik}/10` : ""}`}`).join("; ")})` : ""}`, false),
-      row(!!youtube?.kapak && !youtube.kapak.esikAlti, `Kapak: ${youtube?.kapak ? `${youtube.kapak.varyantlar.length} çeşit, en iyisi ${youtube.kapak.secim ? verdictLine(youtube.kapak.secim) : "puansız"}${youtube.kapak.esikAlti ? " — HAKEM EŞİĞİNİN ALTINDA" : ""}` : "yok"}; YouTube paketi: ${youtube ? `${youtube.paket.basliklar.length} başlık, ${chs.length} bölüm, ${youtube.paket.etiketler.length} etiket` : "yok"}`, false),
+      row(coverWanted() ? !!youtube?.kapak && !youtube.kapak.esikAlti : !!youtube, `Kapak: ${!coverWanted() ? "sahibi yapıyor (çizilmedi)" : youtube?.kapak ? `${youtube.kapak.varyantlar.length} çeşit, en iyisi ${youtube.kapak.secim ? verdictLine(youtube.kapak.secim) : "puansız"}${youtube.kapak.esikAlti ? " — HAKEM EŞİĞİNİN ALTINDA" : ""}` : "yok"}; YouTube paketi: ${youtube ? `${youtube.paket.basliklar.length} başlık, ${chs.length} bölüm, ${youtube.paket.etiketler.length} etiket` : "yok"}`, false),
       row(!backgrounds.some((b) => b.esikAlti), `Setler: ${backgrounds.filter((b) => b.kaynak === "tasarim").length} tasarlandı, ${backgrounds.filter((b) => b.kaynak === "kutuphane").length} kütüphaneden (hakem onaylı)${backgrounds.some((b) => b.esikAlti) ? `, ${backgrounds.filter((b) => b.esikAlti).length} hakem eşiğinin ALTINDA` : ""}`, false),
       row(Math.abs(loud.integratedLufs + 14) <= 1 && loud.truePeakDb <= -1, `Ses seviyesi ${loud.integratedLufs.toFixed(1)} LUFS, gerçek tepe ${loud.truePeakDb.toFixed(1)} dBTP (hedef −14 ±1, ≤ −1)`),
       row(!whine.length, `Ses temizliği: miksde ${whineLine(whine)} (4–18 kHz; referans belgeselde yok)`),

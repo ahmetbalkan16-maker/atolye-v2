@@ -8,7 +8,7 @@ import path from "node:path";
 import { choosePackagePair, contentWords, headlineLines, lintDescriptionLead, lintPair, lintTitle } from "../src/lib/v3/thumbnail/PackageLint";
 import { judgePrompt } from "../src/lib/v3/backgrounds/BackgroundJudge";
 import type { Episode } from "../src/lib/v3/episode/EpisodeTypes";
-import { mainCharacters, thumbnailPlans } from "../src/lib/v3/thumbnail/ThumbnailDesigner";
+import { coverWanted, mainCharacters, thumbnailPlans } from "../src/lib/v3/thumbnail/ThumbnailDesigner";
 import { chapters, chapterText, descriptionLead, packagePrompt, readPackage, uploadFileName } from "../src/lib/v3/thumbnail/YoutubePackage";
 
 let scenarios = 0;
@@ -182,6 +182,13 @@ ${promise}
 
 `, "assert.equal(descriptionLead(\"\", promise), `${promise}\n\n`)");
     assert.equal(descriptionLead(undefined, undefined), "", "assert.equal(descriptionLead(undefined, undefined), \"\")");
+  });
+
+  scenario("K no cover is drawn unless asked (owner, 7 Dec 2026: the owner makes every cover by hand)", () => {
+    assert.equal(coverWanted({}), false);
+    assert.equal(coverWanted({ ATOLYE_V3_KAPAK: "0" }), false);
+    assert.equal(coverWanted({ ATOLYE_V3_KAPAK: "true" }), false);
+    assert.equal(coverWanted({ ATOLYE_V3_KAPAK: "1" }), true);
   });
 
   console.log(`V3 youtube smoke: PASS (${scenarios} scenarios)`);

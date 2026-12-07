@@ -15,6 +15,15 @@ import type { V3Paths } from "../V3Paths";
  * variant is judged at feed size (a small picture) for a clear subject, a readable headline, emotion and curiosity,
  * and truthfulness; the best becomes `kapak.jpg` (1280×720, under YouTube's 2 MB).
  */
+/**
+ * Whether the studio draws a cover at all. Off by default (owner, 7 Dec 2026: "kapak fotosu yapmaya gerek yok zaten onu
+ * kendim hallediyorum … bu adımı hatta komple çıkartabiliriz"): the owner makes every cover by hand, so the drawing and
+ * its local judge only cost time. The `kapak` step still writes the YouTube package; `ATOLYE_V3_KAPAK=1` draws again.
+ */
+export function coverWanted(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env.ATOLYE_V3_KAPAK === "1";
+}
+
 export interface ThumbnailVariant {
   readonly ad: string;
   readonly baslik: string;
