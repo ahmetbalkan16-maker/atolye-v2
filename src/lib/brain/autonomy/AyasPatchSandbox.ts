@@ -114,6 +114,12 @@ export async function captureAyasPatchSandboxDiff(handle: AyasPatchSandboxHandle
 
 /** Always safe to call, including after a failed/partial create — removes the worktree registration and the directory, then prunes stale worktree metadata. Never throws for a sandbox that is already gone. */
 export async function destroyAyasPatchSandbox(handle: AyasPatchSandboxHandle): Promise<void> {
+  // A process killed inside `git worktree add` leaves the registration locked "initializing"; a locked worktree survives
+  // both `remove --force` and `prune`, so it stayed forever (seven since 4 Dec 2026, retried every tick; owner, 7 Dec 2026:
+  // "a+b+c yap"). Unlocking first lets the remove, or the prune below for a folder already gone, take it.
+  try {
+    await git(handle.repoRoot, ["worktree", "unlock", handle.sandboxRoot]);
+  } catch { /* not locked, or not registered: nothing to unlock */ }
   try {
     await git(handle.repoRoot, ["worktree", "remove", "--force", handle.sandboxRoot]);
   } catch {

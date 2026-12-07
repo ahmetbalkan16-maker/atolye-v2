@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { ayasAccessSettleWait, ayasRecoveryStateFile } from "../src/lib/brain/autonomy/AyasAccessSettle";
 import { createAyasPatchSandbox, applyAyasPatchReplacementsInSandbox, runAyasPatchSandboxValidators, captureAyasPatchSandboxDiff, destroyAyasPatchSandbox, sweepStaleAyasPatchSandboxes, AYAS_STALE_SANDBOX_AGE_MS, AyasPatchSandboxError } from "../src/lib/brain/autonomy/AyasPatchSandbox";
 import { AyasValidatorFailedError } from "../src/lib/brain/autonomy/AyasMutationValidators";
 
@@ -14,9 +15,12 @@ function git(cwd: string, args: readonly string[]): string {
   return execFileSync("git", [...args], { cwd, encoding: "utf8", windowsHide: true }).trim();
 }
 
+/** Every fixture repo this run made, removed when it ends (7 Dec 2026: 123 were left in the shared temp folder). */
+const fixtureRepos: string[] = [];
 /** A real, tiny, isolated git repo — never the real Atölye repo — so every sandbox test is a genuine `git worktree` operation with zero risk to the actual working tree. */
 function makeFixtureRepo(): { readonly repoRoot: string; readonly head: string } {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ayas-patch-sandbox-fixture-repo-"));
+  fixtureRepos.push(repoRoot);
   git(repoRoot, ["init", "-q"]);
   git(repoRoot, ["config", "user.email", "fixture@example.com"]);
   git(repoRoot, ["config", "user.name", "fixture"]);
@@ -173,6 +177,30 @@ async function main(): Promise<void> {
     }
   });
 
+  await scenario("a registration a killed `worktree add` left locked \"initializing\", its folder gone, is reclaimed by the sweep (7 Dec 2026)", async () => {
+    const fixture = makeFixtureRepo();
+    const dead = await createAyasPatchSandbox(fixture.repoRoot, fixture.head);
+    git(fixture.repoRoot, ["worktree", "lock", "--reason", "initializing", dead.sandboxRoot]);
+    fs.rmSync(dead.sandboxRoot, { recursive: true, force: true });
+    git(fixture.repoRoot, ["worktree", "prune"]);
+    assert.match(git(fixture.repoRoot, ["worktree", "list", "--porcelain"]), new RegExp(path.basename(dead.sandboxRoot)), "a locked registration survives prune");
+    const removed = await sweepStaleAyasPatchSandboxes(fixture.repoRoot, Date.now());
+    assert.deepEqual(removed, [path.basename(dead.sandboxRoot)]);
+    assert.doesNotMatch(git(fixture.repoRoot, ["worktree", "list", "--porcelain"]), new RegExp(path.basename(dead.sandboxRoot)), "unlocked, then pruned");
+  });
+
+  await scenario("no sandbox while the phone access settles: not healthy, or a prebuilt check running; no state file never waits", async () => {
+    const lines = (l: readonly string[]) => async () => l;
+    const healthy = JSON.stringify({ result: "healthy" });
+    assert.match((await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => JSON.stringify({ result: "fail-closed" }), commandLines: lines([]) }))!, /sağlıklı değil \(fail-closed\)/);
+    assert.match((await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => healthy, commandLines: lines(['"C:\\node.exe" D:\\x\\scripts\\ayas-prebuilt-runtime.mjs --check D:\\x\\ayas-live-1 D:\\m.json']) }))!, /doğruluyor/);
+    assert.equal(await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => healthy, commandLines: lines(["node next start"]) }), undefined);
+    assert.equal(await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => undefined }), undefined);
+    assert.equal(await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => healthy, commandLines: async () => { throw new Error("query failed"); } }), undefined, "a failed process query never stalls discovery");
+    assert.match((await ayasAccessSettleWait("D:/x/Atolye/atolye-v2", { readState: () => "{oops" }))!, /okunamadı/);
+    assert.equal(ayasRecoveryStateFile(path.join("D:", "P", "Atolye", "atolye-v2")), path.join("D:", "P", "private", "AtolyeAyasAccess", "recovery-state.json"));
+  });
+
   await scenario("sweepStaleAyasPatchSandboxes reclaims only this repository's old, exactly named sandboxes under the temp root", async () => {
     const fixture = makeFixtureRepo(), other = makeFixtureRepo();
     const now = Date.now(), old = new Date(now - AYAS_STALE_SANDBOX_AGE_MS - 60_000);
@@ -201,4 +229,6 @@ async function main(): Promise<void> {
   console.log(`AYAS patch sandbox smoke: PASS (${count} scenarios)`);
   console.log(JSON.stringify({ status: "PASS", suite: "ayas-patch-sandbox", scenarios: count }));
 }
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => {
+  for (const dir of fixtureRepos) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+});

@@ -101,6 +101,8 @@ type Guard =
 
 const PROBES: Readonly<Record<string, Guard>> = {
   "src/lib/ayas/machine/AyasMachineTelemetry.ts": "READ_ONLY_PROBE",
+  // 2026-12-07: reads the access supervisor's recovery-state.json and lists node.exe command lines; starts and changes nothing.
+  "src/lib/brain/autonomy/AyasAccessSettle.ts": "READ_ONLY_PROBE",
   "src/lib/brain/autonomy/AyasProcessLiveness.ts": "READ_ONLY_PROBE",
   "src/lib/pipeline/PipelineJobMutationLock.ts": "READ_ONLY_PROBE",
   // Reached through ProjectManager -> RuntimeMaterializationProof -> RuntimeBackupVerifier, which imports only
@@ -109,6 +111,8 @@ const PROBES: Readonly<Record<string, Guard>> = {
 };
 /** Owner-approved self-development: the daemon admits the owner lease before the mutation callback runs. */
 const SELF_DEVELOPMENT: Readonly<Record<string, Guard>> = {
+  // 2026-12-07: reached through the patch discovery; reads recovery-state.json and lists node.exe command lines only.
+  "src/lib/brain/autonomy/AyasAccessSettle.ts": "READ_ONLY_PROBE",
   "src/lib/brain/autonomy/AyasAutonomyDaemon.ts": "OWNER_LEASE",
   "src/lib/brain/autonomy/AyasBatchGraphifyCheck.ts": "OWNER_LEASE",
   "src/lib/brain/autonomy/AyasExactProposalSafety.ts": "READ_ONLY_PROBE",
@@ -166,6 +170,7 @@ const SURFACES: Readonly<Record<string, Surface>> = {
       "src/lib/ayas/evolution/AyasControlledSelfEvolutionBridge.ts": "DISCOVERY_LEASE",
       "src/lib/ayas/evolution/AyasControlledSelfEvolutionCycle.ts": "DISCOVERY_LEASE",
       // Imported for discover() and sandbox validation only: the script can name no decide/reserve/execute call (asserted below).
+      "src/lib/brain/autonomy/AyasAccessSettle.ts": "READ_ONLY_PROBE",
       "src/lib/brain/autonomy/AyasAutonomyDaemon.ts": "DISCOVERY_LEASE",
       "src/lib/brain/autonomy/AyasBatchGraphifyCheck.ts": "DISCOVERY_LEASE",
       "src/lib/brain/autonomy/AyasExactProposalSafety.ts": "READ_ONLY_PROBE",

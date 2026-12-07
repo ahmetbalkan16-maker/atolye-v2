@@ -28,6 +28,17 @@ async function main(): Promise<void> {
     assert.deepEqual(result.rejections, []);
   });
 
+  await scenario("opens no sandbox while the phone access settles (owner, 7 Dec 2026)", async () => {
+    const artifactStore = createAyasPatchArtifactStore({ rootDir: fs.mkdtempSync(path.join(os.tmpdir(), "ayas-novel-artifacts-")) });
+    const before = git(process.cwd(), ["worktree", "list", "--porcelain"]);
+    let asked = 0;
+    const result = await discoverAyasNovelPatchCandidates({ repoRoot: process.cwd(), observation: baseObservation(), artifactStore, accessSettleWait: async () => { asked += 1; return "erişim denetçisi canlı kopyayı doğruluyor"; } });
+    assert.equal(asked, 1);
+    assert.deepEqual(result.candidates, []);
+    assert.deepEqual(result.rejections, []);
+    assert.equal(git(process.cwd(), ["worktree", "list", "--porcelain"]), before, "no worktree was added or swept");
+  });
+
   await scenario("returns no candidates when Machine Health demands PAUSE", async () => {
     const artifactStore = createAyasPatchArtifactStore({ rootDir: fs.mkdtempSync(path.join(os.tmpdir(), "ayas-novel-artifacts-")) });
     const result = await discoverAyasNovelPatchCandidates({ repoRoot: process.cwd(), observation: baseObservation({ machineAction: "PAUSE" }), artifactStore });

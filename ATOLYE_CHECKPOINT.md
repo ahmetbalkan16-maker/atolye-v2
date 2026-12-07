@@ -1,3 +1,11 @@
+## 7 Aralık 2026 — Lale Short'u izlenmedi (zayıf kanca) → Short açılış kontrolleri; telefon erişimi; temp, canlı kopya ve patch sandbox birikmesi (canlı a5946869)
+
+- Teşhis: lale Short'u Z0oFADeqBvI (%39 izlemeye devam) — sorunun nesnesi ilk 3 sn'de ekranda yoktu, alt yarı boştu. b27a6d8f (ücretsiz model, Claude incelemesi): `council/OpeningSubject.ts` (başlıktaki konu ilk 3 sn'de görünmüyorsa seçilen resimle sahne 0 yeniden planlanır), `PixelCheck.emptyBottomCheck`; QC satırları "Açılış konusu:" (kurgu/kanca 3) ve "Açılış ekranı dolu:" (animasyon/kanca 2). "İlk satır başlığı tekrar etmesin" kuralı owner'ın 23 Kasım kuralıyla çeliştiği için eklenmedi (owner karar verirse değişir).
+- 9d21d0e3: `util/TempSweep.ts` — boş döngü ortak temp'teki 3 günden eski test klasörlerini siler (ayas-patch-sandbox-* asla). Tek seferlik temizlik: 29.004 öğe silindi. İzleyici yeniden başlatılmadı (09:10'da geliştirici işi başladı); TempSweep sonraki yeniden başlatmada devreye girer.
+- ef223334: `ayas-publish-live.ps1` canlı + bir geri dönüş kopyası dışındaki ayas-live-* kopyalarını siler (2 sa koruma, kullanımdakini atlar). Canlı: ayas-live-a5946869, geri dönüş ayas-live-3b11cc05, erişim healthy; Graphify a5946869 CURRENT.
+- Patch sandbox (owner "a+b+c yap"): A yapıldı — kanonik depodaki 10 sızan sandbox ve "locked initializing" kayıtlar temizlendi. B+C ba8be9cf (bu dalda, CANLIYA ALINMADI): destroy önce `worktree unlock`; `AyasAccessSettle` telefon erişimi healthy değilken / prebuilt --check sürerken yeni sandbox açtırmaz. c7724257: patch-sandbox smoke'u fixture repo'larını siler (123 birikmişti).
+- BEKLEYEN: ba8be9cf + c7724257 toplu canlıya alım bekliyor; alındıktan sonra kanonik `ayas-autonomy-daemon` yeniden başlatılmalı (06:48'den beri eski kodla 5 dk'da bir sandbox açıyor). V3 izleyicisi iş yokken yeniden başlatılmalı.
+
 ## 4 Aralık 2026 (4) — Gelişim kuyruğu işlendi, geliştirici Sonnet + gün boyu, mizah tona bağlı (canlı 22ea55c8)
 
 - Kuyruk: 151/155 kapatıldı (zaten var: verifyFacts + tarih kapısı; 12 jest + SILENT_ACTS); 152 (kurul notu HELPFUL/DISPUTED) zaten pushlanmıştı, smoke'ları elle koşuldu; 154 (espri öncesi ≥0,55 sn duyulan duraklama, Timeline.punchlineGap) uygulandı; 156 (kötü karakter hem korkutucu hem gülünç, yalnız ton mizahi) Sonnet yaptı.
