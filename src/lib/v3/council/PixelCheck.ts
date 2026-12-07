@@ -239,3 +239,102 @@ export function popFaults(frames: readonly ScannedFrame[], skip?: (t: number) =>
   }
   return faults;
 }
+
+/**
+ * The Short's opening frame measured for an empty ground band (owner, 7 Dec 2026, the tulip Short: the lower ~34 % of
+ * its 1080×1920 frame was a flat empty brown ground for the first 2.5 s while two small figures stood high in the
+ * frame). Measured on the finished video, not the plan: a flat bottom band is what the viewer actually got, whatever
+ * the plan intended. Pure per frame; the scan below only feeds it.
+ */
+const FLAT_ROW_SD = 8;
+const FLAT_ROW_STEP = 6;
+const EMPTY_BOTTOM_W = 90;
+const EMPTY_BOTTOM_H = 160;
+const FLAT_SCAN_TIMEOUT_MS = 120_000;
+
+/**
+ * Share of the frame's height that is a flat, empty band from the bottom row upward: a row counts while its luma
+ * standard deviation is under FLAT_ROW_SD and its mean is within FLAT_ROW_STEP of the row just counted; the walk stops
+ * at the first row that is not flat.
+ */
+export function flatBottomShare(gray: Uint8Array, w: number, h: number): number {
+  if (!w || !h) return 0;
+  let counted = 0;
+  let prev: number | undefined;
+  for (let n = 0; n < h; n++) {
+    const row = (h - 1 - n) * w;
+    let sum = 0;
+    let sq = 0;
+    for (let x = 0; x < w; x++) {
+      const v = gray[row + x]!;
+      sum += v;
+      sq += v * v;
+    }
+    const mean = sum / w;
+    const sd = Math.sqrt(Math.max(0, sq / w - mean * mean));
+    if (sd >= FLAT_ROW_SD || (prev !== undefined && Math.abs(mean - prev) >= FLAT_ROW_STEP)) break;
+    counted++;
+    prev = mean;
+  }
+  return counted / h;
+}
+
+/**
+ * A frame whose flat bottom band is this tall (25 % of the frame) has an empty ground under the action. Calibrated
+ * 7 Dec 2026: the tulip Short read 0.34 for its first 2.5 s, six other Shorts — Cajamarca, Iran war, Gaugamela, Eiffel,
+ * Stalingrad, Constantinople — read 0.00 on every probe.
+ */
+export const FLAT_BOTTOM_SHARE = 0.25;
+
+/** The first `toS` seconds of `video` scanned at `fps` (default 2), each frame's flat bottom share (90 × 160 grey). */
+export async function scanFlatBottom(ffmpeg: string, video: string, opts: { readonly toS: number; readonly fps?: number }): Promise<number[]> {
+  const fps = opts.fps ?? 2;
+  const args = ["-v", "error", "-i", video, "-t", opts.toS.toFixed(3), "-vf", `fps=${fps},scale=${EMPTY_BOTTOM_W}:${EMPTY_BOTTOM_H},format=gray`, "-f", "rawvideo", "pipe:1"];
+  const size = EMPTY_BOTTOM_W * EMPTY_BOTTOM_H;
+  const out: number[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(ffmpeg, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let pending: Buffer = Buffer.alloc(0);
+    let err = "";
+    // A stuck ffmpeg must not hold the production: every child process has a timeout (house rule).
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error(`V3_FLAT_BOTTOM_SCAN: ffmpeg ${FLAT_SCAN_TIMEOUT_MS} ms içinde bitmedi`));
+    }, FLAT_SCAN_TIMEOUT_MS);
+    child.stdout.on("data", (d: Buffer) => {
+      pending = pending.length ? Buffer.concat([pending, d]) : d;
+      while (pending.length >= size) {
+        const frame = pending.subarray(0, size);
+        out.push(flatBottomShare(frame, EMPTY_BOTTOM_W, EMPTY_BOTTOM_H));
+        pending = pending.subarray(size);
+      }
+    });
+    child.stderr.on("data", (d: Buffer) => (err += d.toString("utf8")));
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`V3_FLAT_BOTTOM_SCAN: ffmpeg ${code}: ${err.slice(0, 200)}`));
+    });
+  });
+  return out;
+}
+
+const hookText = (s: number) => (Number.isInteger(s) ? String(s) : s.toFixed(1));
+
+/**
+ * The opening-frame row: a fault when at least half of the measured frames (and at least 2) have an empty flat bottom
+ * band, and never a pass when no frame could be read.
+ */
+export function emptyBottomCheck(shares: readonly number[], hookS: number): { readonly ok: boolean; readonly text: string } {
+  if (!shares.length) return { ok: false, text: "Açılış ekranı dolu: ölçülemedi (kare okunamadı)" };
+  const flat = shares.filter((s) => s >= FLAT_BOTTOM_SHARE).length;
+  if (flat >= 2 && flat * 2 >= shares.length) {
+    const pct = Math.round(Math.max(...shares) * 100);
+    return { ok: false, text: `Açılış ekranı dolu: ilk ${hookText(hookS)} sn'de ekranın alt %${pct}'ü boş düz zemin (${shares.length} karenin ${flat}'inde; karakterler küçük, izleyici boş ekrana bakıyor)` };
+  }
+  return { ok: true, text: `Açılış ekranı dolu: ilk ${hookText(hookS)} sn'de boş alt bant yok` };
+}

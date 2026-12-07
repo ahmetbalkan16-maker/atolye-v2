@@ -54,6 +54,8 @@ import { applyEdits, councilCapUsd, type CouncilSession, editLine, holdCouncil, 
 import { cutMeasures, detectCuts, gapLesson, isReferenceLesson, kindOf, listReferences, measureGaps, measuresLine, referenceTargets, speechMeasures, targetsLine, type VideoMeasures } from "../src/lib/v3/council/ReferenceStudy";
 import { designedWindows, frameKindAt, layoutReview, narratedSpans, pixelReview, qualityReview, qualityTimes, shortsUiReview } from "../src/lib/v3/council/QualityBrain";
 import { blockingLayoutFaults, type LayoutFault } from "../src/lib/v3/council/LayoutCheck";
+import { emptyBottomCheck, scanFlatBottom } from "../src/lib/v3/council/PixelCheck";
+import { openingSubjectCheck, openingSubjectPicture, sameWord, type PictureCandidate } from "../src/lib/v3/council/OpeningSubject";
 import { AREA_TR, BALANCE_MIN_LU, BED_CLOSE_LU, BED_CLOSE_MAX_SHARE, VOICE_OVER_BED_MIN_LU, type VoiceOverBed, closingHoldS, CUE_MAX_CHARS, CUE_MAX_CPS, FREEZE_MIN_S, FREEZE_NOISE, GATE_TARGET, type GateCheck, gateLine, gateMarkdown, gateSummary, longestGapIn, parseFreezes, parseMomentary, parseSrt, qcChecks, scoreGate, speechMusicBalance, subtitleFaults, tc } from "../src/lib/v3/council/QualityGate";
 import { decideRepair, describeRepair, type RepairAction } from "../src/lib/v3/council/RepairBrain";
 import { similarCaseLines } from "../src/lib/v3/council/DevBrain";
@@ -70,7 +72,7 @@ import { loadAccessories, packCatalog } from "../src/lib/v3/costumes/CostumePack
 import { applyParts, costumeRootsFor, designParts, partOrders, type PartRecord } from "../src/lib/v3/costumes/PartDesigner";
 import { periodDressBlock, readAtlas } from "../src/lib/v3/costumes/PeriodAtlas";
 import { ensureEra, withArchive } from "../src/lib/v3/costumes/PeriodArchivist";
-import { beats, blankOpening, buildRenderPlan, cardBackdropCheck, CLOSING_TEMPO_S, closingTempoGaps, HOOK_S, OPENING_CHANGE_S, longestEmptyStretch, OPENING_HOLD_S, openingHook, opensOnNarrator, PICTURE_SHARE_TARGET, pictureShares, realPictureCount, realPictureWindows, type SceneInsert, SHORTS_PICTURE_SHARE_TARGET, shortShots, shotEventFrames, stageEmptyScenes } from "../src/lib/v3/director/Director";
+import { beats, blankOpening, buildRenderPlan, cardBackdropCheck, CLOSING_TEMPO_S, closingTempoGaps, HOOK_S, OPENING_CHANGE_S, longestEmptyStretch, OPENING_HOLD_S, openingHook, opensOnNarrator, PICTURE_SHARE_TARGET, pictureShares, realPictureCount, realPictureWindows, type SceneInsert, type SceneShotPicture, SHORTS_PICTURE_SHARE_TARGET, shortShots, shotEventFrames, stageEmptyScenes } from "../src/lib/v3/director/Director";
 import { CLOSE_MAP_MAX_KM, EPISODE_TONES, MAX_EPISODE_S, type Episode, type EpisodeTone, type SfxId } from "../src/lib/v3/episode/EpisodeTypes";
 import { assertEpisode } from "../src/lib/v3/episode/EpisodeValidator";
 import { armsOf } from "../src/lib/v3/episode/Period";
@@ -1318,31 +1320,75 @@ async function main() {
   const transitions = transitionsOf(planRecipe);
   // The ground a category gives its cards over a drawn set (owner, 3 Dec 2026); war and no recipe: none, cards keep the scene.
   const cardBackdrop = cardBackdropOf(planRecipe);
-  const plan = buildRenderPlan({
-    ...(transitions ? { transitions } : {}),
-    ...(cardBackdrop ? { cardBackdrop } : {}),
-    ...(reliefs.size ? { reliefs } : {}),
-    ...(reliefDetails.size ? { reliefDetails } : {}),
-    ...(coasts.size ? { coasts } : {}),
-    ...(mapData ? { mapData } : {}),
-    episode,
-    timeline,
-    cast,
-    accessories: await loadAccessories(costumeRootsFor(paths), cast),
-    backgrounds: backgrounds.map((b): V3Background => ({ src: b.src, kind: b.kind, ...(b.kenBurns ? { kenBurns: b.kenBurns } : {}), ...(b.drawn ? { drawn: b.drawn } : {}) })),
-    inserts: visuals.map((v) => (v.arsiv && v.set.kaynak !== "arsiv" ? { src: v.arsiv.src, ...(v.arsiv.caption ? { caption: v.arsiv.caption } : {}), ...(v.arsiv.video ? { video: true } : {}), ...(v.arsiv.tasarim ? { designed: true } : {}) } : undefined)),
-    pictures: visuals.map((v) => v.gorseller?.map((g) => ({ satir: g.satir, src: g.src, ...(g.caption ? { caption: g.caption } : {}), ...(g.video ? { video: true } : {}) }))),
-    language: dil,
-    fps,
-    // Every shot is laid out on the 16:9 stage. A native vertical Short (Format.shortsLayout "dogal", owner 23 Nov 2026)
-    // draws its maps on a tall stage and shows every other shot whole, its question above; "dondur" turns the 16:9 upload
-    // file, "dikey" brings the old sliding window back.
-    ...STAGE_SIZE,
-    ...(shorts ? { endCard: false, short: true, ...(outputFrame(shorts, layout) ? { output: outputFrame(shorts, layout)! } : {}), ...(layout === "dogal" ? { mapStage: mapStageFor(shorts, layout), ...(episode.soru ? { question: episode.soru } : {}) } : {}) } : {}),
-    // No burned-in subtitles (owner, 20 Oct 2026; for Shorts too, 2 Nov 2026): speech on screen, altyazi.srt for CC.
-    showCaptions: process.argv.includes("--altyazi-gom"),
-    log,
-  });
+  // The question's object on screen in the Short's first 3 seconds (owner, 7 Dec 2026, the tulip Short `Z0oFADeqBvI`,
+  // "How Did One Tulip Cost More Than a House?": 58.9 % of viewers swiped away and retention fell 100 % → 70 % between
+  // 0:03 and 0:06; the screen held the question title and two small figures on a drawn set — no tulip and no house
+  // anywhere — and every opening row had passed). A real picture of that object the episode already holds goes on the
+  // first line; nothing is searched or designed here.
+  const pictureText = (p: FoundPicture, si: number, satir?: number): string => {
+    const ask = satir !== undefined ? episode.sahneler[si]?.gorseller?.find((g) => g.satir === satir) : undefined;
+    return `${p.caption ?? ""} ${p.credit.title} ${p.secim?.gosterilen ?? ""}${ask ? ` ${ask.en} ${ask.an ?? ""}` : ""}`;
+  };
+  /** What the episode says a shown picture is; "" for a picture it does not know (a drawn ground, an unknown file). */
+  const describePicture = (src: string): string => {
+    for (let si = 0; si < visuals.length; si++) {
+      const v = visuals[si]!;
+      if (v.arsiv?.src === src) return pictureText(v.arsiv, si);
+      const found = v.gorseller?.find((g) => g.src === src);
+      if (found) return pictureText(found, si, found.satir);
+      if (v.set.src === src) return `${v.set.credit.title} ${v.set.secim?.gosterilen ?? ""}`;
+    }
+    return "";
+  };
+  // Every picture the episode holds, real ones preferred over designed ones (openingSubjectPicture).
+  const openingCandidates: PictureCandidate[] = visuals.flatMap((v, si) => [
+    ...(v.arsiv ? [{ src: v.arsiv.src, text: pictureText(v.arsiv, si), designed: v.arsiv.tasarim === true, ...(v.arsiv.caption ? { caption: v.arsiv.caption } : {}), ...(v.arsiv.video ? { video: true } : {}) }] : []),
+    ...(v.gorseller ?? []).map((g) => ({ src: g.src, text: pictureText(g, si, g.satir), designed: g.tasarim === true, ...(g.caption ? { caption: g.caption } : {}), ...(g.video ? { video: true } : {}) })),
+  ]);
+  const accessories = await loadAccessories(costumeRootsFor(paths), cast);
+  const makePlan = (pictures: readonly (readonly SceneShotPicture[] | undefined)[]) =>
+    buildRenderPlan({
+      ...(transitions ? { transitions } : {}),
+      ...(cardBackdrop ? { cardBackdrop } : {}),
+      ...(reliefs.size ? { reliefs } : {}),
+      ...(reliefDetails.size ? { reliefDetails } : {}),
+      ...(coasts.size ? { coasts } : {}),
+      ...(mapData ? { mapData } : {}),
+      episode,
+      timeline,
+      cast,
+      accessories,
+      backgrounds: backgrounds.map((b): V3Background => ({ src: b.src, kind: b.kind, ...(b.kenBurns ? { kenBurns: b.kenBurns } : {}), ...(b.drawn ? { drawn: b.drawn } : {}) })),
+      inserts: visuals.map((v) => (v.arsiv && v.set.kaynak !== "arsiv" ? { src: v.arsiv.src, ...(v.arsiv.caption ? { caption: v.arsiv.caption } : {}), ...(v.arsiv.video ? { video: true } : {}), ...(v.arsiv.tasarim ? { designed: true } : {}) } : undefined)),
+      pictures,
+      language: dil,
+      fps,
+      // Every shot is laid out on the 16:9 stage. A native vertical Short (Format.shortsLayout "dogal", owner 23 Nov 2026)
+      // draws its maps on a tall stage and shows every other shot whole, its question above; "dondur" turns the 16:9 upload
+      // file, "dikey" brings the old sliding window back.
+      ...STAGE_SIZE,
+      ...(shorts ? { endCard: false, short: true, ...(outputFrame(shorts, layout) ? { output: outputFrame(shorts, layout)! } : {}), ...(layout === "dogal" ? { mapStage: mapStageFor(shorts, layout), ...(episode.soru ? { question: episode.soru } : {}) } : {}) } : {}),
+      // No burned-in subtitles (owner, 20 Oct 2026; for Shorts too, 2 Nov 2026): speech on screen, altyazi.srt for CC.
+      showCaptions: process.argv.includes("--altyazi-gom"),
+      log,
+    });
+  const plan = ((): V3RenderPlan => {
+    const pictures = visuals.map((v) => v.gorseller?.map((g) => ({ satir: g.satir, src: g.src, ...(g.caption ? { caption: g.caption } : {}), ...(g.video ? { video: true } : {}) })));
+    const first = makePlan(pictures);
+    // Only a question Short with an ordinary first scene: a map opening names its places, never the title's object.
+    if (!shorts || !episode.soru || episode.sahneler[0]?.harita?.merkez) return first;
+    const subject = openingSubjectCheck({ title: episode.soru, plan: first, describe: describePicture });
+    if (subject.ok) return first;
+    const pick = openingSubjectPicture(subject.words, openingCandidates);
+    if (!pick) {
+      log("açılış konusu: ilk 3 sn'de görünmüyor ve bölümde uygun resim yok");
+      return first;
+    }
+    const word = subject.words.find((w) => pick.text.toLocaleLowerCase("en-US").split(/[^\p{L}]+/u).some((x) => sameWord(x, w))) ?? subject.words[0]!;
+    log(`açılış konusu: "${word}" ilk 3 sn'de görünmüyordu — ${pick.src} açılış satırına konuldu`);
+    const openingLine: SceneShotPicture[] = [...(pictures[0] ?? []).filter((p) => p.satir !== 0), { satir: 0, src: pick.src, ...(pick.caption ? { caption: pick.caption } : {}) }];
+    return makePlan([openingLine, ...pictures.slice(1)]);
+  })();
   const silent = preview ? "video-onizleme.mp4" : "video-sessiz.mp4";
   if (need("render", silent)) {
     await step("render", async () => {
@@ -1643,6 +1689,18 @@ async function main() {
     // Script-data checks (owner, 4 Dec 2026): a counter card that says the opposite of its line, two characters on one spot,
     // a closing line given to someone the scene does not name; the first one is also fixed by the retouch round below.
     const scriptData = reviewScriptData(episode, council);
+    // The opening on the screen itself (owner, 7 Dec 2026, the tulip Short `Z0oFADeqBvI`: 58.9 % swiped away): the
+    // question's object in the first 3 s of the final plan, and a filled frame measured from the finished video's pixels.
+    const openingSubject = shorts && episode.soru ? openingSubjectCheck({ title: episode.soru, plan, describe: describePicture }) : undefined;
+    const openingEmpty = shorts
+      ? emptyBottomCheck(
+          await scanFlatBottom(paths.ffmpeg, f(final), { toS: HOOK_S }).catch((e: Error) => {
+            log(`  açılış ekranı ölçülemedi: ${e.message.slice(0, 160)}`);
+            return [];
+          }),
+          HOOK_S,
+        )
+      : undefined;
     const qc = [
       shorts && episode.soru
         ? row(opensWithQuestion(episode) && (timeline.lines[0]?.start ?? 99) <= HOOK_S, `Açılış sorusu: ${opensWithQuestion(episode) ? `${timeline.lines[0]!.start.toFixed(1)} sn'de anlatıcı "${episode.soru}" diye soruyor` : `ilk söz başlıktaki soru değil ("${episode.soru}")`} (Short: ilk ${HOOK_S} sn içinde başlıktaki soru)`)
@@ -1650,6 +1708,8 @@ async function main() {
         ? row(!!opening && opening.at <= HOOK_S, `Kanca: ${opening ? `${opening.at.toFixed(1)} sn'de ${openingWho} ${opening.kind === "replik" ? "konuşuyor" : "hareket ediyor"}` : "açılış sahnesinde karakter yok"} (Short: ilk ${HOOK_S} sn içinde karakterin repliği ya da hareketi)`)
         : row((timeline.lines[0]?.start ?? 99) < 10, `İlk konuşma ${timeline.lines[0]?.start.toFixed(1)} sn'de (kanca ilk 10 sn içinde)`),
       ...goalRows,
+      ...(openingSubject ? [row(openingSubject.ok, openingSubject.text)] : []),
+      ...(openingEmpty ? [row(openingEmpty.ok, openingEmpty.text)] : []),
       ...longOpeningRows,
       // A card over a drawn set sits on its category's own ground, never on an unrelated scene picture (owner, 3 Dec 2026); war and no recipe: no row.
       ...(cardBackdropOf(openingRecipe) ? [((c) => row(c.ok, c.text))(cardBackdropCheck(plan))] : []),
