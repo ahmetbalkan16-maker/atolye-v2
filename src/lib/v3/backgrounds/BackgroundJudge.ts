@@ -382,7 +382,9 @@ const TITLE_SCHEMA = { type: "object", properties: { en: { type: "string" } }, r
 const ENGLISH_WORD = /\b(the|of|and|in|at|by|with|from|on|to|after|before|near)\b/i;
 
 /** A named lake, mountain, river, bay or island in a title: "Lake George, Free Study" → George. */
-const NAMED_PLACE = /\b(?:Lake|Lago|Lac|Loch|Mount|Mont|Monte|River|Rio|Bay|Gulf|Isle|Island|Cape)\s+(?:of\s+)?([A-Z][\p{L}'’-]+)/gu;
+const NAMED_PLACE = /\b(?:Lake|Lago|Lac|Loch|Mount|Mont|Monte|River|Rio|Bay|Gulf|Isle|Island|Cape)\s+(?:of\s+)?(?:the\s+)?(?:(?:Saint|St|San|Santa|Santo)\.?\s+)?([A-Z][\p{L}'’-]+)/gu;
+/** The leading words of a multi-word place name that are no name themselves ("San Francisco", "Rio de Janeiro", "St. Petersburg"). */
+const PLACE_PREFIX = /^(?:saint|st|san|santa|santo|rio|los|las|el|de|del|da|do|of|the)\.?$/i;
 
 /** A bracketed note in a title: archives put the town there ("Ballroom, Mayflower Hotel, (Washington, D.C.)"). */
 const BRACKETED = /\(([^()]*)\)/g;
@@ -392,13 +394,15 @@ const NOT_A_TOWN = /^(?:museum|mus[eé]e|museo|museu|gallery|galleria|galerie|co
 /**
  * The places a file title names (their first name word): by their kind word ("Lake George" → George) or as the town an
  * archive bracketed ("(Washington, D.C.)" → Washington). A bracket with a digit is a year or a code ("(BB-56)", "(1872)").
+ * A multi-word name is read by its name word, past a leading "San"/"Saint"/"Rio de" ("Mount Saint Helens" → Helens,
+ * "(San Francisco)" → Francisco), so the scene saying "St. Helens" or "San Francisco" is not held against it.
  */
 export function namedPlaces(title: string): string[] {
   const t = title.replace(/^File:/, "").replace(/_/g, " ");
   const towns = [...t.matchAll(BRACKETED)]
     .map((m) => m[1]!.trim())
     .filter((inside) => !/\d/.test(inside))
-    .map((inside) => inside.split(/[\s,]+/)[0] ?? "")
+    .map((inside) => inside.split(/\s*,\s*/)[0]!.split(/\s+/).find((w) => !PLACE_PREFIX.test(w)) ?? "")
     .filter((w) => NAME_WORD.test(w) && !GENERIC_NAME_WORD.test(w) && !NOT_A_TOWN.test(w));
   return [...new Set([...[...t.matchAll(NAMED_PLACE)].map((m) => m[1]!), ...towns])];
 }

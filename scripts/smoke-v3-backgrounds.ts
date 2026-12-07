@@ -723,6 +723,19 @@ async function main() {
     assert.equal(namedPlaceCheck({ ...v, title: "File:Salon, Hôtel de Crillon (Paris).jpg" }, hotel).puan, 8, "the town the scene names passes");
   });
 
+  await scenario("Z4c a multi-word place name is read by its name word, past San/Saint/Rio de (Dec 2026)", async () => {
+    assert.deepEqual(namedPlaces("Mount Saint Helens eruption"), ["Helens"], "the Saint is no name");
+    assert.deepEqual(namedPlaces("Lake of the Woods, Ontario"), ["Woods"]);
+    assert.deepEqual(namedPlaces("Cape St. Vincent, 1797"), ["Vincent"], "St. before the name is skipped");
+    assert.deepEqual(namedPlaces("Harbour (San Francisco)"), ["Francisco"]);
+    assert.deepEqual(namedPlaces("Bay (Rio de Janeiro, Brazil)"), ["Janeiro"]);
+    assert.deepEqual(namedPlaces("Quay (the Hague)"), ["Hague"]);
+    const scene = { konu: "The 1980 eruption", anlatim: "Mount St. Helens erupts.", tr: "", en: "volcano", mekan: "volcano" };
+    const v = { title: "Mount Saint Helens eruption", puan: 8, donem: 7, gosterilen: "a volcano", sorun: "" };
+    assert.equal(namedPlaceCheck(v, scene).puan, 8, "St. Helens in the scene is Saint Helens in the title");
+    assert.equal(namedPlaceCheck({ ...v, title: "Mount Saint Helens eruption (San Francisco)" }, scene).puan, 2, "the bracketed town the scene never names");
+  });
+
   await scenario("Z5 a painting of another person or event is not its picture (Caesar's Senate over Trasimene's, 21 Nov 2026)", async () => {
     assert.deepEqual(namedSubjects("The Last Senate of Julius Caesar"), ["Julius Caesar"]);
     assert.deepEqual(namedSubjects("File:Lodovico_Pogliaghi_-_Vespasian_brings_Senate_money.jpg"), ["Vespasian"], "the artist before the dash is no subject");
