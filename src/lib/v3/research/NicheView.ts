@@ -1,4 +1,7 @@
 import { categoryNameTr } from "../orders/CategoryAnswer";
+import { listOrders } from "../orders/ProductionOrders";
+import { takenSlots } from "../publish/PublishApproval";
+import { nicheCalendarPicks, type NicheSlotPick } from "./NicheCalendar";
 import { listNicheReportDates, readLatestUsableNicheReport, readNicheReport } from "./NicheReportStore";
 import type { NicheCategory, NicheIdea, NicheReport } from "./NicheTypes";
 
@@ -31,6 +34,8 @@ export interface NicheView {
   readonly latestNote?: string;
   /** The days that have a report, oldest first. */
   readonly dates: readonly string[];
+  /** The report's Short ideas on the next week's publishing slots (NicheCalendar; owner, 7 Dec 2026). */
+  readonly takvim?: readonly NicheSlotPick[];
 }
 
 /** Said when no report exists yet: the scout runs in the morning (owner brief, 4 Dec 2026). */
@@ -45,7 +50,7 @@ export function nicheViewReport(report: NicheReport): NicheViewReport {
  * The console's read model. An unreadable report file is reported as `connected: false` with the store's code, never as
  * "no report"; any other error is not caught (a failing disk must not look like an empty report).
  */
-export async function loadNicheView(workRoot: string): Promise<NicheView> {
+export async function loadNicheView(workRoot: string, now = new Date()): Promise<NicheView> {
   try {
     const dates = await listNicheReportDates(workRoot);
     const usable = await readLatestUsableNicheReport(workRoot);
@@ -55,7 +60,7 @@ export async function loadNicheView(workRoot: string): Promise<NicheView> {
       const latest = await readNicheReport(workRoot, latestDate);
       latestNote = latest?.skipped ?? "Son günün raporunda hiç video yok.";
     }
-    return { connected: true, ...(usable ? { report: nicheViewReport(usable) } : {}), ...(latestNote ? { latestNote } : {}), dates };
+    return { connected: true, ...(usable ? { report: nicheViewReport(usable), takvim: nicheCalendarPicks(usable, now, undefined, takenSlots("short", (await listOrders(workRoot)).map((o) => o.order))) } : {}), ...(latestNote ? { latestNote } : {}), dates };
   } catch (e) {
     const message = (e as Error).message;
     if (!message.startsWith("V3_NICHE_REPORT_UNREADABLE")) throw e;
@@ -85,6 +90,9 @@ export function nicheChatText(view: NicheView): string {
     const limited = idea.risk === "limited" ? " (sınırlı reklam)" : "";
     return [`• ${c.nameTr}: "${idea.topic}" — ${idea.format === "short" ? "Short" : "uzun video"}${limited}; ${clip(idea.why, 160)}`];
   });
-  if (!lines.length) return `${report.date} tarihli niş raporunda henüz konu önerisi yok; en çok izlenen videolar Atölye sekmesindeki Günlük Niş Raporu'nda.`;
-  return [`${report.date} niş raporuna göre bugün şunları yapabiliriz:`, ...lines, "Atölye sekmesindeki Günlük Niş Raporu'ndan sipariş verebilirsin."].join("\n");
+  // The week's slots first (owner, 7 Dec 2026: "o günler bize konu önersin, yapacağımız takvime göre").
+  const plan = (view.takvim ?? []).map((p) => `• ${p.when} (${p.kind === "tarih" ? "tarih" : "genel konu"}): ${p.idea && p.categoryId ? `"${p.idea.topic}" — ${categoryNameTr(p.categoryId)}${p.idea.risk === "limited" ? " (sınırlı reklam)" : ""}; ${clip(p.idea.why, 140)}` : "raporda bu güne uygun Short önerisi yok"}`);
+  const planBlock = plan.length ? ["Yayın takvimimize göre önümüzdeki Short'lar:", ...plan, ""] : [];
+  if (!lines.length) return [...planBlock, `${report.date} tarihli niş raporunda henüz konu önerisi yok; en çok izlenen videolar Atölye sekmesindeki Günlük Niş Raporu'nda.`].join("\n");
+  return [...planBlock, `${report.date} niş raporuna göre kategorilerin ilk önerileri:`, ...lines, "Atölye sekmesindeki Günlük Niş Raporu'ndan sipariş verebilirsin."].join("\n");
 }

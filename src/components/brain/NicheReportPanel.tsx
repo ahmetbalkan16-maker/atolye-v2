@@ -151,6 +151,34 @@ export function NicheReportPanel({ initial }: { readonly initial?: NicheView }) 
       {view && !view.connected ? <p className="bc-dev__notice bc-dev__notice--danger" role="alert">{view.error ?? "Niş raporu okunamadı."}{view.code ? ` (${view.code})` : ""}</p> : null}
       {view?.connected && view.latestNote ? <p className="bc-dev__notice bc-dev__notice--warn" role="note">{report ? "Son günün raporu veri getirmedi, bu en son veri olan günün raporu: " : "Son rapor veri getirmedi: "}{view.latestNote}</p> : null}
       {view?.connected && !report ? <p className="bc-empty">{view.latestNote ? "Gösterilecek bir niş raporu yok." : NO_REPORT}</p> : null}
+      {report && view?.takvim?.length ? (
+        // The report on our publishing calendar (owner, 7 Dec 2026: "niş beyni bizim takvime uysun, o günler bize konu önersin").
+        <div className="bc-dev__timeline-card" data-testid="niche-calendar">
+          <h4 style={{ ...H4, marginTop: 0 }}>Takvimimize göre önümüzdeki Short&apos;lar</h4>
+          <ul style={{ ...UL, gap: 8 }}>
+            {view.takvim.map((p) => {
+              const category = p.categoryId ? report.categories.find((c) => c.categoryId === p.categoryId) : undefined;
+              const state = p.idea && category ? orders[ideaKey(report.date, category.categoryId, p.idea)] : undefined;
+              return (
+                <li key={p.at} style={{ overflowWrap: "anywhere" }}>
+                  <b>{p.when}</b> · {p.kind === "tarih" ? "tarih" : "genel konu"}:{" "}
+                  {p.idea && category ? (
+                    <>
+                      &quot;{p.idea.topic}&quot; ({category.nameTr}{p.idea.risk === "limited" ? ", sınırlı reklam" : ""}){" "}
+                      <button type="button" className="bc-btn bc-btn--ghost" disabled={state?.status === "pending" || state?.status === "done"} onClick={() => void order(category, p.idea!)}>
+                        {state?.status === "pending" ? "Sipariş veriliyor…" : state?.status === "done" ? "Sipariş verildi" : "Sipariş et"}
+                      </button>
+                      {state && state.status !== "pending" ? <span role="status"> {state.text}</span> : null}
+                    </>
+                  ) : (
+                    "raporda bu güne uygun Short önerisi yok"
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
       {report ? (
         <>
           <div className="bc-dev__timeline-card">

@@ -177,6 +177,7 @@ async function main() {
     assert.equal(nextSlot("short", [], monday, { history: false }), "2026-11-05T20:00:00.000Z", "a general Short waits for Thursday");
     assert.equal(nextSlot("short", ["2026-11-05T20:00:00.000Z"], monday, { history: false }), "2026-11-12T20:00:00.000Z", "Thursday taken: next Thursday, never a history day");
     assert.equal(nextSlot("short", [], monday, { history: true }), "2026-11-03T20:00:00.000Z", "a history Short takes Tuesday");
+    assert.equal(nextSlot("short", ["2026-11-03T11:00:00.000Z"], monday), "2026-11-05T20:00:00.000Z", "a Short set by hand to 14:00 Turkey time holds its whole Tuesday");
     assert.equal(nextSlot("uzun", [], monday, { history: false }), "2026-11-05T20:00:00.000Z", "long videos keep their Thursday");
     assert.deepEqual(["tarih-savas", "tarih-olay", "siyaset", undefined, "icatlar", "bilim", "uzay", "ekonomi"].map(isHistoryTopic), [true, true, true, true, false, false, false, false]);
   });

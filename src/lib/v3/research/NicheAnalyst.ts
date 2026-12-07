@@ -171,6 +171,8 @@ export function nicheIdeaPrompt(categoryId: string, top: readonly NicheVideo[], 
     ...patternLines(patterns).map((l) => `- ${l}`),
     "",
     `Propose up to ${MAX_IDEAS} NEW video topics our channel could make in this category, as a viewer of these videos would want next.`,
+    // Owner, 7 Dec 2026 (channel review): long videos are paused; a Short opens on a known name and a number.
+    'Long videos are paused: every topic is a 60-second Short (format "short"), one moment a viewer gets in a minute, whose title can carry a known name and a number.',
     "Rules: each topic is a historical or explanatory subject, specific enough to research (a place, an event, a thing, a year); never a real living person's scandal; never another channel's name; do not copy a title above word for word; do not use a subject about execution, torture, suicide, child abuse or an ongoing war.",
     'Answer with JSON only: {"ideas":[{"topic":"<at least 8 characters>","why":"<at least 20 characters: what in the data above makes it a good bet>","format":"short" or "long","titleExample":"<a title in the style the facts show>"}]}. If nothing fits, answer {"ideas":[]}.',
   ].filter((l) => l !== "").join("\n");

@@ -14,6 +14,7 @@ import { resolveAyasPreReasoningIntent } from "../src/lib/ayas/AyasIntentRouting
 import { answerAyasVideoIntent, detectAyasVideoIntent, SHORT_ORDER_LENGTH } from "../src/lib/ayas/AyasVideoOrder";
 import { DEFAULT_ORDER_LENGTH, listOrders } from "../src/lib/v3/orders/ProductionOrders";
 import { nicheDir, nicheReportFile, writeNicheReport } from "../src/lib/v3/research/NicheReportStore";
+import { nicheCalendarPicks } from "../src/lib/v3/research/NicheCalendar";
 import { loadNicheView, NICHE_FIRST_REPORT_TEXT, nicheChatText } from "../src/lib/v3/research/NicheView";
 import type { NicheCategory, NicheIdea, NicheReport, NicheVideo } from "../src/lib/v3/research/NicheTypes";
 
@@ -203,13 +204,41 @@ async function main() {
       assert.equal(body?.trim(), "await requireBrainSession();", `${fn}: the session check is the first statement`);
     }
     assert.ok(!/AyasApproval|decideAyas|admitAyasOwner/.test(actions), "no approval authority");
-    for (const f of ["src/lib/v3/research/NicheView.ts", "src/lib/ayas/AyasNicheOrder.ts", "app/brain/nicheActions.ts", "app/brain/brainSession.ts", "src/components/brain/NicheReportPanel.tsx"]) {
+    for (const f of ["src/lib/v3/research/NicheView.ts", "src/lib/v3/research/NicheCalendar.ts", "src/lib/ayas/AyasNicheOrder.ts", "app/brain/nicheActions.ts", "app/brain/brainSession.ts", "src/components/brain/NicheReportPanel.tsx"]) {
       assert.ok(!/child_process|\bfetch\(|util\/Proc/.test(text(f)), `${f}: no process, no network`);
     }
     assert.ok(existsSync(path.join(repo, "src/components/brain/NicheReportPanel.tsx")), "assert.ok(existsSync(path.join(repo, \"src/components/brain/NicheReportPanel.tsx\")))");
     const brain = text("src/components/brain/BrainConsoleView.tsx");
     assert.match(brain, /case "production":\s*\n\s*return <><NicheReportPanel \/><AyasAtolyePanel/, "the card sits above the Atölye panel");
     assert.ok(!/NicheReportPanel/.test(text("src/components/homepage/AyasHomepage.tsx")), "nothing new on the homepage");
+  });
+
+  await scenario("L calendar (owner, 7 Dec 2026: the niche brain proposes for our Tue history / Thu general / Sat history slots, Shorts only)", async () => {
+    const monday = new Date("2026-11-02T12:00:00Z");
+    const r = report("2026-11-02", {
+      categories: [
+        category("tarih-savas", [idea("Hannibal in sixty seconds", { format: "short" }), idea("Cannae's trap", { format: "short" }), idea("The whole Punic war")], [video("s", "Top", { viewsPerHour: 900 })]),
+        category("tarih-olay", [idea("The Eiffel Tower sale", { format: "short" })], [video("o", "Top", { viewsPerHour: 300 })]),
+        category("icatlar", [idea("The printing press, long"), idea("The first fridge that killed", { format: "short" })]),
+        category("uzay", [idea("Sputnik's beep", { format: "short" })], [video("u", "Top", { viewsPerHour: 50 })]),
+      ],
+    });
+    const picks = nicheCalendarPicks(r, monday);
+    assert.deepEqual(picks.map((p) => [p.at, p.kind, p.categoryId, p.idea?.topic]), [
+      ["2026-11-03T20:00:00.000Z", "tarih", "tarih-savas", "Hannibal in sixty seconds"],
+      ["2026-11-05T20:00:00.000Z", "genel", "icatlar", "The first fridge that killed"],
+      ["2026-11-07T20:00:00.000Z", "tarih", "tarih-olay", "The Eiffel Tower sale"],
+    ], "Tuesday's best history Short, Thursday a general Short (never a long idea), Saturday another history category");
+    assert.match(picks[0]!.when, /3 Kasım Salı/);
+    // Only long ideas left for Thursday: the slot says so instead of offering a long video.
+    const thin = nicheCalendarPicks(report("2026-11-02"), monday);
+    assert.equal(thin[1]!.idea, undefined);
+    const root = temp("l");
+    await writeNicheReport(root, r);
+    const view = await loadNicheView(root, monday);
+    assert.equal(view.takvim?.length, 3);
+    const chat = nicheChatText(view);
+    assert.ok(chat.startsWith(`Yayın takvimimize göre önümüzdeki Short'lar:\n• 3 Kasım Salı 23:00 (tarih): "Hannibal in sixty seconds"`), chat);
   });
 
   console.log(`PASS (${scenarios} scenarios)`);

@@ -68,6 +68,18 @@ export function newYorkTime(y: number, m: number, d: number, hour: number): Date
 }
 
 /**
+ * Whether a video already goes out on the slot's New York day. A day holds one video of a kind: the fridge Short was set
+ * by hand to 14:00 Turkey time (owner, 7 Dec 2026) and a 15:00 New York slot the same Tuesday would have been a second.
+ */
+function busyDay(busy: readonly number[], at: Date): boolean {
+  const day = newYorkClock(at);
+  return busy.some((b) => {
+    const c = newYorkClock(new Date(b));
+    return c.y === day.y && c.m === day.m && c.d === day.d;
+  });
+}
+
+/**
  * The next free slot of the kind (ISO), skipping slots the other approved/uploaded videos of that kind hold. A Short
  * that is not history (`history: false`) skips the history-only days; without the option every day of the kind is open.
  */
@@ -79,10 +91,28 @@ export function nextSlot(kind: VideoKind, taken: readonly string[], now = new Da
     if (!WEEKLY_SLOTS[kind].includes(day.getUTCDay())) continue;
     if (kind === "short" && opts.history === false && HISTORY_ONLY_SHORT_DAYS.includes(day.getUTCDay())) continue;
     const at = newYorkTime(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), SLOT_HOUR_NEW_YORK);
-    if (at.getTime() < now.getTime() + SLOT_LEAD_MS || busy.some((b) => Math.abs(b - at.getTime()) < 60_000)) continue;
+    if (at.getTime() < now.getTime() + SLOT_LEAD_MS || busyDay(busy, at)) continue;
     return at.toISOString();
   }
   throw new Error("YOUTUBE_NO_SLOT: bir yıl içinde boş yayın günü yok");
+}
+
+/**
+ * The next `count` free Short slots from `now` (ISO, at least SLOT_LEAD_MS away, none of `taken`), each with whether it
+ * takes history only — what the niche analyst plans topics for (owner, 7 Dec 2026: "niş beyni bizim takvime uysun").
+ */
+export function upcomingShortSlots(now: Date, count: number, taken: readonly string[] = []): { readonly at: string; readonly historyOnly: boolean }[] {
+  const busy = taken.map((t) => Date.parse(t)).filter(Number.isFinite);
+  const out: { at: string; historyOnly: boolean }[] = [];
+  const today = newYorkClock(now);
+  for (let i = 0; i < 7 * 52 && out.length < count; i++) {
+    const day = new Date(Date.UTC(today.y, today.m - 1, today.d + i));
+    if (!WEEKLY_SLOTS.short.includes(day.getUTCDay())) continue;
+    const at = newYorkTime(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), SLOT_HOUR_NEW_YORK);
+    if (at.getTime() < now.getTime() + SLOT_LEAD_MS || busyDay(busy, at)) continue;
+    out.push({ at: at.toISOString(), historyOnly: HISTORY_ONLY_SHORT_DAYS.includes(day.getUTCDay()) });
+  }
+  return out;
 }
 
 /** A slot in the owner's words: "5 Kasım Perşembe 23:00" (Turkey's time). */
