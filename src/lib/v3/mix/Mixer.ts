@@ -294,7 +294,9 @@ export function sfxCues(episode: Episode, timeline: EpisodeTimeline, opts: SfxCu
       // In a living set a run is heard as running feet, not a cartoon whoosh (owner, 22 Oct 2026: "a strange sound
       // behind the characters while they move").
       else if (line.hareket === "kos") cues.push({ t: lt.start, id: scene.ortam ? "adim" : "whoosh" });
-      else if (line.hareket === "gir" || line.hareket === "yuru") cues.push({ t: lt.start, id: "adim" });
+      // Foley sync (Ses brain proposal, 7 Dec 2026): the Director moves a character off stage on `cik` exactly as it walks one
+      // in on `gir`, so the exit has its footsteps too instead of a silent walk-off.
+      else if (line.hareket === "gir" || line.hareket === "yuru" || line.hareket === "cik") cues.push({ t: lt.start, id: "adim" });
       // Wading into the crossing's river: the splash as the walk reaches the water.
       if ((line.hareket === "yuru" || line.hareket === "kos") && typeof line.hedef === "number" && scene.ortam?.manzara === "nehir_gecidi") {
         const [a, b] = scene.ortam.nehir ?? [0.52, 0.8];

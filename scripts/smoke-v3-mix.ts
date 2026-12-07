@@ -199,6 +199,11 @@ async function main() {
     const run = { sahneler: [{ ...rubicon.sahneler[1]!, kalabalik: [], satirlar: [{ karakter: "a", metin: "Run!", duygu: "korkmus", hareket: "kos" }, { karakter: "b", metin: "Wait!", duygu: "korkmus", hareket: "yuru" }, { karakter: "anlatici", metin: "z", duygu: "notr" }] }] } as unknown as Episode;
     const tl3 = { ...tl2, scenes: [{ sceneIndex: 0, start: 0, end: 8 }], lines: [{ sceneIndex: 0, lineIndex: 0, start: 0, end: 0.6 }, { sceneIndex: 0, lineIndex: 1, start: 0.5, end: 3 }, { sceneIndex: 0, lineIndex: 2, start: 3, end: 6 }] } as unknown as EpisodeTimeline;
     assert.deepEqual(sfxCues(run, tl3, LONG).map((c) => c.id), ["adim", "basari"], "running feet, and the walk 0.5 s later does not double them");
+    // Foley sync (7 Dec 2026): a character walking off stage (`cik`) has footsteps as one walking in does; a line that
+    // stays put and a writer's own effect are not touched.
+    const exit = { sahneler: [{ ...rubicon.sahneler[1]!, kalabalik: [], satirlar: [{ karakter: "a", metin: "Farewell.", duygu: "notr", hareket: "cik" }, { karakter: "b", metin: "Go.", duygu: "notr", hareket: "dur" }, { karakter: "a", metin: "Bye.", duygu: "notr", hareket: "cik", sfx: "kapi" }] }] } as unknown as Episode;
+    const tlExit = { duration: 9, scenes: [{ sceneIndex: 0, start: 0, end: 9 }], lines: [{ sceneIndex: 0, lineIndex: 0, start: 1, end: 2.5 }, { sceneIndex: 0, lineIndex: 1, start: 3, end: 4.5 }, { sceneIndex: 0, lineIndex: 2, start: 6, end: 7.5 }] } as unknown as EpisodeTimeline;
+    assert.deepEqual(sfxCues(exit, tlExit, LONG).map((c) => [c.id, Math.round(c.t * 100) / 100]), [["adim", 1], ["kapi", Math.round((6 - SFX_LEAD_S) * 100) / 100]]);
   });
 
   await scenario("E3 film sound for a Short (owner, 27 Nov 2026, Gaugamela): a hook hit at 0, charges and routs heard, the writer's effect ahead of its line, no effect three times in 6 s, a hard cut that would be silent is punched", () => {
