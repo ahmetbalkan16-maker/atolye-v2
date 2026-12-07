@@ -143,7 +143,7 @@ async function main() {
       const fn = ast.statements.find((s): s is ts.FunctionDeclaration => ts.isFunctionDeclaration(s) && s.name?.text === "tick"); assert.ok(fn);
       const code = ts.transpileModule(fn.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
       const logs: string[] = []; const tick = vm.runInNewContext(code + "\ntick", { root: r, Date, collectAyasMachineTelemetry: async () => ({}), readAyasOwnerConstitution, evaluateAyasMachineHealth: () => ({ action: "ALLOW" }), git: () => "a".repeat(40),
-        graphifyFresh: () => true, loadBrainConsoleSnapshot: async () => ({ errors: [], tasks: { pendingApproval: 0 } }), runAyasDiscoveryDaemon: () => { children++; return { ok: true }; }, runDurableTaskRecovery: () => { children++; return { ok: true }; }, console: { log: (s: string) => logs.push(s) } });
+        graphifyFresh: () => true, loadBrainConsoleSnapshot: async () => ({ errors: [], tasks: { pendingApproval: 0 } }), runAyasDiscoveryDaemon: () => { children++; return { ok: true }; }, runDurableTaskRecovery: () => { children++; return { ok: true }; }, ayasExecutorDrainNext: () => false, console: { log: (s: string) => logs.push(s) } });
       await tick({ observe: () => { observations++; }, state: {} }, 1000, false, binding); assert.equal(children, 0); assert.equal(observations, 1); assert.equal(JSON.parse(logs[0]!).status, "CONSTITUTION_HOLD");
     });
     await scenario("actual durable operator refuses invalid-policy enqueue before git or new task", async () => {

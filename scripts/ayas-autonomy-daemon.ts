@@ -9,6 +9,7 @@ import { evaluateAyasMachineHealth } from "../src/lib/ayas/machine/AyasMachineHe
 import { loadBrainConsoleSnapshot } from "../src/lib/brain/ui/BrainConsoleSnapshot";
 import { createAyasAutonomyObserver } from "../src/lib/brain/autonomy/AyasAutonomyObserver";
 import { acquireAyasObserverLock, releaseAyasObserverLock } from "../src/lib/brain/autonomy/AyasObserverSingletonLock";
+import { ayasExecutorDrainNext } from "../src/lib/brain/autonomy/AyasExecutorDrain";
 
 const root = process.cwd();
 const autonomyDir = path.join(root, "data", "brain", "autonomy");
@@ -188,7 +189,14 @@ async function tick(observer: ReturnType<typeof createAyasAutonomyObserver>, int
   const durableTasks = observation.machineAction === "ALLOW" || observation.machineAction === "THROTTLE" ? runDurableTaskRecovery() : { ok: true, summary: "SKIPPED_MACHINE_HEALTH", needsReview: 0 };
   if (!durableTasks.ok) observation.gaps.push(`durable task recovery failed: ${durableTasks.summary}`);
   if (durableTasks.needsReview > 0) observation.gaps.push(`${durableTasks.needsReview} durable task(s) need review`);
-  const updates = observation.machineAction === "ALLOW" && observation.repoClean ? runAyasUpdateExecutor() : { ok: true, summary: observation.repoClean ? "SKIPPED_MACHINE_HEALTH" : "SKIPPED_DIRTY_TREE" };
+  let updates = observation.machineAction === "ALLOW" && observation.repoClean ? runAyasUpdateExecutor() : { ok: true, summary: observation.repoClean ? "SKIPPED_MACHINE_HEALTH" : "SKIPPED_DIRTY_TREE" };
+  // Owner 2026-12-07: after a run that finished one code-lane item, the next ready one follows in this tick
+  // (AyasExecutorDrain); every run is the same separate executor process with all of its own gates.
+  const drainStartedAt = Date.now();
+  for (let extraRuns = 0; ayasExecutorDrainNext({ ok: updates.ok, summary: updates.summary, extraRuns, elapsedMs: Date.now() - drainStartedAt, repoClean: git(["status", "--porcelain"]).length === 0 }); extraRuns++) {
+    console.log(JSON.stringify({ status: "UPDATE_EXECUTOR_DRAIN", run: extraRuns + 2, previous: updates.summary.slice(0, 200) }));
+    updates = runAyasUpdateExecutor();
+  }
   if (!updates.ok) observation.gaps.push(`update executor failed: ${updates.summary}`);
   console.log(JSON.stringify({ status: "OBSERVED", phase: observer.state.phase, branch: observation.branch, head: observation.head, repoClean: observation.repoClean, graphifyFresh: observation.graphifyFresh, machineAction: observation.machineAction, gaps: observation.gaps.length, discovery: discovery.ok ? discovery.summary : "FAILED", durableTasks: durableTasks.ok ? durableTasks.summary : "FAILED", updates: updates.ok ? updates.summary : "FAILED", constitution: constitution.evidence }));
   return { observation, activityAllowed: updates.ok };
