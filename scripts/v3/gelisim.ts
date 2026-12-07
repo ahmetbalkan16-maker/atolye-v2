@@ -36,6 +36,7 @@ import { modelExtract, runBrainWebStudy } from "../../src/lib/v3/council/BrainWe
 import { extraStudyRecords, httpFetchText } from "../../src/lib/v3/research/StudySources";
 import { runPolicyWatch } from "../../src/lib/v3/council/PolicyWatch";
 import { runSkillCycle, syncSkillDecisions } from "../../src/lib/v3/skills/SkillCycle";
+import { sharedTempDir, sweepTemp } from "../../src/lib/v3/util/TempSweep";
 import { allLessons, forgetSource, forgetWhere, remember } from "../../src/lib/v3/council/ExperienceMemory";
 import { localEmbedder } from "../../src/lib/v3/council/MeaningCache";
 import { mergeParaphrasedProposals } from "../../src/lib/v3/council/ProposalMerge";
@@ -653,6 +654,10 @@ async function cycle(paths: V3Paths): Promise<CycleRecord> {
     // The owner's decisions on skill cards (ONAYLA / REDDET in Gelişim Merkezi) are carried out at every cycle, whatever the
     // 24-hour task says: cheap, model-free and idempotent; a failure is logged and never breaks the cycle.
     await syncSkillDecisions(paths.workRoot).then((l) => l.forEach((x) => log(`  beceri: ${x}`))).catch((e: Error) => log(`  beceri kartları işlenemedi: ${e.message.slice(0, 200)}`));
+    // The shared temp folder's old test folders (owner, 7 Dec 2026; TempSweep): every full cycle, model-free, at most
+    // SWEEP_MAX_MS; not in the hourly single-task cycles. A failure is logged and never breaks the cycle.
+    const tempDir = sharedTempDir(paths.repoRoot);
+    if (!only && existsSync(tempDir)) await sweepTemp(tempDir).then((r) => log(`  ${r.ozet}`), (e: Error) => log(`  temp temizliği yapılamadı: ${e.message.slice(0, 200)}`));
     for (const task of CYCLE_TASKS) {
       if (only && !only.includes(task)) continue;
       if (!process.argv.includes("--zorla") && !taskDue(cycles, task)) continue;

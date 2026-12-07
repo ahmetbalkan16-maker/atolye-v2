@@ -224,6 +224,9 @@ function Remove-OldSnapshots([string]$keepLive, [string]$keepPrevious) {
     # git can leave an emptied .next shell behind; rmdir never follows the snapshot's own junctions.
     if (Test-Path -LiteralPath $dir.FullName) { cmd.exe /d /c rmdir /s /q $dir.FullName | Out-Null }
     Say 'YAPILDI' "Eski snapshot silindi: $($dir.Name)"
+    # Its build staging (prepare.log, the staged manifest) goes with it.
+    $stagingDir = Join-Path $production ('private\temp\live-publish-' + $dir.Name.Substring(10))
+    if (Test-Path -LiteralPath $stagingDir) { cmd.exe /d /c rmdir /s /q $stagingDir | Out-Null }
   }
   $null = git -C $repo worktree prune 2>&1
 }
