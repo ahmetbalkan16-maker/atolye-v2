@@ -179,13 +179,15 @@ const visibleCast = (episode: Episode) => episode.oyuncu_kadrosu.filter((c) => c
  * Share of scenes with dialogue: two or more lines by visible characters. In a Short a map scene counts with one: the
  * owner's ~70% map Shorts (3 Nov 2026, after DFT Tarih's) tell the moment on the map with a speaking badge's quip, and
  * the Zanzibar Short scored 20% (a fail) with a badge line in every map scene — the writer was sent to add stage talk
- * (159 words for a 120-word Short).
+ * (159 words for a 120-word Short). Since 7 Dec 2026 a Short's stage scene counts with one too: the fridge Short (an
+ * inventions Short, all stage scenes, one character quip after the narrator in four of six) measured 0 % here while the
+ * validator said 67 % — a Short's scene is a narrator line and one quip, never a two-way talk.
  */
 export function dialogueSceneRatio(episode: Episode, opts: { readonly short?: boolean } = {}): number {
   const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
   if (!episode.sahneler.length) return 0;
-  const needs = (s: Episode["sahneler"][number]) => (opts.short && s.harita?.merkez ? 1 : 2);
-  return episode.sahneler.filter((s) => s.satirlar.filter((l) => visible.has(l.karakter)).length >= needs(s)).length / episode.sahneler.length;
+  const needs = (): number => (opts.short ? 1 : 2);
+  return episode.sahneler.filter((s) => s.satirlar.filter((l) => visible.has(l.karakter)).length >= needs()).length / episode.sahneler.length;
 }
 
 /** Scenes furthest below their share of the word target (by sure_hedef), as concrete "add N words here" asks. */
@@ -758,7 +760,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     if (ratio < MIN_DIALOGUE_SCENES)
       extra.push(
         short
-          ? `only ${Math.round(ratio * 100)}% of scenes have dialogue (a map scene: a visible character's line from their badge; a stage scene: two or more lines); at least ${MIN_DIALOGUE_SCENES * 100}% must`
+          ? `only ${Math.round(ratio * 100)}% of scenes have dialogue (a visible character's line: from their badge on a map, a quip on a stage); at least ${MIN_DIALOGUE_SCENES * 100}% must`
           : `only ${Math.round(ratio * 100)}% of scenes have two or more lines by visible characters; at least ${MIN_DIALOGUE_SCENES * 100}% must`,
       );
     const cast = visibleCast(written);

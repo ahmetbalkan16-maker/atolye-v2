@@ -934,11 +934,12 @@ async function main() {
 
   await scenario("M a script with too little dialogue is asked for more exchanges in its revision round", async () => {
     const monologue = JSON.parse(validJson());
-    monologue.sahneler[1].satirlar = monologue.sahneler[1].satirlar.filter((l: { karakter: string }) => l.karakter !== "halil");
+    // Since 7 Dec 2026 one quip makes a Short's stage scene a dialogue scene: the monologue has no visible speaker at all.
+    for (const sc of monologue.sahneler) sc.satirlar = sc.satirlar.filter((l: { karakter: string }) => l.karakter === "anlatici");
     const openai = new FakeProvider([JSON.stringify(monologue), JSON.stringify(monologue), JSON.stringify({ iddialar: [] })]);
     // Under half a minute: a Short asked no map shares, so the dialogue's revision round is the first call after writing.
     await writeScript({ brief: { konu: "x", donem: "1452", hedefSureSn: 25, ton: "mizahi", dil: "tr" }, catalog: CATALOG, writer: { provider: "openai", model: "gpt-4.1" }, checker: { provider: "openai", model: "gpt-4.1" }, budget: new V3Budget({ providers: { openai } }) });
-    assert.ok(openai.calls[1]!.prompt.includes("only 0% of scenes have dialogue (a map scene"), "diyalog eksikliği istenmeli (Short: harita sahnesinde rozet satırı sayılır)");
+    assert.ok(openai.calls[1]!.prompt.includes("only 0% of scenes have dialogue (a visible character's line"), "diyalog eksikliği istenmeli (Short: harita sahnesinde rozet satırı sayılır)");
   });
 
   await scenario("L a script far below its spoken-word budget gets one expansion round", async () => {
@@ -2060,7 +2061,7 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.deepEqual(clearBattleCards(wide), []);
   });
 
-  await scenario("dialogue in a Short told on the map (Zanzibar, 4 Nov 2026): a badge's one line makes a map scene's dialogue; a stage scene still needs two", () => {
+  await scenario("dialogue in a Short told on the map (Zanzibar, 4 Nov 2026): a badge's one line makes a map scene's dialogue; since 7 Dec 2026 a stage quip too", () => {
     const line = (karakter: string) => ({ karakter, metin: "x", duygu: "notr" });
     const ep = {
       oyuncu_kadrosu: [{ id: "anlatici", gorunur: false }, { id: "khalid", gorunur: true }, { id: "rawson", gorunur: true }],
@@ -2073,7 +2074,7 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
       ],
     } as unknown as Episode;
     assert.equal(dialogueSceneRatio(ep), 0.2, "a long video as before: only s5");
-    assert.equal(dialogueSceneRatio(ep, { short: true }), 0.6, "a Short: s2, s3 (badge lines) and s5; never the narrator alone, never one line on stage");
+    assert.equal(dialogueSceneRatio(ep, { short: true }), 0.8, "a Short: s1 (one quip on stage, 7 Dec 2026), s2, s3 (badge lines) and s5; never the narrator alone");
   });
 
   await scenario("Waterloo (6 Nov 2026): the Prussians placed at Plancenoit, off the writer's map, are taken in — the climax is on screen", () => {
