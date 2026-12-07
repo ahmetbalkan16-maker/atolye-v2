@@ -406,11 +406,80 @@ export function trimVoice(samples: Float32Array, rate: number): TrimmedVoice {
 }
 
 /**
- * One line's post-processing: the raw take decoded to TTS_RATE mono, trimmed and faded (trimVoice), then
- * postProcessFilter into `out` (48 kHz mono 16-bit WAV).
+ * A quiet stretch this long inside a spoken line is dead air, not a breath: a cloned voice sometimes holds a 1.5–3 s hole
+ * between two words (retention-based editing's "remove the dead air", proposed by the Kurgu brain and approved by the
+ * owner 7 Dec 2026). The trim only cuts the ends of a take; a hole inside it played to the end.
+ */
+export const DEAD_AIR_MIN_S = 1.2;
+/** What a dead-air stretch is shortened to: a beat longer than any comma the writer wrote, shorter than a stall. */
+export const DEAD_AIR_KEEP_S = 0.5;
+/** Raised-cosine crossfade where the two halves of a shortened stretch meet (both are quiet, so no tick). */
+export const DEAD_AIR_FADE_S = 0.02;
+
+export interface DeadAirCut {
+  /** Seconds in the input where the cut stretch began and its length. */
+  readonly at: number;
+  readonly removedS: number;
+}
+
+/**
+ * The take with every quiet stretch of DEAD_AIR_MIN_S or more between two sounds shortened to DEAD_AIR_KEEP_S (the
+ * middle is removed, the halves crossfaded). "Quiet" is the trim's own measure (a 20 ms RMS window under
+ * TRIM_THRESHOLD_DB), so a take's ends — already trimmed — and ordinary punctuation pauses (well under a second) are
+ * never touched. Pure: the input is left as it is and comes back as the same array when nothing was cut.
+ */
+export function shortenDeadAir(samples: Float32Array, rate: number): { readonly samples: Float32Array; readonly cuts: readonly DeadAirCut[] } {
+  const n = samples.length;
+  const half = Math.max(1, Math.round((TRIM_WINDOW_S * rate) / 2));
+  const prefix = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) prefix[i + 1] = prefix[i]! + samples[i]! * samples[i]!;
+  const threshold = Math.pow(10, TRIM_THRESHOLD_DB / 20);
+  const loud = (i: number) => {
+    const a = Math.max(0, i - half), b = Math.min(n, i + half);
+    return Math.sqrt((prefix[b]! - prefix[a]!) / Math.max(1, b - a)) >= threshold;
+  };
+  const minRun = Math.round(DEAD_AIR_MIN_S * rate);
+  const keep = Math.round(DEAD_AIR_KEEP_S * rate);
+  // Regions [from, to) to remove: the quiet run's middle, keep/2 of its own quiet stays on each side.
+  const regions: { from: number; to: number }[] = [];
+  let i = 0;
+  while (i < n && !loud(i)) i++;
+  while (i < n) {
+    if (loud(i)) {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < n && !loud(i)) i++;
+    // A run that reaches the take's end is the trailing pad, not a hole between sounds.
+    if (i < n && i - start >= minRun) regions.push({ from: start + Math.floor(keep / 2), to: i - Math.ceil(keep / 2) });
+  }
+  if (!regions.length) return { samples, cuts: [] };
+  const fade = Math.min(Math.round(DEAD_AIR_FADE_S * rate), Math.floor(keep / 2));
+  const removed = regions.reduce((a, r) => a + (r.to - r.from), 0);
+  const out = new Float32Array(n - removed);
+  let w = 0;
+  let pos = 0;
+  for (const r of regions) {
+    out.set(samples.subarray(pos, r.from), w);
+    w += r.from - pos;
+    // The last `fade` samples written meet the same stretch just before the resume point.
+    for (let k = 0; k < fade; k++) {
+      const mix = 0.5 - 0.5 * Math.cos((Math.PI * (k + 1)) / (fade + 1));
+      out[w - fade + k] = out[w - fade + k]! * (1 - mix) + samples[r.to - fade + k]! * mix;
+    }
+    pos = r.to;
+  }
+  out.set(samples.subarray(pos), w);
+  return { samples: out, cuts: regions.map((r) => ({ at: r.from / rate, removedS: (r.to - r.from) / rate })) };
+}
+
+/**
+ * One line's post-processing: the raw take decoded to TTS_RATE mono, trimmed and faded (trimVoice), its dead air
+ * shortened (shortenDeadAir), then postProcessFilter into `out` (48 kHz mono 16-bit WAV).
  */
 export async function postProcessLine(paths: Pick<V3Paths, "ffmpeg" | "asciiTemp">, raw: string, out: string, voice: VoiceProfile, speed: number): Promise<void> {
-  const { samples } = trimVoice(await decodeMono(paths, raw, TTS_RATE), TTS_RATE);
+  const { samples } = shortenDeadAir(trimVoice(await decodeMono(paths, raw, TTS_RATE), TTS_RATE).samples, TTS_RATE);
   const f32 = path.join(paths.asciiTemp, `tts-trim-${randomUUID()}.f32`);
   try {
     await fs.writeFile(f32, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
