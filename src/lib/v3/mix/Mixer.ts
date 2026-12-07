@@ -11,7 +11,7 @@ import { runChecked } from "../util/Proc";
 import type { V3Paths } from "../V3Paths";
 import { cleanAudioFile, declickClip, decodeMono, EFFECT_FADE_IN_S, EFFECT_FADE_OUT_S, fadeClipEdges, hornProblems, ticks } from "./AudioQuality";
 import { BED_CLOSE_MAX_SHARE, parseMomentary, type VoiceOverBed, VOICE_OVER_BED_MIN_LU, voiceOverBed } from "../council/QualityGate";
-import { BED_TRIM_RETOUCH_MAX_DB, LOUDNESS_RANGE } from "../council/SoundRepair";
+import { BED_TRIM_RETOUCH_MAX_DB, LOUDNESS_RANGE, VOICE_LIFT_MAX_DB } from "../council/SoundRepair";
 
 /**
  * V3 audio mix: dialogue and effects are placed sample-exactly in Node, music beds are cut, looped and
@@ -457,6 +457,11 @@ export interface MixInput {
   readonly bedTrimFloorDb?: number;
   /** A retouch round's loudness target in LUFS (SoundRepair): the mix missed −14 ±1, so it aims where the miss is undone. Absent: −14. */
   readonly targetLufs?: number;
+  /**
+   * A retouch round's lift of the voices in dB over every bed (SoundRepair.voiceLift, `ses-rotus.json` anlaticiDb): the
+   * bed cut was spent and the ambience or effects still covered the narrator. Absent: the voices as voiced.
+   */
+  readonly voiceLiftDb?: number;
 }
 
 /** The battle bed gives way to speech less than the music does: the fight goes on behind the narrator. */
@@ -556,8 +561,11 @@ function duckChain(main: string, key: string, ratio: number, out: string, thresh
  * cuts the music bed and the battle bed by that much before their speech duck — never the voice, the effects or the
  * ambience; with 0 or nothing the graph is exactly the untrimmed one.
  */
-export function mixGraph(g: { readonly beds: readonly string[]; readonly ambience: readonly string[]; readonly battle?: string; readonly duration: number }, opts: { readonly muteDialogue?: boolean; readonly bedTrimDb?: number } = {}): string[] {
+export function mixGraph(g: { readonly beds: readonly string[]; readonly ambience: readonly string[]; readonly battle?: string; readonly duration: number }, opts: { readonly muteDialogue?: boolean; readonly bedTrimDb?: number; readonly voiceLiftDb?: number } = {}): string[] {
   const dur = g.duration.toFixed(3);
+  // `voiceLiftDb` (above 0) raises the voices before they key the ducks, so they stand over every bed, the ambience and
+  // effects included; with 0 or nothing the graph is exactly the unlifted one.
+  const lift = opts.voiceLiftDb !== undefined && opts.voiceLiftDb > 0 ? `,volume=${opts.voiceLiftDb}dB` : "";
   const trim = opts.bedTrimDb !== undefined && opts.bedTrimDb > 0 ? `volume=-${opts.bedTrimDb}dB` : "";
   // `muteDialogue`: the same mix with the voices silenced after they keyed every duck — the bed exactly as the viewer
   // hears it under the narrator (MixResult.balans).
@@ -566,7 +574,7 @@ export function mixGraph(g: { readonly beds: readonly string[]; readonly ambienc
   const speechKeys = [...(g.beds.length ? ["km"] : []), ...(g.battle ? ["kb"] : [])];
   const effectKeys = [...(g.beds.length ? ["fm"] : []), ...(g.ambience.length ? ["fa"] : []), ...(g.battle ? ["fb"] : [])];
   const split = (first: string, keys: readonly string[]) => (keys.length ? `,asplit=${keys.length + 1}[${first}]${keys.map((k) => `[${k}]`).join("")}` : `[${first}]`);
-  const chains = [`[0:a]aformat=channel_layouts=stereo${split("dlg", speechKeys)}`, `[1:a]aformat=channel_layouts=stereo${split("fx", effectKeys)}`, ...g.beds, ...g.ambience];
+  const chains = [`[0:a]aformat=channel_layouts=stereo${lift}${split("dlg", speechKeys)}`, `[1:a]aformat=channel_layouts=stereo${split("fx", effectKeys)}`, ...g.beds, ...g.ambience];
   const under: string[] = [];
   if (g.ambience.length) {
     chains.push(`${g.ambience.map((_, i) => `[o${i}]`).join("")}amix=inputs=${g.ambience.length}:normalize=0:duration=longest,apad=whole_dur=${dur}[amb0]`, duckChain("amb0", "fa", EFFECT_DUCK_RATIO, "amb", EFFECT_DUCK_THRESHOLD));
@@ -766,8 +774,9 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   }
   const graphInput = { beds, ambience: places, ...(battle ? { battle } : {}), duration: input.duration };
   const raw = path.join(tmp, "mix-raw.wav");
+  const voiceLiftDb = input.voiceLiftDb !== undefined && input.voiceLiftDb > 0 ? Math.min(VOICE_LIFT_MAX_DB, input.voiceLiftDb) : 0;
   const render = async (file: string, opts: { muteDialogue?: boolean; bedTrimDb?: number }) =>
-    runChecked(paths.ffmpeg, [...args, "-filter_complex", mixGraph(graphInput, opts).join(";"), "-map", "[mix]", "-t", input.duration.toFixed(3), "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", file], { timeoutMs: 30 * 60_000 });
+    runChecked(paths.ffmpeg, [...args, "-filter_complex", mixGraph(graphInput, { ...opts, ...(voiceLiftDb ? { voiceLiftDb } : {}) }).join(";"), "-map", "[mix]", "-t", input.duration.toFixed(3), "-ar", String(SAMPLE_RATE), "-c:a", "pcm_f32le", file], { timeoutMs: 30 * 60_000 });
   await render(raw, {});
   // Music must not cover the narrator (owner, 27 Nov 2026, the quality standard): the bed rendered once more with the
   // voices silenced (same ducks), both measured moment by moment where someone speaks. A failed measure is no fault.
@@ -777,7 +786,8 @@ export async function renderMix(paths: V3Paths, input: MixInput, out: string): P
   const measure = async (opts: { bedTrimDb?: number }): Promise<VoiceOverBed | undefined> => {
     if (!voiceMoments) return undefined;
     await render(bedOnly, { muteDialogue: true, ...opts });
-    return voiceOverBed(voiceMoments, await momentary(bedOnly));
+    // The voices were measured as voiced; a lift raises every moment of them by the same dB.
+    return voiceOverBed(voiceLiftDb ? voiceMoments.map((p) => ({ ...p, m: p.m + voiceLiftDb })) : voiceMoments, await momentary(bedOnly));
   };
   let balans = await measure({}).catch(() => undefined);
   // One self-repair pass (never a loop): where the voice is not clear enough over the bed the beds are cut by bedTrimDb and

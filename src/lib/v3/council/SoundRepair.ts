@@ -27,6 +27,14 @@ export const TRUE_PEAK_CEILING_DB = -1;
 export const LOUDNESS_RANGE = { min: -17, max: -11 } as const;
 /** The deepest cut of the beds a retouch round may ask for (the mixer's own self-repair stops at 6). */
 export const BED_TRIM_RETOUCH_MAX_DB = 10;
+/**
+ * The most a retouch round lifts the voices over everything else (owner, 7 Dec 2026, after the fridge Short: "ana anlatım
+ * sesi çok düşük, çok net duyulmuyor"). That Short's music was cut 10 dB and the narrator rose only 5.6 → 8.0 LU over the
+ * bed, with the bed within 4 LU in 32 % of the speaking moments: the ambience and the effects, which the bed cut never
+ * touches, were covering the words. Lifting the voices lifts them over every bed at once; the loudness pass then brings
+ * the whole mix back to its target.
+ */
+export const VOICE_LIFT_MAX_DB = 6;
 /** Lines voiced again in one round, and takes a line may have had before it is left alone. */
 export const MAX_RETAKES_PER_ROUND = 6;
 export const MAX_TAKES_PER_LINE = 2;
@@ -41,6 +49,8 @@ export interface SoundState {
   readonly kisDb?: number;
   /** The loudness target the mix aims at (LUFS). */
   readonly hedefLufs?: number;
+  /** The voices' lift in dB over every bed (after the bed cut reached BED_TRIM_RETOUCH_MAX_DB), at most VOICE_LIFT_MAX_DB. */
+  readonly anlaticiDb?: number;
 }
 
 /** This round's sound fix: lines to voice again, a deeper bed cut, a moved loudness target. */
@@ -48,6 +58,7 @@ export interface SoundFix {
   readonly tekrar: readonly { readonly sahne: string; readonly satir: number; readonly neden: string }[];
   readonly kisDb?: number;
   readonly hedefLufs?: number;
+  readonly anlaticiDb?: number;
 }
 
 /** What the plan reads: the measures of the finished mix and the places of the voiced lines on its clock. */
@@ -81,6 +92,20 @@ export function deeperBedCut(balans: VoiceOverBed | undefined, appliedDb: number
   const more = short ? Math.max(1, Math.ceil(VOICE_OVER_BED_MIN_LU + 1 - balans.farkLu)) : 2;
   const to = Math.min(BED_TRIM_RETOUCH_MAX_DB, Math.max(appliedDb, floorDb) + more);
   return to > Math.max(appliedDb, floorDb) ? to : undefined;
+}
+
+/**
+ * The voices' lift once the beds cannot be cut further (deeperBedCut gave nothing): the same step as the bed cut (the
+ * median one LU past the target, 2 dB when only the close moments fail), on top of the lift already asked, at most
+ * VOICE_LIFT_MAX_DB. Undefined when the balance passes or the lift is spent.
+ */
+export function voiceLift(balans: VoiceOverBed | undefined, liftedDb: number): number | undefined {
+  if (!balans) return undefined;
+  const short = balans.farkLu < VOICE_OVER_BED_MIN_LU;
+  if (!short && balans.yakinPay <= BED_CLOSE_MAX_SHARE) return undefined;
+  const more = short ? Math.max(1, Math.ceil(VOICE_OVER_BED_MIN_LU + 1 - balans.farkLu)) : 2;
+  const to = Math.min(VOICE_LIFT_MAX_DB, liftedDb + more);
+  return to > liftedDb ? to : undefined;
 }
 
 /** The moved loudness target, or undefined when the mix is within the bar or the target cannot move further. */
@@ -118,13 +143,15 @@ export function planSoundFixes(m: SoundMeasures): { readonly fix?: SoundFix; rea
     else acik.push(`${w.start.toFixed(1)}–${w.end.toFixed(1)} sn takılı sinyal bir satırın içinde değil (efekt ya da fon; hangi dosya olduğu belli değil)`);
   }
   const kisDb = deeperBedCut(m.balans, m.bedTrimDb ?? 0, state.kisDb ?? 0);
-  if (m.balans && (m.balans.farkLu < VOICE_OVER_BED_MIN_LU || m.balans.yakinPay > BED_CLOSE_MAX_SHARE) && kisDb === undefined) acik.push(`anlatıcı fonun üstünde değil ama fon zaten ${Math.max(m.bedTrimDb ?? 0, state.kisDb ?? 0)} dB kısıldı (üst sınır ${BED_TRIM_RETOUCH_MAX_DB} dB)`);
+  // The bed cut spent: the voices are lifted over every bed instead (the ambience and effects the cut never reaches).
+  const anlaticiDb = kisDb === undefined ? voiceLift(m.balans, state.anlaticiDb ?? 0) : undefined;
+  if (m.balans && (m.balans.farkLu < VOICE_OVER_BED_MIN_LU || m.balans.yakinPay > BED_CLOSE_MAX_SHARE) && kisDb === undefined && anlaticiDb === undefined) acik.push(`anlatıcı fonun üstünde değil ama fon zaten ${Math.max(m.bedTrimDb ?? 0, state.kisDb ?? 0)} dB kısıldı ve ses ${state.anlaticiDb ?? 0} dB yükseltildi (üst sınırlar ${BED_TRIM_RETOUCH_MAX_DB} ve ${VOICE_LIFT_MAX_DB} dB)`);
   const hedefLufs = correctedTarget(m.seviye, state.hedefLufs ?? TARGET_LUFS);
   if (m.seviye && (Math.abs(m.seviye.lufs - TARGET_LUFS) > LUFS_TOLERANCE || m.seviye.truePeakDb > TRUE_PEAK_CEILING_DB) && hedefLufs === undefined) acik.push(`ses seviyesi ${m.seviye.lufs.toFixed(1)} LUFS / ${m.seviye.truePeakDb.toFixed(1)} dBTP hedefte değil ama miks hedefi daha fazla oynatılamaz (${LOUDNESS_RANGE.min}..${LOUDNESS_RANGE.max} LUFS)`);
   const capped = tekrar.slice(0, MAX_RETAKES_PER_ROUND);
   if (tekrar.length > capped.length) acik.push(`${tekrar.length - capped.length} satır sonraki tura kaldı (tur başına en çok ${MAX_RETAKES_PER_ROUND} satır yeniden seslendirilir)`);
-  if (!capped.length && kisDb === undefined && hedefLufs === undefined) return { acik };
-  return { fix: { tekrar: capped, ...(kisDb !== undefined ? { kisDb } : {}), ...(hedefLufs !== undefined ? { hedefLufs } : {}) }, acik };
+  if (!capped.length && kisDb === undefined && hedefLufs === undefined && anlaticiDb === undefined) return { acik };
+  return { fix: { tekrar: capped, ...(kisDb !== undefined ? { kisDb } : {}), ...(hedefLufs !== undefined ? { hedefLufs } : {}), ...(anlaticiDb !== undefined ? { anlaticiDb } : {}) }, acik };
 }
 
 /** The earliest step a sound fix needs: a new take changes a line's length, so the voices, the timing and everything after run again; a mix setting only mixes again. */
@@ -136,7 +163,8 @@ export function applySoundFix(state: SoundState | undefined, fix: SoundFix): Sou
   for (const x of fix.tekrar) tekrar[retakeKey(x.sahne, x.satir)] = (tekrar[retakeKey(x.sahne, x.satir)] ?? 0) + 1;
   const kisDb = fix.kisDb ?? state?.kisDb;
   const hedefLufs = fix.hedefLufs ?? state?.hedefLufs;
-  return { tekrar, ...(kisDb !== undefined ? { kisDb } : {}), ...(hedefLufs !== undefined ? { hedefLufs } : {}) };
+  const anlaticiDb = fix.anlaticiDb ?? state?.anlaticiDb;
+  return { tekrar, ...(kisDb !== undefined ? { kisDb } : {}), ...(hedefLufs !== undefined ? { hedefLufs } : {}), ...(anlaticiDb !== undefined ? { anlaticiDb } : {}) };
 }
 
 /** The state file as read from disk: anything unreadable is no state (the steps then run as before). */
@@ -146,7 +174,8 @@ export function readSoundState(raw: unknown): SoundState | undefined {
   const tekrar = typeof o.tekrar === "object" && o.tekrar !== null ? Object.fromEntries(Object.entries(o.tekrar as Record<string, unknown>).filter(([, v]) => typeof v === "number" && Number.isInteger(v) && v > 0)) as Record<string, number> : {};
   const kisDb = typeof o.kisDb === "number" && o.kisDb > 0 && o.kisDb <= BED_TRIM_RETOUCH_MAX_DB ? o.kisDb : undefined;
   const hedefLufs = typeof o.hedefLufs === "number" && o.hedefLufs >= LOUDNESS_RANGE.min && o.hedefLufs <= LOUDNESS_RANGE.max ? o.hedefLufs : undefined;
-  return { tekrar, ...(kisDb !== undefined ? { kisDb } : {}), ...(hedefLufs !== undefined ? { hedefLufs } : {}) };
+  const anlaticiDb = typeof o.anlaticiDb === "number" && o.anlaticiDb > 0 && o.anlaticiDb <= VOICE_LIFT_MAX_DB ? o.anlaticiDb : undefined;
+  return { tekrar, ...(kisDb !== undefined ? { kisDb } : {}), ...(hedefLufs !== undefined ? { hedefLufs } : {}), ...(anlaticiDb !== undefined ? { anlaticiDb } : {}) };
 }
 
 /** One sound fix in a line (Turkish, for the log and the retouch debate). */
@@ -155,6 +184,7 @@ export function soundFixLine(fix: SoundFix): string {
     fix.tekrar.length ? `${fix.tekrar.map((x) => `${x.sahne}#${x.satir + 1} (${x.neden})`).join(", ")} yeni kayıtla yeniden seslendirilecek` : "",
     fix.kisDb !== undefined ? `fon ${fix.kisDb} dB kısılacak` : "",
     fix.hedefLufs !== undefined ? `miks hedefi ${fix.hedefLufs} LUFS` : "",
+    fix.anlaticiDb !== undefined ? `sesler fonun üstüne ${fix.anlaticiDb} dB kaldırılacak` : "",
   ]
     .filter(Boolean)
     .join("; ");

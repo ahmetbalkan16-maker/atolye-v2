@@ -11,7 +11,7 @@ import { layoutFaults } from "../src/lib/v3/council/LayoutCheck";
 import { applyLayoutFixes, layoutFixLine, MAX_LAYOUT_FIXES, planLayoutFixes } from "../src/lib/v3/council/LayoutRepair";
 import { applyPictureWiden, mainArticle, MAX_WIDENED_PER_ROUND, planPictureWiden, widenedTerms } from "../src/lib/v3/council/PictureWiden";
 import { planRetouch, retouchDebate, withDirector } from "../src/lib/v3/council/RetouchBrain";
-import { applySoundFix, BED_TRIM_RETOUCH_MAX_DB, correctedTarget, deeperBedCut, LOUDNESS_RANGE, MAX_RETAKES_PER_ROUND, planSoundFixes, readSoundState, retakeKey, soundFixStep } from "../src/lib/v3/council/SoundRepair";
+import { applySoundFix, BED_TRIM_RETOUCH_MAX_DB, correctedTarget, deeperBedCut, LOUDNESS_RANGE, MAX_RETAKES_PER_ROUND, planSoundFixes, readSoundState, retakeKey, soundFixLine, soundFixStep, VOICE_LIFT_MAX_DB, voiceLift } from "../src/lib/v3/council/SoundRepair";
 import { assertEpisode } from "../src/lib/v3/episode/EpisodeValidator";
 import type { Episode, EpisodeScene, SceneLine } from "../src/lib/v3/episode/EpisodeTypes";
 import type { EpisodeTimeline } from "../src/lib/v3/timeline/Timeline";
@@ -269,6 +269,28 @@ scenario("S4 the mixer's graph is unchanged by the new settings (they act on the
   const g = (trim?: number) => mixGraph({ beds: ["[2:a]anull[m0]"], ambience: [], duration: 10 }, trim === undefined ? {} : { bedTrimDb: trim });
   assert.deepEqual(g(), g(0));
   assert.ok(g(8).some((l) => l.includes("volume=-8dB")), "a deeper cut than the mixer's own 6 dB is expressible");
+});
+
+scenario("S5 the bed cut spent, the voices are lifted over every bed (owner, 7 Dec 2026, fridge Short: the narrator too quiet; 10 dB of music cut gave 5.6 -> 8.0 LU)", () => {
+  const fridge = { farkLu: 8, yakinPay: 0.32, konusmaSn: 61.6 };
+  const p = planSoundFixes({ balans: fridge, bedTrimDb: 0, satirlar: lines, sahneIdleri: ids, durum: { tekrar: {}, kisDb: BED_TRIM_RETOUCH_MAX_DB } });
+  assert.equal(p.fix!.kisDb, undefined, "no room left in the bed cut");
+  assert.equal(p.fix!.anlaticiDb, 2, "only the close moments fail: 2 dB");
+  assert.equal(soundFixStep(p.fix!), "miks");
+  assert.match(soundFixLine(p.fix!), /2 dB kaldırılacak/);
+  assert.equal(voiceLift({ farkLu: 5, yakinPay: 0.4, konusmaSn: 9 }, 0), 4, "short of the target: what it lacks plus one");
+  assert.equal(voiceLift({ farkLu: 2, yakinPay: 0.9, konusmaSn: 9 }, 5), VOICE_LIFT_MAX_DB, "capped");
+  assert.equal(voiceLift({ farkLu: 2, yakinPay: 0.9, konusmaSn: 9 }, VOICE_LIFT_MAX_DB), undefined, "spent");
+  assert.equal(voiceLift({ farkLu: 9, yakinPay: 0.1, konusmaSn: 9 }, 0), undefined, "a passing margin is never lifted");
+  const spent = planSoundFixes({ balans: fridge, satirlar: lines, sahneIdleri: ids, durum: { tekrar: {}, kisDb: BED_TRIM_RETOUCH_MAX_DB, anlaticiDb: VOICE_LIFT_MAX_DB } });
+  assert.equal(spent.fix, undefined);
+  assert.match(spent.acik[0]!, /yükseltildi/);
+  assert.deepEqual(applySoundFix({ tekrar: {}, kisDb: 10 }, p.fix!), { tekrar: {}, kisDb: 10, anlaticiDb: 2 });
+  assert.deepEqual(readSoundState({ tekrar: {}, anlaticiDb: 3 }), { tekrar: {}, anlaticiDb: 3 });
+  assert.deepEqual(readSoundState({ tekrar: {}, anlaticiDb: 40 }), { tekrar: {} }, "out of range dropped");
+  const g = (lift?: number) => mixGraph({ beds: ["[2:a]anull[m0]"], ambience: [], duration: 10 }, lift === undefined ? {} : { voiceLiftDb: lift });
+  assert.deepEqual(g(), g(0), "0 is the unlifted graph, byte for byte");
+  assert.ok(g(4)[0]!.startsWith("[0:a]aformat=channel_layouts=stereo,volume=4dB"), "the voices are lifted before they key the ducks");
 });
 
 scenario("R1 one round can carry all three fixes beside the older ones and starts from the earliest step", () => {
