@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { type CreditRecord, judgeLicense } from "./LicenseFilter";
+import { restorePicture, type RestorePlan } from "./PictureRestore";
 
 /**
  * Wikimedia Commons search with license metadata (extmetadata). Responses are cached on disk; images are
@@ -332,8 +333,15 @@ export async function wikiFilesByTitles(cacheDir: string, titles: readonly strin
   return [...fromCommons, ...local].sort((a, b) => at(a) - at(b));
 }
 
-/** Downloads a candidate (standard rendition, at most 3840 px wide) as a local asset with its credit. */
-export async function downloadCommons(c: CommonsCandidate, outFile: string, cacheDir?: string): Promise<CreditRecord> {
+/** Outputs the restorer may rewrite: still pictures only (video, animation and scientific formats stay as downloaded). */
+const STILL_FILE = /\.(jpe?g|png)$/i;
+
+/**
+ * Downloads a candidate (standard rendition, at most 3840 px wide) as a local asset with its credit. A still picture whose
+ * tones are faded is restored on the way in (see PictureRestore; `opts.restore: false` downloads it as published). The
+ * cache keeps the original bytes, so a later run restores from the same download rather than from a twice-stretched one.
+ */
+export async function downloadCommons(c: CommonsCandidate, outFile: string, cacheDir?: string, opts: { readonly restore?: boolean } = {}): Promise<CreditRecord> {
   // A picture downloaded once is kept by its address: a later run never loses it to the network (the 21 Oct Rubicon run
   // lost Boulanger's painting, chosen in every earlier run, to a "fetch failed" on the shared line).
   const kept = cacheDir ? path.join(cacheDir, "indirilen", `${createHash("sha256").update(c.downloadUrl).digest("hex").slice(0, 24)}${path.extname(new URL(c.downloadUrl).pathname) || ".jpg"}`) : undefined;
@@ -364,9 +372,18 @@ export async function downloadCommons(c: CommonsCandidate, outFile: string, cach
     await fs.mkdir(path.dirname(kept), { recursive: true });
     await fs.writeFile(kept, buf);
   }
+  let delivered = buf;
+  let plan: RestorePlan | undefined;
+  if (opts.restore !== false && STILL_FILE.test(outFile)) {
+    const restored = await restorePicture(buf);
+    delivered = restored.buf;
+    plan = restored.plan;
+  }
   await fs.mkdir(path.dirname(outFile), { recursive: true });
-  await fs.writeFile(outFile, buf);
-  return { ...c.credit, assetId: path.basename(outFile), kind: "image", sha256: createHash("sha256").update(buf).digest("hex") };
+  await fs.writeFile(outFile, delivered);
+  // CC BY asks that a change be stated, so a restored still says so in its credit line (an existing note keeps its say).
+  const note = plan ? (c.credit.note ? `${c.credit.note}; tones restored (levels/paper tint)` : "tones restored (levels/paper tint)") : c.credit.note;
+  return { ...c.credit, ...(note ? { note } : {}), assetId: path.basename(outFile), kind: "image", sha256: createHash("sha256").update(buf).digest("hex") };
 }
 
 /** The candidate's small preview (for judging), downloaded once into the cache. */
