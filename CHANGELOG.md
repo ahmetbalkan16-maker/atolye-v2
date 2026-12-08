@@ -1,3 +1,9 @@
+## 2026-12-08 — Approved Atölye V3 brain proposals resolved (15 marked existing/filtered, 7 integrated)
+
+- Audited all 22 owner-approved V3 brain proposals after merging live branch `wip/ayas-graphify-final-execution` (`a0d537a9`): marked 11 already-implemented capabilities as done, closed 4 architecture/ad-suitability mismatches (`protobuf`, religious parody, full-reference `VMAF`/`SSIMULACRA`) and added fit-filter rules in `BrainWebStudy.ts` so they do not recur.
+- Integrated the 7 missing capabilities: half-frame lip-sync lead (`Director.visemeFrame`), airbrushed ancient territory borders (`mapEffects.airbrushBorderStd`, `MapView.tsx`), series Envelope Test endings and running-gag timeline (`Series.ts`, `scripts/atolye-v3.ts`), character personality archetypes (`CharacterArchetypes.ts`, `Director.ts`, `ScriptPrompts.ts`), redaction criticism in source/fact-check rules (`ScriptPrompts.ts`), and dark/deep-red compression banding warnings (`PixelCheck.darkToneArtifact`, `darkToneFaults`, `QualityBrain.ts`).
+- Verified with root and Remotion `tsc --noEmit`, local ESLint (`scripts/lint-yerel.mjs`), and 302 V3 smoke scenarios across 7 suites. No video was generated or published.
+
 ## 2026-12-04 — The Short's question title is read out first again (owner rule of 23 Nov)
 
 - Restored the owner's rule: a Short's `soru` is both the YouTube title and the narrator's first spoken line, word for word; the next line adds a concrete hook. Reverted only the question-title reversal of `81cef9fb`; its map, relief, category-hook and number-clash improvements stay.

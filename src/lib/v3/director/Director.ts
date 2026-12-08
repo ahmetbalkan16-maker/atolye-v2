@@ -32,6 +32,7 @@ import type {
   V3VisemeKey,
 } from "../render/RenderPlanTypes";
 import { scaleBases } from "../episode/CardUnits";
+import { ARCHETYPE_GESTURES, archetypeOf } from "../episode/CharacterArchetypes";
 import { eraOf, periodEndYear } from "../episode/Period";
 import type { CloseCoast } from "../maps/CloseCoast";
 import { buildGeoMap, type MapData, mapOnScreen, mapStageX, strengthValue, withCoast, withShipsAfloat } from "../maps/MapBuilder";
@@ -135,6 +136,17 @@ const TWO_SHOT_Y = 0.6;
 
 /** Gestures a silent character on stage makes to the narration, in turn. */
 const SILENT_ACTS: readonly V3Gesture[] = ["isaret_et", "omuz_silk", "kollari_kavustur", "dusun"];
+
+/**
+ * Half-frame audio lead for lip-sync cues (Ses brain proposal, 20261208T070129-ses-204): shifting mouth-shape changes
+ * half a frame ahead of the acoustic onset compensates for visual perception lag so syllables feel locked to the voice,
+ * never earlier than the line's own start frame.
+ */
+export const LIP_SYNC_LEAD_FRAMES = 0.5;
+export function visemeFrame(lineStartFrame: number, cueSeconds: number, fps: number): number {
+  if (cueSeconds <= 0) return lineStartFrame;
+  return Math.max(lineStartFrame, lineStartFrame + Math.round(cueSeconds * fps - LIP_SYNC_LEAD_FRAMES));
+}
 
 /** How a listener's face answers the speaker's emotion; others keep their own face. */
 const LISTENER_REACTION: Partial<Record<V3Emotion, V3Emotion>> = { kizgin: "korkmus", saskin: "saskin", mutlu: "mutlu", korkmus: "saskin" };
@@ -1175,7 +1187,9 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
     // A narrated scene with someone on stage but no one speaking: the cast acts the narration out (faces follow its
     // mood, a gesture on each longer line, a wave goodbye on the episode's last line) instead of standing still.
     const silentScene = tracks.size > 0 && !lines.some((l) => tracks.has(l.speaker));
-    const actors = [...tracks.values()];
+    const actorEntries = [...tracks.entries()];
+    const actors = actorEntries.map(([, tr]) => tr);
+    const castArchetypes = new Map(episode.oyuncu_kadrosu.map((c) => [c.id, archetypeOf(c)] as const));
     let acted = 0;
     // Narrator lines acted out on the stage (told acts, a chase): in a Short no period picture covers them, and its
     // window turns to whom each sentence acts out.
@@ -1242,13 +1256,14 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
       // Speaking, mouth, face, gesture, effect.
       if (speaker) {
         speaker.speaking.push({ start: ls, end: le });
-        for (const v of lt.visemes) speaker.visemes.push({ frame: ls + f(v.t), viseme: v.v });
+        for (const v of lt.visemes) speaker.visemes.push({ frame: visemeFrame(ls, v.t, fps), viseme: v.v });
         speaker.visemes.push({ frame: le, viseme: "X" });
         speaker.faces.push({ start: ls, emotion: line.duygu });
         speaker.lastFace = line.duygu;
         const towardX = target?.x ?? nearestOther(tracks, line.karakter)?.x;
         const toward = towardX !== undefined ? sideOf(speaker.x, towardX) : undefined;
-        const gesture = line.jest ?? (le - ls >= f(1.0) ? "konus" : undefined);
+        const arch = castArchetypes.get(line.karakter);
+        const gesture = line.jest ?? (le - ls >= f(1.0) ? (arch ? ARCHETYPE_GESTURES[arch].speak : "konus") : undefined);
         if (gesture) speaker.gestures.push({ gesture, start: ls + 2, end: Math.max(ls + 6, le - 3), ...(toward ? { toward } : {}) });
         const effect = line.efekt ?? (line.jest === "sasir" ? "unlem" : undefined);
         if (effect) speaker.effects.push({ effect, start: ls, end: ls + Math.min(f(1.6), le - ls + f(0.5)) });
@@ -1268,7 +1283,7 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
         // Speaking from the badge: the map stays wide (the narrator's camera below) and the badge carries the name.
         const talk = talkOf(line.karakter);
         talk.speaking.push({ start: ls, end: le });
-        for (const v of lt.visemes) talk.visemes.push({ frame: ls + f(v.t), viseme: v.v });
+        for (const v of lt.visemes) talk.visemes.push({ frame: visemeFrame(ls, v.t, fps), viseme: v.v });
         talk.visemes.push({ frame: le, viseme: "X" });
         talk.faces.push({ start: ls, emotion: line.duygu });
         if (line.balon?.trim()) bubbles.push({ castId: line.karakter, text: faithfulBubble(line.balon.trim(), line.metin), start: ls + f(0.08), end: Math.max(le + f(0.35), ls + f(1.6)) });
@@ -1431,8 +1446,10 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
           }
           const finale = si === episode.sahneler.length - 1 && idx === lines.length - 1;
           if (finale || (le - ls >= f(1.6) && !acting.size)) {
-            const actor = actors[acted % actors.length]!;
-            actor.gestures.push({ gesture: finale ? "el_salla" : SILENT_ACTS[acted % SILENT_ACTS.length]!, start: ls + f(0.3), end: Math.max(ls + f(1.2), le - f(0.2)) });
+            const [actorId, actor] = actorEntries[acted % actorEntries.length]!;
+            const arch = castArchetypes.get(actorId);
+            const pool = arch ? ARCHETYPE_GESTURES[arch].silent : SILENT_ACTS;
+            actor.gestures.push({ gesture: finale ? "el_salla" : pool[acted % pool.length]!, start: ls + f(0.3), end: Math.max(ls + f(1.2), le - f(0.2)) });
             acted++;
           }
         }

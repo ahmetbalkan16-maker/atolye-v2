@@ -124,6 +124,12 @@ export interface CastEntry {
    * (outdoor labour) or the pale end (indoor wealth). Optional; an unknown or missing one changes nothing.
    */
   readonly sinif?: string;
+  /**
+   * Optional personality archetype (CharacterArchetypes.CHARACTER_ARCHETYPES: "entelektuel", "dedektif", "komutan",
+   * "kurnaz", "fevri", "pratik"; Mizah brain proposal, 8 Dec 2026). Missing or unknown values never fail validation and
+   * fall back to trait cues in `konusma_tarzi` / `rol` or the studio's default gestures.
+   */
+  readonly arketip?: string;
 }
 
 export interface SceneBackgroundQuery {

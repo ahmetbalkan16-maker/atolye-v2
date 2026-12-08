@@ -25,6 +25,7 @@ import { SHORT_SHARES_FROM_S } from "./MapRules";
 import { HOOK_FOLLOW_MAX_WORDS } from "./HookFollow";
 import { NO_MAP_BEFORE_S } from "./ShortOpening";
 import { ORIGINS, SOCIAL_CLASSES } from "../costumes/DefaultLook";
+import { ARCHETYPE_NOTES, CHARACTER_ARCHETYPES } from "../episode/CharacterArchetypes";
 
 /**
  * Prompt templates for the V3 script writer and its fact-check pass. Allowed values are read from the episode
@@ -594,6 +595,10 @@ SOURCES — weigh where a fact comes from before you tell it as certain (source 
   to a later Roman historian…") instead of telling it in the narrator's own voice.
 - Independence: two facts that cite the same source are one witness, not two. Tell a contested detail as settled only
   when facts from DIFFERENT sources of the bank agree on it; when only one source gives it, attribute or hedge it.
+- Redaction (how texts were compiled or edited over time): when a chronicle, biography or official history was assembled
+  or reshaped later, separate the earliest concrete event core from the compiler's later framing, moralising or added
+  speeches — build the script's event flow on the core and present the later redaction layer as how later compilers
+  framed it, never as the event itself.
 - Never fix a weak source with general knowledge: if the bank does not say how reliable its source is, say less, not more.`;
 
 function bankText(bank: SourceBank | undefined): string {
@@ -639,11 +644,12 @@ function lessonsText(lessons: readonly string[] | undefined): string {
 export function writingPrompt(brief: ScriptBrief, catalog: readonly PackCatalogEntry[]): string {
   const words = wordBudget(brief);
   const mapMode = briefMapMode(brief);
-  return `${RULES[brief.dil](brief, words)}${isShortBrief(brief) ? SHORTS_RULES[brief.dil](brief, words) : ""}${categoryOpeningRules(brief)}${categoryStyleRules(brief)}${seriesText(brief.dizi)}${bankText(brief.kaynakBankasi)}${lessonsText(brief.dersler)}
+  return `${RULES[brief.dil](brief, words)}${isShortBrief(brief) ? SHORTS_RULES[brief.dil](brief, words) : ""}${categoryOpeningRules(brief)}${categoryStyleRules(brief)}${seriesText(brief.dizi, brief.ton)}${bankText(brief.kaynakBankasi)}${lessonsText(brief.dersler)}
 
 CAST / KADRO
 - One narrator: id "anlatici", "gorunur": false, "kostum_paketi": "" and no "kostum".
 - 3–6 visible characters, each with a distinct "renk" (#RRGGBB), a distinct "konusma_tarzi", ${voiceRule(brief)}
+- "arketip" (optional personality archetype so stick figures talk and react with distinct traits): one of ${CHARACTER_ARCHETYPES.join(", ")} — ${CHARACTER_ARCHETYPES.map((k) => `${k} (${ARCHETYPE_NOTES[k]})`).join("; ")}. Give contrasting archetypes to characters who share a scene (e.g. an analytical "entelektuel" vs a probing "dedektif" or impulsive "fevri").
 - "rol": a short role line shown under the name the first time they speak (at most 5 words, e.g. "Ottoman Sultan, age 20").
 - "portre": {"wiki": "<exact English Wikipedia article title>"} for EVERY visible character who is a real, named
   historical person: Atölye's costume team reads their article, looks at their portrait and draws their own face shape,
@@ -922,7 +928,7 @@ Look hardest at the errors that matter most, in this order:
 2. Manoeuvres told the wrong way: advancing or falling back, which wing, what happened first.
 3. Anachronisms: objects, words, titles or places from another age.
 4. Numbers, dates and places: a figure inside the range the main ancient or modern sources give is "dogru" — never replace one source's figure with another's; only a figure no source gives is "yanlis".
-5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition) with no independent source behind it is "tartismali" — attribute it to its source in "yeni_metin" instead of dropping it. A claim the verified facts give plainly is not touched.
+5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition, or a later redactor's/compiler's added framing treated as the event core) with no independent source behind it is "tartismali" — attribute it to its source or compiler in "yeni_metin" instead of dropping it. A claim the verified facts give plainly is not touched.
 For each problem line decide: "tartismali" (disputed / traditional account), "yanlis" (wrong) or "kaynaksiz" (plausible but its cited source does not support it or none is cited).
 - yanlis: give "yeni_metin", the corrected line in the same language, length and style; a joke stays a joke where it can. When history gives the words to another character, also give "karakter": that character's id from oyuncu_kadrosu (the line as they say it).
 - yanlis: also give "dayanak": the VERIFIED FACT or the sentence of THE OWNER'S ORDER the line contradicts, copied exactly. A correction without one is not applied — your memory of a date, place or detail is not proof (one moved a famous order to the wrong month). A date, place, number or detail nothing listed contradicts is "kaynaksiz" (say why in "gerekce"); a swapped person or deed (rule 1) stays "yanlis".

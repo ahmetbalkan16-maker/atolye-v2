@@ -92,12 +92,67 @@ export function meanLuma(rgb: Uint8Array, w = PIXEL_W, h = PIXEL_H): number {
   return n ? sum / n : 0;
 }
 
-/** One scanned frame: its time, its measures, `diff` (its difference from the frame before, none for the first) and `luma` (its mean brightness). */
+const DARK_TONE_LUMA = 56;
+const DARK_RED_LUMA = 92;
+const DARK_STEP_MIN = 6;
+const DARK_STEP_MAX = 28;
+const DARK_AREA_MIN_SHARE = 0.15;
+
+const isDarkOrDeepRed = (r: number, g: number, b: number): boolean => {
+  const l = lumaOf(r, g, b);
+  return l < DARK_TONE_LUMA || (l < DARK_RED_LUMA && r >= 44 && r > g * 1.7 && r > b * 1.7);
+};
+
+/**
+ * Color-based compression artifact score (0..1) in dark and deep-red regions (Kalite brain proposal,
+ * 20261207T115219-kalite-183: blacks and dark reds are prone to 4:2:0/quantizer banding and block steps). Solid fills
+ * (step 0), smooth vignettes (steps 1..4) and drawn ink outlines (steps > 28) score 0; quantized flat patches broken by
+ * repeated 6..28 steps score their step share.
+ */
+export function darkToneArtifact(rgb: Uint8Array, w = PIXEL_W, h = PIXEL_H): number {
+  const n = w * h;
+  if (!n) return 0;
+  const mask = new Uint8Array(n);
+  let darkCount = 0;
+  for (let i = 0; i < n; i++) {
+    if (isDarkOrDeepRed(rgb[i * 3]!, rgb[i * 3 + 1]!, rgb[i * 3 + 2]!)) {
+      mask[i] = 1;
+      darkCount++;
+    }
+  }
+  if (darkCount < n * DARK_AREA_MIN_SHARE) return 0;
+  let pairs = 0;
+  let flat = 0;
+  let steps = 0;
+  const judge = (a: number, b: number) => {
+    if (!mask[a] || !mask[b]) return;
+    pairs++;
+    const step = Math.max(
+      Math.abs(rgb[a * 3]! - rgb[b * 3]!),
+      Math.abs(rgb[a * 3 + 1]! - rgb[b * 3 + 1]!),
+      Math.abs(rgb[a * 3 + 2]! - rgb[b * 3 + 2]!),
+    );
+    if (step <= 1) flat++;
+    else if (step >= DARK_STEP_MIN && step <= DARK_STEP_MAX) steps++;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      if (x + 1 < w) judge(idx, idx + 1);
+      if (y + 1 < h) judge(idx, idx + w);
+    }
+  }
+  if (!pairs || flat / pairs < 0.5) return 0;
+  return steps / pairs;
+}
+
+/** One scanned frame: its time, its measures, `diff` (its difference from the frame before, none for the first), `luma` and `darkArtifact`. */
 export interface ScannedFrame {
   readonly t: number;
   readonly s: PixelStats;
   readonly diff?: number;
   readonly luma?: number;
+  readonly darkArtifact?: number;
 }
 
 /** Every frame of `video` (or of `from`–`to` seconds) at `fps`, measured, each with its difference from the frame before. */
@@ -115,7 +170,7 @@ export async function scanVideo(ffmpeg: string, video: string, opts: { readonly 
       pending = pending.length ? Buffer.concat([pending, d]) : d;
       while (pending.length >= size) {
         const frame = pending.subarray(0, size);
-        out.push({ t: from + out.length / opts.fps, s: frameStats(frame, PIXEL_W, PIXEL_H, opts.width, opts.height), luma: meanLuma(frame), ...(prev ? { diff: frameDiff(prev, frame) } : {}) });
+        out.push({ t: from + out.length / opts.fps, s: frameStats(frame, PIXEL_W, PIXEL_H, opts.width, opts.height), luma: meanLuma(frame), darkArtifact: darkToneArtifact(frame), ...(prev ? { diff: frameDiff(prev, frame) } : {}) });
         prev = frame;
         pending = pending.subarray(size);
       }
@@ -128,7 +183,7 @@ export async function scanVideo(ffmpeg: string, video: string, opts: { readonly 
 }
 
 export interface PixelFault {
-  readonly tur: "serit" | "zemin" | "karanlik" | "sicrama" | "titreme";
+  readonly tur: "serit" | "zemin" | "karanlik" | "sicrama" | "titreme" | "koyu_artefakt";
   readonly from: number;
   readonly to: number;
   readonly ayrinti: string;
@@ -285,6 +340,44 @@ export function flickerFaults(frames: readonly ScannedFrame[], skip?: (t: number
     // Same direction as the change before: a fade or a move, not an alternation.
     if (run.length && Math.sign(d) === Math.sign(run[run.length - 1]!.d)) closeRun();
     run.push({ t: b.t, d });
+  }
+  closeRun();
+  return faults;
+}
+
+/** Step-share threshold and minimum consecutive frames (~0.2 s at 30 fps) for dark/red compression banding warnings. */
+export const DARK_ARTIFACT_MIN_SHARE = 0.05;
+export const DARK_ARTIFACT_MIN_FRAMES = 6;
+
+/**
+ * Sustained compression banding / blockiness in dark or deep-red frames (Kalite brain, 20261207T115219-kalite-183).
+ * Warning-only like `popFaults` and `flickerFaults`, so it informs quality review without blocking delivery on its own.
+ */
+export function darkToneFaults(frames: readonly ScannedFrame[], skip?: (t: number) => boolean, cuts: readonly { readonly from: number; readonly to: number }[] = []): PixelFault[] {
+  const step = frames.length > 1 ? frames[1]!.t - frames[0]!.t : 1 / 30;
+  const planned = (t: number) => cuts.some((c) => t >= c.from - step * 0.5 && t <= c.to + step * 1.5);
+  const faults: PixelFault[] = [];
+  let run: { t: number; score: number }[] = [];
+  const closeRun = () => {
+    if (run.length >= DARK_ARTIFACT_MIN_FRAMES) {
+      const peak = Math.max(...run.map((r) => r.score));
+      faults.push({
+        tur: "koyu_artefakt",
+        from: run[0]!.t,
+        to: run[run.length - 1]!.t + step,
+        ayrinti: `koyu/kırmızı tonlarda sıkıştırma basamaklanması (${run.length} kare, tepe %${Math.round(peak * 100)})`,
+      });
+    }
+    run = [];
+  };
+  for (const f of frames) {
+    const score = f.darkArtifact ?? 0;
+    if ((skip && skip(f.t)) || planned(f.t) || score < DARK_ARTIFACT_MIN_SHARE) {
+      closeRun();
+      continue;
+    }
+    if (run.length && f.t - run[run.length - 1]!.t > step * 1.5) closeRun();
+    run.push({ t: f.t, score });
   }
   closeRun();
   return faults;

@@ -8,7 +8,7 @@ import { promises as fs } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import os from "node:os";
-import { episodeSummary, loadSeries, recordEpisode, seriesBrief, seriesLabel, seriesText } from "../src/lib/v3/script/Series";
+import { episodeRunningGags, episodeSummary, loadSeries, recordEpisode, runningGagTimeline, seriesBrief, seriesLabel, seriesText } from "../src/lib/v3/script/Series";
 import { productionCommand } from "../src/lib/v3/orders/ProductionOrders";
 import { topicPrompt } from "../src/lib/v3/research/SourceResearch";
 import { applyParts, foreignFacePart, rowCells, STILL_ROW_MAX } from "../src/lib/v3/costumes/PartDesigner";
@@ -18,7 +18,9 @@ import { cpuThrottled, healthLine, healthVerdict, waitForPcHealth } from "../src
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { CostumePackError, costumesRoot, loadAccessories, svgBody } from "../src/lib/v3/costumes/CostumePackLoader";
 import { autoSlots, autoTransition, keepScreenSides, placeScene, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
-import { blankOpening, cameraChangeFrames, MAP_PULSE_S, MAP_PULSE_ZOOM, mapPulse, OPENING_CHANGE_S, OPENING_TEMPO_S, openingBeats, openingTempoGaps, pictureChangeFrames } from "../src/lib/v3/director/Director";
+import { blankOpening, cameraChangeFrames, LIP_SYNC_LEAD_FRAMES, MAP_PULSE_S, MAP_PULSE_ZOOM, mapPulse, OPENING_CHANGE_S, OPENING_TEMPO_S, openingBeats, openingTempoGaps, pictureChangeFrames, visemeFrame } from "../src/lib/v3/director/Director";
+import { archetypeOf } from "../src/lib/v3/episode/CharacterArchetypes";
+import { AIRBRUSH_BORDER_PX, airbrushBorderStd, territoryBorderOpacity } from "../remotion-v3/src/scene/mapEffects";
 import { MAP_STAGE_TALL, mapStageFor, outputFrame } from "../src/lib/v3/render/Format";
 import type { Episode, EpisodeScene, MapUnits, SceneMap } from "../src/lib/v3/episode/EpisodeTypes";
 import { TRANSITION_S, transitionFrames, type V3GeoMap, type V3Insert, type V3Transition, vehicleMoveFrames, vehiclePoints } from "../src/lib/v3/render/RenderPlanTypes";
@@ -4267,6 +4269,103 @@ async function main() {
     assert.ok(ok.ok || !ok.errors.some((e) => /dizilis|yerler|araclar\[0\]\.ad/.test(e.path)), ok.ok ? "" : ok.errors.map((e) => `${e.path}: ${e.message}`).join(" | "));
     const bad = validateEpisode({ ...sampleEpisode(), sahneler: [{ ...sampleEpisode().sahneler[0]!, harita: map([{ ...british, dizilis: "daire" as never }]) }] } as never);
     assert.ok(!bad.ok && bad.errors.some((e) => e.path.includes("dizilis")), "an unknown arrangement is refused");
+  });
+
+  await scenario("half-frame lip-sync lead, airbrushed ancient borders, character archetypes, Envelope Test endings and series running-gag timeline (8 Dec 2026)", async () => {
+    // 1. Half-frame lip-sync offset (ses-204): t=0 stays at the line start, in-line syllables lead by half a frame.
+    assert.equal(LIP_SYNC_LEAD_FRAMES, 0.5);
+    assert.equal(visemeFrame(90, 0, 30), 90, "cue at t=0 never precedes the line start");
+    assert.equal(visemeFrame(90, 0.2, 30), 96, "0.2s * 30 - 0.5 = 5.5 → 6 frames");
+    assert.equal(visemeFrame(90, 0.14, 30), 94, "0.14s * 30 = 4.2 (round 4); with -0.5 = 3.7 → 4, while 0.18s * 30 = 5.4 - 0.5 = 4.9 → 5 instead of 5");
+    assert.equal(visemeFrame(90, 0.11, 30), 93, "3.3 - 0.5 = 2.8 → 3");
+    assert.equal(visemeFrame(90, 0.01, 30), 90, "clamped at lineStartFrame");
+
+    // 2. Airbrushed early-history borders (ortam-191): wide ancient maps feather borders and mute hard strokes; close and later maps keep crisp borders.
+    assert.equal(airbrushBorderStd({ era: "antik" }, 1.5), AIRBRUSH_BORDER_PX * 1.5);
+    assert.equal(airbrushBorderStd({ era: "antik", close: { unit: 10, ground: [] } as never }, 1.5), 0, "close battle map keeps crisp tactical shapes");
+    for (const era of ["orta", "erken-modern", "modern"] as const) {
+      assert.equal(airbrushBorderStd({ era }, 1), 0);
+      assert.equal(territoryBorderOpacity({ era }, 0.95), 0.95);
+    }
+    assert.ok(territoryBorderOpacity({ era: "antik" }, 0.95) < 0.2, "hard border stroke muted on ancient overview maps");
+
+    // 3. Character archetypes (mizah-210): intellectual vs detective trait cues drive distinct default speaking & silent gestures, while plain characters keep defaults.
+    assert.equal(archetypeOf({ arketip: "entelektuel" }), "entelektuel");
+    assert.equal(archetypeOf({ konusma_tarzi: "calm scholarly philosopher", rol: "Court astronomer" }), "entelektuel");
+    assert.equal(archetypeOf({ konusma_tarzi: "probing skeptical investigator", rol: "Chief detective" }), "dedektif");
+    assert.equal(archetypeOf({ konusma_tarzi: "test", rol: "Ottoman Sultan" }), undefined, "generic cast keeps legacy staging");
+    const base = sampleEpisode();
+    const cast: Episode["oyuncu_kadrosu"] = [
+      base.oyuncu_kadrosu[0]!,
+      { ...base.oyuncu_kadrosu[1]!, id: "scholar", ad: "Ali Qushji", rol: "Court scholar", konusma_tarzi: "erudite analytical", arketip: "entelektuel" },
+      { ...base.oyuncu_kadrosu[1]!, id: "inspector", ad: "Inspector", rol: "Palace detective", konusma_tarzi: "skeptical investigator", arketip: "dedektif" },
+    ];
+    const archEp: Episode = {
+      ...base,
+      oyuncu_kadrosu: cast,
+      sahneler: [
+        {
+          ...base.sahneler[0]!,
+          sahne_duzeni: [{ karakter: "scholar", x: 0.3 }, { karakter: "inspector", x: 0.7 }],
+          satirlar: [
+            { karakter: "scholar", metin: "The eclipse begins at midnight according to my tables.", duygu: "notr", kurgu: true },
+            { karakter: "inspector", metin: "Where were you when the seal was broken?", duygu: "kararli", kurgu: true },
+          ],
+        },
+      ],
+    };
+    const archPlan = buildRenderPlan({
+      episode: archEp,
+      timeline: buildTimeline(archEp, [[fakeAudio(2.4), fakeAudio(2.4)]]),
+      cast: toRenderCast(cast, "kukla"),
+      accessories: [],
+      backgrounds: [{ src: "bg/a.png", kind: "set" }],
+      fps: 30,
+      width: 1920,
+      height: 1080,
+      showCaptions: false,
+      endCard: false,
+    });
+    const scholarP = archPlan.shots[0]!.performers.find((p) => p.castId === "scholar")!;
+    const inspectorP = archPlan.shots[0]!.performers.find((p) => p.castId === "inspector")!;
+    assert.equal(scholarP.gestures[0]!.gesture, "dusun");
+    assert.equal(inspectorP.gestures[0]!.gesture, "isaret_et");
+
+    // 4. Envelope Test & Running-Gag Timeline across series episodes (kurgu-180, mizah-209).
+    const gagEp: Episode = {
+      ...base,
+      ton: "mizahi",
+      sahneler: [
+        {
+          ...base.sahneler[0]!,
+          duygu: "komik",
+          satirlar: [
+            { karakter: "mehmed", metin: "Bring more cannons!", duygu: "kararli", balon: "More cannons!", kurgu: true },
+            { karakter: "mehmed", metin: "If you enjoyed this, subscribe to Crowns & Doodles!", duygu: "mutlu", balon: "Subscribe!", kurgu: true },
+          ],
+        },
+      ],
+    };
+    const gags = episodeRunningGags(gagEp);
+    assert.equal(gags.length, 1, "subscribe bubble excluded, comic punchline kept");
+    assert.match(gags[0]!, /"More cannons!"/);
+    assert.deepEqual(episodeRunningGags({ ...gagEp, ton: "ciddi" }), [], "serious episodes record no gags");
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "v3-dizi-gag-"));
+    try {
+      await recordEpisode(root, "Siege", { no: 1, konu: "Walls", baslik: "The Big Gun", ozet: "Orban casts the cannon", sakalar: gags });
+      await recordEpisode(root, "Siege", { no: 3, konu: "Harbour", baslik: "Ships Over Land", ozet: "Galleys cross the hill" });
+      const rec = await loadSeries(root, "Siege");
+      assert.equal(runningGagTimeline(rec.bolumler).length, 1);
+      const b2 = seriesBrief(rec, 2);
+      assert.equal(b2.sonraki?.baslik, "Ships Over Land", "Envelope Test sees the pre-recorded next episode");
+      const textComic = seriesText(b2, "mizahi");
+      assert.ok(textComic.includes("ENVELOPE TEST FOR THE ENDING") && textComic.includes('Episode 3 ("Ships Over Land"'), textComic);
+      assert.ok(textComic.includes("RUNNING GAGS TIMELINE") && textComic.includes("Ep 1 —") && textComic.includes("More cannons!"), textComic);
+      const textSerious = seriesText(b2, "ciddi");
+      assert.ok(textSerious.includes("ENVELOPE TEST FOR THE ENDING") && !textSerious.includes("RUNNING GAGS TIMELINE"), "serious series never gets the gag timeline");
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   console.log(`V3 episode/director smoke: PASS (${scenarios} scenarios)`);

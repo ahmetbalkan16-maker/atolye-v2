@@ -14,7 +14,7 @@ import { classifyQuickCuts, designedWindows, EDGE_STRIPS_FILTER, edgeStripArgs, 
 import { mapFramingFaults } from "../src/lib/v3/council/MapFramingCheck";
 import { cutSides, layoutFaults, MIN_PROBES, overlapShare } from "../src/lib/v3/council/LayoutCheck";
 import { examScore, eyeQuestion, faultsAt, type FrameQuestion, MIN_EYE_QUESTIONS, questionProblems } from "../src/lib/v3/council/QualityExam";
-import { BAND_MIN_FRAMES, flickerFaults, frameDiff, frameStats, meanLuma, PIXEL_H, PIXEL_W, pixelFaults, POP_MIN_DIFF, popFaults } from "../src/lib/v3/council/PixelCheck";
+import { BAND_MIN_FRAMES, DARK_ARTIFACT_MIN_FRAMES, DARK_ARTIFACT_MIN_SHARE, darkToneArtifact, darkToneFaults, flickerFaults, frameDiff, frameStats, meanLuma, PIXEL_H, PIXEL_W, pixelFaults, POP_MIN_DIFF, popFaults } from "../src/lib/v3/council/PixelCheck";
 import type { V3LayoutBox } from "../src/lib/v3/render/RenderPlanTypes";
 import { decideRepair, describeRepair, knownRemedy, parseRepair, type RepairContext } from "../src/lib/v3/council/RepairBrain";
 import { type ExamManifest, type ExamQuestion, gradeAnswer } from "../src/lib/v3/council/BrainExam";
@@ -592,6 +592,47 @@ async function main() {
     assert.deepEqual(frameChecks("harita", true), []);
     const measuredPrompt = qualityPrompt("1389", [], undefined, undefined, { kind: "sahne", measured: true });
     assert.ok(!measuredPrompt.includes('"kenar"') && measuredPrompt.includes('"bozuk": true|false') && measuredPrompt.includes("measured exactly elsewhere"), measuredPrompt);
+  });
+
+  await scenario("dark-tone and deep-red compression artifact check (Kalite brain, 8 Dec 2026): solid fills, smooth gradients and ink outlines pass; quantized 8×8 dark/red blocks warn without blocking delivery", () => {
+    const makeRgb = (fn: (x: number, y: number) => readonly [number, number, number]) => {
+      const buf = new Uint8Array(PIXEL_W * PIXEL_H * 3);
+      for (let y = 0; y < PIXEL_H; y++) {
+        for (let x = 0; x < PIXEL_W; x++) {
+          const [r, g, b] = fn(x, y);
+          const i = (y * PIXEL_W + x) * 3;
+          buf[i] = r;
+          buf[i + 1] = g;
+          buf[i + 2] = b;
+        }
+      }
+      return buf;
+    };
+    assert.equal(darkToneArtifact(makeRgb(() => [20, 18, 26])), 0, "solid dark background has zero banding");
+    assert.equal(darkToneArtifact(makeRgb((x) => { const v = Math.min(54, Math.floor(x / 3)); return [v, v, v]; })), 0, "smooth dark gradient (steps of 0..1) has zero banding");
+    assert.equal(darkToneArtifact(makeRgb((x) => (x % 16 === 0 ? [220, 220, 220] : [20, 18, 24]))), 0, "high-contrast drawn outlines are not compression steps");
+    // Quantized 4×4 blocks in dark tones and deep crimson (steps of 14 between neighbouring flat blocks).
+    const darkBlocky = darkToneArtifact(makeRgb((x, y) => {
+      const b = ((x >> 2) + (y >> 2)) % 2 ? 14 : 0;
+      return [18 + b, 18 + b, 22 + b];
+    }));
+    const redBlocky = darkToneArtifact(makeRgb((x, y) => {
+      const b = ((x >> 2) + (y >> 2)) % 2 ? 16 : 0;
+      return [68 + b, 12, 14];
+    }));
+    assert.ok(darkBlocky >= DARK_ARTIFACT_MIN_SHARE, `dark blocky score ${darkBlocky}`);
+    assert.ok(redBlocky >= DARK_ARTIFACT_MIN_SHARE, `deep-red blocky score ${redBlocky}`);
+    const calm = { sea: 0, dark: 0.6 };
+    const frames = Array.from({ length: 20 }, (_, i) => ({
+      t: i / 30,
+      s: calm,
+      darkArtifact: i >= 4 && i < 4 + DARK_ARTIFACT_MIN_FRAMES + 2 ? redBlocky : 0,
+    }));
+    const warns = darkToneFaults(frames);
+    assert.equal(warns.length, 1);
+    assert.equal(warns[0]!.tur, "koyu_artefakt");
+    assert.deepEqual(darkToneFaults(frames, (t) => t < 1), [], "skipped windows ignored");
+    assert.deepEqual(pixelFaults(frames), [], "warning only: never enters blocking pixelFaults");
   });
 
   console.log(`V3 council smoke: PASS (${scenarios} scenarios)`);

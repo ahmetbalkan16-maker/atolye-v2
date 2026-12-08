@@ -345,6 +345,10 @@ async function main(): Promise<void> {
     assert.equal(studyFitRefusal(idea("Use analog-style Foley techniques for sound effects")), "bizde zaten var: kayıtlı fiziksel efekt sesleri");
     assert.equal(studyFitRefusal(idea("Add digital restoration step to map assets", "Digital restoration improves vintage maps.")), "bizde zaten var: soluk resim restorasyonu");
     assert.equal(studyFitRefusal(idea("Restore faded maps before use")), "bizde zaten var: soluk resim restorasyonu");
+    assert.equal(studyFitRefusal(idea("Integrate VMAF for quality assessment")), "referanslı sıkıştırma metriği hattımıza uymaz (referanssız PixelCheck var)");
+    assert.equal(studyFitRefusal(idea("Add psychovisual artifact check", "Using SSIMULACRA helps detect compression artifacts.")), "referanslı sıkıştırma metriği hattımıza uymaz (referanssız PixelCheck var)");
+    assert.equal(studyFitRefusal(idea("Implement Protocol Buffers for data exchange", "Using protobuf.js between Node and Remotion.")), "Remotion JSON props kullanır, serileştirme darboğaz değil");
+    assert.equal(studyFitRefusal(idea("Use parody of religious systems")), "dini sistem parodisi kanal ve reklam uygunluğu kuralına aykırı");
     assert.equal(studyFitRefusal(idea("Give each soldier a rank badge on the uniform")), undefined, "a plain uniform detail is not the atlas");
     assert.equal(studyFitRefusal(idea("Integrate automated video editing tools")), "dış araç/servis ekleme");
     assert.equal(studyFitRefusal({ ...idea("Keep battle arrows clear of state names"), part: "marketing" }), "stüdyonun bir parçasına bağlı değil");

@@ -15,7 +15,7 @@ import { MapVehicles } from "./MapVehicles";
 import { SiegeSmoke, SiegeWorks } from "./MapSiege";
 import { MapNight } from "./MapNight";
 import { MapFog } from "./MapFog";
-import { isNightMap } from "./mapEffects";
+import { airbrushBorderStd, isNightMap, territoryBorderOpacity } from "./mapEffects";
 import { smoothRiver } from "./mapNature";
 import { yer } from "./LayoutProbe";
 import { atlasCornerSeen, type Tilt, tiltAt, tiltMatrix, tiltProject, tiltRoom, tiltSeen, tiltUnproject, type Up, uprightScale } from "./tilt";
@@ -279,6 +279,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
   // Screen sizes: 1 at 1080p, divided by the zoom so marks keep their size on screen.
   const k = H / 1080 / cam.zoom;
   const relief = Boolean(map.relief || map.reliefDetails?.length);
+  const airbrush = airbrushBorderStd(map, k);
   // A tilted map's upright things: hidden on its ground layer; on the upright one moved to where their place lands on
   // the tilted ground and sized by its depth there (smaller far off, never larger than flat: uprightScale), so names
   // placed apart on the flat map stay apart (absent: as drawn).
@@ -640,6 +641,11 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
           <stop offset="62%" stopColor="#000000" stopOpacity={0} />
           <stop offset="100%" stopColor="#000000" stopOpacity={0.38} />
         </radialGradient>
+        {airbrush > 0 ? (
+          <filter id={`${id}-airbrush`} x="-12%" y="-12%" width="124%" height="124%">
+            <feGaussianBlur stdDeviation={airbrush} />
+          </filter>
+        ) : null}
         {(map.reliefDetails ?? []).map((detail, i) => (
           <React.Fragment key={`${detail.src}-${i}`}>
             <radialGradient id={`${id}-detail-fade-${i}`} cx="50%" cy="50%" r="72%">
@@ -707,7 +713,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
               })}
               {map.coastPad ? map.territories.map((t, i) => (t.coast ? outsideMask(t.d, i, t.border !== undefined && !t.spread?.length ? 5 * k : 0) : null)) : null}
             </defs>
-            <g mask={`url(#${id}-land)`} style={{ mixBlendMode: "hard-light" }}>
+            <g mask={`url(#${id}-land)`} style={{ mixBlendMode: "hard-light" }} filter={airbrush > 0 ? `url(#${id}-airbrush)` : undefined}>
               {/* Each state's colour carried from its provinces' stepped coast to the coastline, outside its own fill
                   (map trial, 22 Oct 2026: bare steps of land along every coast on a close view). */}
               {map.coastPad ? map.territories.map((t, i) => coastPadOf(t, i, fillK * borderAlpha(t), !t.spread?.length && t.start > 0 && frame < t.start + Math.round(fps * 1.6))) : null}
@@ -737,7 +743,7 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
               {map.territories.map((t, i) => {
                 const a = borderAlpha(t);
                 const growing = !t.spread?.length && t.start > 0 && frame < t.start + Math.round(fps * 1.6);
-                return a > 0 && frame >= t.start ? <path key={i} d={t.border ?? t.d} fill="none" stroke={shade(t.color, i === map.mainTerritory ? 0.4 : 0.5)} strokeOpacity={0.95 * a} strokeWidth={(i === map.mainTerritory ? 4.4 : 2.6) * k} strokeLinejoin="round" mask={growing ? `url(#${id}-grow${i})` : undefined} /> : null;
+                return a > 0 && frame >= t.start ? <path key={i} d={t.border ?? t.d} fill="none" stroke={shade(t.color, i === map.mainTerritory ? 0.4 : 0.5)} strokeOpacity={territoryBorderOpacity(map, 0.95 * a)} strokeWidth={(i === map.mainTerritory ? 4.4 : 2.6) * k} strokeLinejoin="round" mask={growing ? `url(#${id}-grow${i})` : undefined} /> : null;
               })}
             </g>
             {/* Rivers over the colours (the reference maps name and draw them), thin and light — on the close map as
@@ -777,19 +783,22 @@ function MapPicture({ map, width: W, height: H, cast, accessories, duration, see
               <defs>{map.territories.map((t, i) => (t.coast ? outsideMask(t.d, i) : null))}</defs>
             ) : null}
             {map.coastPad ? map.territories.map((t, i) => coastPadOf(t, i, 0.78 * visible(t.start, t.end), false)) : null}
-            {map.territories.map((t, i) => {
-              const a = visible(t.start, t.end);
-              if (a <= 0) return null;
-              // A state built from provinces: its fill has their inner edges, so only its own outline is stroked.
-              return t.border !== undefined ? (
-                <g key={i}>
-                  <path d={t.d} fill={t.color} fillOpacity={0.78 * a} fillRule="evenodd" />
-                  <path d={t.border} fill="none" stroke="#ffffff" strokeOpacity={a} strokeWidth={4 * k} strokeLinejoin="round" strokeLinecap="round" />
-                </g>
-              ) : (
-                <path key={i} d={t.d} fill={t.color} fillOpacity={0.78 * a} stroke="#ffffff" strokeOpacity={a} strokeWidth={4 * k} strokeLinejoin="round" fillRule="evenodd" />
-              );
-            })}
+            <g filter={airbrush > 0 ? `url(#${id}-airbrush)` : undefined}>
+              {map.territories.map((t, i) => {
+                const a = visible(t.start, t.end);
+                if (a <= 0) return null;
+                const borderOpacity = territoryBorderOpacity(map, a);
+                // A state built from provinces: its fill has their inner edges, so only its own outline is stroked.
+                return t.border !== undefined ? (
+                  <g key={i}>
+                    <path d={t.d} fill={t.color} fillOpacity={0.78 * a} fillRule="evenodd" />
+                    <path d={t.border} fill="none" stroke="#ffffff" strokeOpacity={borderOpacity} strokeWidth={4 * k} strokeLinejoin="round" strokeLinecap="round" />
+                  </g>
+                ) : (
+                  <path key={i} d={t.d} fill={t.color} fillOpacity={0.78 * a} stroke="#ffffff" strokeOpacity={borderOpacity} strokeWidth={4 * k} strokeLinejoin="round" fillRule="evenodd" />
+                );
+              })}
+            </g>
           </g>
         ))}
         {relief ? (

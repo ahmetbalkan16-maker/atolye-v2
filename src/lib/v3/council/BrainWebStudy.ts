@@ -285,6 +285,11 @@ export const STUDIO_ALREADY_HAS: readonly string[] = [
   "period uniforms and costumes: an atlas of each era's sides and ranks, and an archivist that writes any missing era once and keeps it",
   "recorded physical sound effect takes (Foley-style) before synthesis, with period prompts naming the real sources",
   "faded period pictures (sketches, yellowed maps, dark paintings) get their tones and paper tint restored when downloaded",
+  "Flash-style non-interpolated (stepped) mouth visemes with half-frame lip-sync lead and RMS fallback",
+  "lossless chunked MP4 rendering and automatic FFmpeg concat-demuxer joining",
+  "C²-continuous quintic S-curves (smootherstep), damped follow-through springs and monotone cubic camera splines",
+  "social-class hierarchy, cultural origins, era material/dye limits and character personality archetypes",
+  "series memory with the Envelope Test for episode endings and a running-gag timeline across episodes",
 ];
 
 /** The studio's fixed limits, shown to the model. */
@@ -309,6 +314,9 @@ const FIT_RULES: readonly (readonly [RegExp, string])[] = [
   [/\b(evolution|history) of (military )?uniforms?\b|\buniforms?\b[^.]{0,40}\b(evolution|archive|period|historical)\b/i, "bizde zaten var: dönem atlası + dönem arşivcisi"],
   [/\bfoley\b/i, "bizde zaten var: kayıtlı fiziksel efekt sesleri"],
   [/\bdigital(ly)? restor\w*|\brestor\w* (of )?(old |vintage |faded |antique )?(pictures?|images?|photos?|prints?|maps?|scans?)\b/i, "bizde zaten var: soluk resim restorasyonu"],
+  [/\b(vmaf|ssimulacra\w*)\b/i, "referanslı sıkıştırma metriği hattımıza uymaz (referanssız PixelCheck var)"],
+  [/\b(protocol buffers?|protobuf(?:\.js)?)\b/i, "Remotion JSON props kullanır, serileştirme darboğaz değil"],
+  [/\bparody (?:of )?religio\w*|\breligious parod\w*/i, "dini sistem parodisi kanal ve reklam uygunluğu kuralına aykırı"],
 ];
 
 /** Why an idea does not fit this studio (Turkish, for the log), or undefined when it does. Pure. */

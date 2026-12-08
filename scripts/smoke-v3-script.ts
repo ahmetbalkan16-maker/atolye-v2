@@ -1576,6 +1576,8 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("SOURCES —"), "without a bank the prompt is unchanged");
     const check = factCheckPrompt("{}", "en", bank);
     assert.ok(check.includes("5. Source criticism") && check.includes("one late, partisan or legendary source"));
+    assert.ok(check.includes("redactor's/compiler's added framing"), "fact check flags later redaction framing treated as event core");
+    assert.ok(prompt.includes("Redaction (how texts were compiled or edited over time)") && prompt.includes('"arketip"'), "writer gets redaction criticism and character archetype traits");
     assert.ok(check.indexOf("5. Source criticism") > check.indexOf("4. Numbers, dates and places") && check.indexOf("5. Source criticism") < check.indexOf("For each problem line decide"));
   });
 

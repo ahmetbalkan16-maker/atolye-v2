@@ -301,3 +301,19 @@ export function torpedoDropAt(since: number, from: P, to: P): P | undefined {
   const e = (since / 0.3) ** 2;
   return { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e };
 }
+
+/**
+ * Airbrushed colouring for early-history borders (Ortam brain proposal, 20261207T132817-ortam-191): ancient realms and
+ * culture areas (`era === "antik"`, before AD 500) had approximate frontiers rather than surveyed high-contrast boundary
+ * lines, so wide ancient maps feather their territory fills (`AIRBRUSH_BORDER_PX * k`) and mute the hard border stroke.
+ * Close battle maps and later eras keep crisp borders (0).
+ */
+export const AIRBRUSH_BORDER_PX = 9;
+
+export function airbrushBorderStd(map: Pick<V3GeoMap, "era" | "close">, k: number): number {
+  return map.era === "antik" && !map.close ? AIRBRUSH_BORDER_PX * k : 0;
+}
+
+export function territoryBorderOpacity(map: Pick<V3GeoMap, "era" | "close">, baseOpacity: number): number {
+  return map.era === "antik" && !map.close ? baseOpacity * 0.16 : baseOpacity;
+}

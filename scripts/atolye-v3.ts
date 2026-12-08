@@ -116,7 +116,7 @@ import { cardBackdropOf, musicLeanOf, prioritySourcesOf, recognisabilityAsked, s
 import type { KategoriTarifi } from "../src/lib/v3/research/CategorySelector";
 import { adGate, adRisk } from "../src/lib/v3/orders/AdRisk";
 import { EXIT_CATEGORY_PENDING } from "../src/lib/v3/orders/ProductionOrders";
-import { episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
+import { episodeRunningGags, episodeSummary, loadSeries, recordEpisode, seriesBrief } from "../src/lib/v3/script/Series";
 import { EXTRA_CAP_MAX_USD, fellBackChecks, V3Budget, type V3ModelChoice, type V3SpendEntry, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { buildTimeline, DEFAULT_TIMELINE, type EpisodeTimeline, fitTimeline, type LineAudio } from "../src/lib/v3/timeline/Timeline";
 import { type TtsProviderId, TtsService, voiceCredit, type VoiceMap } from "../src/lib/v3/tts/Tts";
@@ -995,7 +995,10 @@ async function main() {
         for (const fix of closed.fixes) log(`  senaryo: ${fix}`);
         const written = series ? { ...closed.episode, dizi: series } : closed.episode;
         await writeJson(f("episode.json"), written);
-        if (series) await recordEpisode(paths.workRoot, series.ad, { no: series.no, konu, baslik: written.baslik, ozet: episodeSummary(written), cikti: work });
+        if (series) {
+          const sakalar = episodeRunningGags(written);
+          await recordEpisode(paths.workRoot, series.ad, { no: series.no, konu, baslik: written.baslik, ozet: episodeSummary(written), cikti: work, ...(sakalar.length ? { sakalar } : {}) });
+        }
         await writeJson(f("dogrulama.json"), out.factCheck);
       } finally {
         await writeJson(f("maliyet.json"), { tavanUsd: capUsd, toplamUsd: before.toplamUsd + budget.spentUsd, adimlar: [...before.adimlar, ...budget.ledger] });
