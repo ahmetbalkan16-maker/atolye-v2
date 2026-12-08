@@ -14,7 +14,7 @@ import { infoboxFacts, parseInfobox, wikitextToPlain } from "../src/lib/v3/resea
 import { articleExcerpt, articleSource, castCandidates, castExcerpt, copiesWikipedia, factPrompt, fetchInfoboxFacts, normalizeForMatch, readTopic, researchDepth, researchTopic, resolveTopic, sourceId, topicPhrase, topicPrompt, verifyFacts, webSkipReason, wikidataFacts, wikidataItemIds, wikidataSource, wikidataTime } from "../src/lib/v3/research/SourceResearch";
 import { cleanUrl, htmlToText, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSourceId } from "../src/lib/v3/research/WebResearch";
 import { applyFactCheck, callsByName, changesPerson, confirmSupport, COPY_RUN_WORDS, copiedFromSources, correctionSupported, denseNarratorLines, dialogueSceneRatio, extractJson, FACT_CHECK_RETRY_MAX_TOKENS, MAX_LENGTH_DROPS, rewriteMaxTokens, knownNames, ScriptError, sceneShortfalls, unresolvedErrors, writerMaxTokens, writeScript } from "../src/lib/v3/script/ScriptEngine";
-import { ANTAGONIST_HUMOUR_RULE, bankFactLines, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { ANTAGONIST_HUMOUR_RULE, bankFactLines, CONDENSE_RULE, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { closingSpeaker, closingText, ensureClosingLine, mainCharacter } from "../src/lib/v3/script/ClosingLine";
 import { bankSourcesOnly, carryShortfall, chapterBrief, chapterCount, chapterProblems, CHAPTER_CARRY_MAX, isLongForm, prefixScenes, readOutline, withChapterCard } from "../src/lib/v3/script/LongForm";
 import { clipSummary, fixFieldLimits, normalizeDraft, shortStrengthLabel } from "../src/lib/v3/script/DraftNormalizer";
@@ -32,7 +32,7 @@ import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookAnchorProblems, type
 import { actionLines, backstoryPhrases, backstoryProblems, openingBeforeAction, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { slopHits, slopProblems } from "../src/lib/v3/script/SlopCheck";
 import { NEWS_RUN_MIN, newsRuns, SATIRE_MAX_ASKS, satireProblems } from "../src/lib/v3/script/SatireCheck";
-import { datedMoments, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
+import { datedMoments, LINE_MAX_WORDS, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
 import { cachedDiscountUsd, cachedTokensOf, fellBackChecks, V3Budget, V3BudgetError, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { OpenAITextProvider } from "../src/lib/v3/script/OpenAIText";
 import { voxcpmLanguages } from "../src/lib/v3/tts/Voxcpm";
@@ -597,6 +597,19 @@ async function main() {
     assert.ok(lengthPrompt("{}", 10, 100).includes("one more joke") && lengthPrompt("{}", 10, 100, [], "mizahi").includes("one more joke"));
     for (const ton of ["ciddi", "epik"] as const) assert.ok(!lengthPrompt("{}", 10, 100, [], ton).includes("joke"), `${ton} length round`);
     assert.ok(sceneShortfalls({ ...episode(), ton: "mizahi" }, 400)[0]!.includes("a joke") && !sceneShortfalls({ ...episode(), ton: "ciddi" }, 400)[0]!.includes("joke"));
+  });
+
+  await scenario("I1b sentence condensation (Kurgu proposal, 7 Dec 2026): a too-long script is shortened by fusing fragments, never by dropping facts; an expand round does not carry it", () => {
+    for (const ton of ["mizahi", "ciddi", "epik"] as const) {
+      const shorten = lengthPrompt("{}", 200, 100, [], ton);
+      assert.ok(shorten.includes("Shorten") && shorten.includes(CONDENSE_RULE) && shorten.includes("do not delete"), `${ton} shorten round asks to condense`);
+      assert.ok(!lengthPrompt("{}", 10, 100, [], ton).includes("CONDENSE"), `${ton} expand round`);
+    }
+    assert.ok(CONDENSE_RULE.includes(String(LINE_MAX_WORDS)), "the rule keeps the one-idea-per-line limit");
+    for (const dil of ["en", "tr"] as const) {
+      const p = writingPrompt({ konu: "Fall of Rome", donem: "476", hedefSureSn: 600, ton: "ciddi", dil }, CATALOG);
+      assert.ok(dil === "en" ? p.includes("fuse the fragments of one idea") : p.includes("tek fikrin parçalarını tek cümlede birleştir"), `${dil} writing prompt carries the rule`);
+    }
   });
 
   await scenario("I2 retention beats (owner, 19 Nov 2026, from youtube-skills): a long video's cold open, promise, open question and re-hooks; a Short's callback; a greeting opening is warned", () => {
@@ -1534,6 +1547,36 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     const lines = bankFactLines(many, EVIDENCE_CHARS.checker);
     assert.ok(lines.text.length < EVIDENCE_CHARS.checker + 200 * 40, `${lines.text.length}`);
     assert.ok(lines.text.includes("- [wikipedia-x] Fact 199.") && !lines.text.includes(" 199\""));
+  });
+
+  await scenario("N7b the writer reads the bank's figures as data: ranges when sources differ, ratios from the bank only; no bank, no rule", () => {
+    const bank = { kaynaklar: [{ id: "wikipedia-x", kunye: 'Wikipedia, "X" (revision 1, 2026-11-01)' }], olgular: [{ metin: "The army had 50,000 men.", kaynak: "wikipedia-x" }] };
+    const prompt = writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en", kaynakBankasi: bank }, CATALOG);
+    assert.match(prompt, /FIGURES — read the bank's numbers/);
+    assert.ok(prompt.includes("say the range") && prompt.includes("only from figures the bank gives"));
+    assert.ok(prompt.indexOf("FIGURES —") > prompt.indexOf("VERIFIED FACTS"), "the rule follows the facts it is about");
+    assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("FIGURES —"), "without a bank the prompt is unchanged");
+  });
+
+  await scenario("N7c the writer follows links between the bank's people and events, from the bank only; no bank, no rule", () => {
+    const bank = { kaynaklar: [{ id: "wikipedia-x", kunye: 'Wikipedia, "X" (revision 1, 2026-11-01)' }], olgular: [{ metin: "The army had 50,000 men.", kaynak: "wikipedia-x" }] };
+    const prompt = writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en", kaynakBankasi: bank }, CATALOG);
+    assert.match(prompt, /CONNECTIONS — read the bank's people, places and events as a web/);
+    assert.ok(prompt.includes("BOTH ends of it") && prompt.includes("never inferred from general knowledge"));
+    assert.ok(prompt.indexOf("CONNECTIONS —") > prompt.indexOf("FIGURES —"), "the connection rule follows the figures rule inside the bank block");
+    assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("CONNECTIONS —"), "without a bank the prompt is unchanged");
+  });
+
+  await scenario("N7d source criticism: the writer weighs origin and independence of the bank's sources, the fact check hedges a single partisan source; no bank, no writer rule", () => {
+    const bank = { kaynaklar: [{ id: "wikipedia-x", kunye: 'Wikipedia, "X" (revision 1, 2026-11-01)' }], olgular: [{ metin: "The army had 50,000 men.", kaynak: "wikipedia-x" }] };
+    const prompt = writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en", kaynakBankasi: bank }, CATALOG);
+    assert.match(prompt, /SOURCES — weigh where a fact comes from/);
+    assert.ok(prompt.includes("one witness, not two") && prompt.includes("DIFFERENT sources"));
+    assert.ok(prompt.indexOf("SOURCES —") > prompt.indexOf("CONNECTIONS —"), "the rule closes the bank block");
+    assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("SOURCES —"), "without a bank the prompt is unchanged");
+    const check = factCheckPrompt("{}", "en", bank);
+    assert.ok(check.includes("5. Source criticism") && check.includes("one late, partisan or legendary source"));
+    assert.ok(check.indexOf("5. Source criticism") > check.indexOf("4. Numbers, dates and places") && check.indexOf("5. Source criticism") < check.indexOf("For each problem line decide"));
   });
 
   await scenario("N8 a line that copies a source sentence word for word is sent back to be told in its own words", () => {

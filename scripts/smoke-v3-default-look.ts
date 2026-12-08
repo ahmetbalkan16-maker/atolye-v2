@@ -5,8 +5,9 @@
  */
 import assert from "node:assert/strict";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
-import { ageOf, bareLegs, defaultFace, faceFor, isFemale, ORIGIN_TONES, originOf, periodYear, SKIN_TONES, socialClassOf } from "../src/lib/v3/costumes/DefaultLook";
+import { ageOf, bareLegs, defaultFace, faceFor, isFemale, ORIGIN_TONES, originOf, periodYear, SKIN_TONES, SOCIAL_CLASSES, socialClassOf } from "../src/lib/v3/costumes/DefaultLook";
 import type { CastEntry, Episode } from "../src/lib/v3/episode/EpisodeTypes";
+import { CLASS_FABRIC_NOTES, ERA_MATERIAL_LIMITS, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { figureScaleFor, SHORT_FIGURE_SCALE } from "../src/lib/v3/render/Format";
 
 let scenarios = 0;
@@ -115,6 +116,16 @@ scenario("a social class leans the skin inside the people's range: halk weathere
   const cast = [entry({ id: "lord", koken: "akdeniz", sinif: "asil" }), entry({ id: "farmer", koken: "akdeniz", sinif: "halk" })];
   const skins = toRenderCast(cast, "kukla").map((m) => index(m.costume.look!.skin!));
   assert.ok(skins[0]! <= 2 && skins[1]! >= 3, `the cast mapper hands the class on: ${skins.join(",")}`);
+});
+
+scenario("every social class has cloth notes and the writer's cast rules carry them with the era's material limits", () => {
+  assert.deepEqual(Object.keys(CLASS_FABRIC_NOTES).sort(), [...SOCIAL_CLASSES].sort(), "a note per class, none extra");
+  assert.match(CLASS_FABRIC_NOTES.halk, /no silk/, "commoners wear no silk");
+  assert.match(CLASS_FABRIC_NOTES.asil, /silk/, "nobles do");
+  assert.match(ERA_MATERIAL_LIMITS, /synthetic dyes/, "the era's limit is stated");
+  const prompt = writingPrompt({ konu: "Eiffel Tower sale", donem: "1925", ton: "mizahi", hedefSureSn: 600, dil: "en" }, []);
+  assert.ok(prompt.includes(CLASS_FABRIC_NOTES.halk) && prompt.includes(CLASS_FABRIC_NOTES.asil), "the class cloth notes reach the writer");
+  assert.ok(prompt.includes(ERA_MATERIAL_LIMITS), "the era limits reach the writer");
 });
 
 scenario("whole words only: Hannibal is not Han China, a hunter not a Hun, a romantic poet not a Roman", () => {

@@ -722,3 +722,17 @@ kullansın ve hem öğrenmesi hızlansın hem de Claude olmadan yazabilecek duru
   adın %10'undan fazlası), birim ve savaş etiketleri balondan kayar (`labelAvoid`). Balonsuz kare eskisi gibi çizilir.
 - Doğrulama: `smoke-v3-motion` Z5; kök ve remotion `tsc`, lint 0/0. Smoke çalıştırması bu oturumda onay istedi,
   stüdyonun kontrollerine kaldı.
+
+### Ses: satırın içindeki ölü hava kısalır (7 Aralık 2026, Kurgu beyninin önerisi "retention tabanlı otomatik kesme")
+
+- Stüdyo zaten şunları yapıyordu: satırın baş/son sessizliği kesilir (`Tts.trimVoice`), sondaki mırıltı kesilir
+  (`ExtraSpeech.quietTailCut`), müzik parçasının uzun boşlukları kısalır (`MusicComposer`), YouTube tutma eğrisinin
+  düşüşleri beyinlere öğretilir (`ChannelAnalyticsMap.retentionLessons`). Eksik olan: satırın ORTASINDAKİ boşluk
+  (klonlanmış ses iki kelime arasında 1,5–3 sn susabiliyor) hiç kesilmiyordu.
+- `Tts.shortenDeadAir`: kırpmanın kendi ölçüsüyle (20 ms RMS < −42 dB) iki ses arasındaki ≥ 1,2 sn sessizlik 0,5 sn'ye
+  indirilir (ortası çıkarılır, yarılar 20 ms çapraz geçişle birleşir); virgül molaları ve satır uçları dokunulmaz.
+  `postProcessLine` kırpmadan sonra çağırır; lipsync/süre ölçümü zaten sonraki dosyadan yapıldığı için zamanlama tutarlı kalır.
+  `TRIM_SPEC` değişmedi: önceden önbelleğe alınmış satırlar olduğu gibi kalır, yeni sesler kısaltılmış çıkar.
+- Doğrulama: `smoke-v3-tts` yeni senaryo (2,5 sn delik kesilir, 0,6 sn mola ve uçlar kalır, bağlantıda tık yok, gerçek
+  FFmpeg ile `postProcessLine`); kök `tsc` ve lint 0/0. Smoke çalıştırması bu oturumda onay istedi, stüdyonun
+  kontrollerine kaldı.

@@ -32,11 +32,11 @@ async function main() {
       { name: "ayas-patch-sandbox-763961a1-c267-415a-b630-a83444b3852c", mtimeMs: now - 30 * DAY },
       { name: "bagdat-inceleme", mtimeMs: now - 30 * DAY },
     ], now);
-    assert.deepEqual(got, ["ayas-health-BBBBBB", "v-yt-sec-AAAAAA"]);
+    assert.deepEqual(got, ["ayas-health-BBBBBB", "v-yt-sec-AAAAAA"], "assert.deepEqual(got, [\"ayas-health-BBBBBB\", \"v-yt-sec-AAAAAA\"])");
   });
 
   await scenario("the shared temp folder is <production>\\private\\temp beside the repo's parent", () => {
-    assert.equal(sharedTempDir(path.join("D:", "P", "Atolye", "atolye-v2")), path.join("D:", "P", "private", "temp"));
+    assert.equal(sharedTempDir(path.join("D:", "P", "Atolye", "atolye-v2")), path.join("D:", "P", "private", "temp"), "assert.equal(sharedTempDir(path.join(\"D:\", \"P\", \"Atolye\", \"atolye-v2\")), path.join(\"D:\", \"P\", \"private\", \"temp\"))");
   });
 
   await scenario("a real sweep removes old test folders, keeps the rest, and never follows a junction", async () => {
@@ -63,9 +63,9 @@ async function main() {
       make("ayas-patch-sandbox-0720006f-fb74-4b69-9138-bc1ad5db88f7", true);
       make("lale", true);
       const r = await sweepTemp(temp);
-      assert.equal(r.silinen, 2);
-      assert.equal(r.hata, 0);
-      assert.ok(!existsSync(linked) && !existsSync(path.join(temp, "ayas-guard-tx-1a2b3c")));
+      assert.equal(r.silinen, 2, "assert.equal(r.silinen, 2)");
+      assert.equal(r.hata, 0, "assert.equal(r.hata, 0)");
+      assert.ok(!existsSync(linked) && !existsSync(path.join(temp, "ayas-guard-tx-1a2b3c")), "assert.ok(!existsSync(linked) && !existsSync(path.join(temp, \"ayas-guard-tx-1a2b3c\")))");
       for (const n of ["v-kurul-Zz9Yy8", "ayas-patch-sandbox-0720006f-fb74-4b69-9138-bc1ad5db88f7", "lale"]) assert.ok(existsSync(path.join(temp, n)), n);
       assert.ok(existsSync(path.join(precious, "keep.txt")), "the junction's target stays");
       assert.match(r.ozet, /^temp temizliği: 2 eski test klasörü silindi; klasörde 3 öğe$/);
@@ -83,8 +83,8 @@ async function main() {
         utimesSync(path.join(root, n), old, old);
       }
       const r = await sweepTemp(root, { maxMs: -1 });
-      assert.equal(r.silinen, 0);
-      assert.equal(r.yarim, true);
+      assert.equal(r.silinen, 0, "assert.equal(r.silinen, 0)");
+      assert.equal(r.yarim, true, "assert.equal(r.yarim, true)");
       assert.match(r.ozet, /süre doldu/);
     } finally {
       rmSync(root, { recursive: true, force: true });

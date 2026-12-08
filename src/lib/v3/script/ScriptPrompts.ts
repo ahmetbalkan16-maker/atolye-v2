@@ -159,6 +159,27 @@ export const GARMENT_NOTES: Readonly<Record<(typeof GARMENTS)[number], string>> 
   elbise: "long dress with sash (women of any era)",
 };
 
+/**
+ * What each social class could wear in cloth, and what no class of an era could (Kostüm brain proposal, 7 Dec 2026: "ensure
+ * stick-figure outfits reflect the wearer's status and the era's material limitations"). The garment's colours ("renkler")
+ * are the only place cloth shows in a stick figure, so the rule is about colour: cheap dyes are dull, costly ones (purple,
+ * deep red, indigo-blue, bright green) and silk, velvet and fur are rank. Read by the writer's cast rules.
+ */
+export const CLASS_FABRIC_NOTES: Readonly<Record<(typeof SOCIAL_CLASSES)[number], string>> = {
+  halk: "undyed or home-dyed wool, linen, hemp or leather in dull earth tones (grey, brown, oatmeal, faded blue); no silk, velvet, fur or bright dye",
+  esnaf: "good woven wool, linen or cotton in clear single colours (madder red, woad blue, green); a little trim, silk only as a scarf or sash",
+  asil: "fine wool, silk, velvet and fur in costly dyes (purple, crimson, deep blue, gold thread), layered and richly trimmed",
+};
+
+/**
+ * Limits of the era's materials, whatever the rank: no class could dye or weave what was not yet known. Names the cut-offs
+ * a writer is most likely to cross.
+ */
+export const ERA_MATERIAL_LIMITS =
+  "Before the 1850s there were no synthetic dyes: vivid purple, neon or pure bright colours belong to royalty and wealth only " +
+  "(Tyrian purple was reserved by law in Rome and Byzantium), never to a commoner. Cotton cloth was rare in Europe before " +
+  "the 1600s (linen and wool). No zips, rubber, nylon or mass-printed cloth before the 1900s.";
+
 export const SHOES = ["kahve-cizme", "kahve-mest", "kirmizi-cizme", "kirmizi-mest", "sari-cizme", "sari-mest", "siyah-cizme"] as const;
 
 /**
@@ -252,6 +273,14 @@ function writerFlavour(b: ScriptBrief, lang: ScriptLanguage): string {
   return b.ton === "mizahi" ? "funny but historically accurate" : b.ton === "epik" ? "epic and historically accurate" : "serious and historically accurate";
 }
 
+/**
+ * Sentence condensation (owner-approved development proposal of the Kurgu brain, 7 Dec 2026, from a writers' forum): a
+ * script over its time budget loses lines, and with them facts; fusing the short fragments of one idea into one or two
+ * sentences keeps the information and drops the seconds. It never fuses past the one-idea-per-line limit (22 words,
+ * StoryRules.LINE_MAX_WORDS) and never joins two different events (ScriptEngine.denseNarratorLines splits those).
+ */
+export const CONDENSE_RULE = `CONDENSE, do not delete: when words must go, fuse the short fragments that tell ONE idea into one or two sentences (at most 22 words per line) — drop filler ("then", "also", "as you can see"), repeated names and a restated point, and keep every name, number, place and source. Never fuse two different events into one line.`;
+
 const RULES: Readonly<Record<ScriptLanguage, (b: ScriptBrief, words: number) => string>> = {
   tr: (b, words) => `Sen Atölye'nin baş senaristisin: kukla/çöp adam karakterlerle anlatılan, ${writerFlavour(b, "tr")} Türkçe YouTube belgeselleri yazıyorsun.
 
@@ -266,7 +295,7 @@ ANLATIM KURALLARI
 1. Kanca: ilk 10 saniyede bir soru, çatışma ya da şaşırtıcı bilgi; ilk 30 saniyede "bu videoda ne öğreneceksin" vaadi.
 ${isShortBrief(b) ? "" : RETENTION_BEATS.tr}2. Anlatıcı ile karakter diyaloğu karışık; sahnelerin en az %30'unda en az iki satır görünür karakterlere aittir.
 3. ${HUMOUR_RULE_TR[b.ton]}
-4. Kısa cümleler: satır başına ortalama en fazla 14 kelime, hiçbir satır 22 kelimeyi geçmez (satır başına tek fikir); konuşma dili. Hikâye zamanı, açılış kancası ve tek bir köprü satırından ("Dört yıl önce…") sonra yalnız ileri akar; kartta yazan metin aynen konuşulmaz.
+4. Kısa cümleler: satır başına ortalama en fazla 14 kelime, hiçbir satır 22 kelimeyi geçmez (satır başına tek fikir); konuşma dili. Hikâye zamanı, açılış kancası ve tek bir köprü satırından ("Dört yıl önce…") sonra yalnız ileri akar; kartta yazan metin aynen konuşulmaz. Süre yetmezse olguyu atma: tek fikrin parçalarını tek cümlede birleştir.
 5. Tarihsel doğruluk: anlatıcının her olgusal iddiası "kaynak" alanıyla kaynaklar listesine bağlanır. Tartışmalı bilgi
    "rivayet": true alır ve metinde "rivayete göre", "anlatılır" gibi bir ifade geçer. Karakterlerin uydurma diyalogları
    "kurgu": true alır. Uydurma kaynak, uydurma sayfa numarası ya da uydurma alıntı YOK: emin olmadığın künyeyi yazma.
@@ -292,7 +321,7 @@ ${isShortBrief(b) ? "" : RETENTION_BEATS.en}2. Mix narrator and character dialog
    talks back to the narrator.` : "; a character may answer the narrator's line in a few plain words."}
 3. ${HUMOUR_RULE_EN[b.ton]}
    ${b.ton === "mizahi" ? `${ANTAGONIST_HUMOUR_RULE}\n   ` : ""}Keep it moving: scenes of 8–15 seconds, a new place, framing${b.ton === "mizahi" ? " or visual gag" : " or angle"} every few seconds.
-4. Short sentences: at most 14 words per line on average, never more than 22 (one idea per line); conversational. Story time only moves forward after the opening hook and one bridge line ("Four years earlier, …"); text typed on a card or map is never also said word for word.
+4. Short sentences: at most 14 words per line on average, never more than 22 (one idea per line); conversational. Story time only moves forward after the opening hook and one bridge line ("Four years earlier, …"); text typed on a card or map is never also said word for word. Short of time, fuse the fragments of one idea into one sentence instead of dropping the fact.
 5. Accuracy: every factual narrator claim links to the source list through "kaynak". Disputed accounts get "rivayet": true
    and the line says so ("legend has it", "according to some sources"). Invented character dialogue gets "kurgu": true.
    NO invented sources, page numbers or quotations: leave out any citation you are not sure exists.
@@ -522,6 +551,51 @@ ${b.kisaZamanHaritasi ?? ""}${b.hedefSureSn >= SHORT_SHARES_FROM_S ? shortShares
   and subscribers were near zero; a one-word answer is the comment a scroller actually writes).`,
 };
 
+/**
+ * Quantitative reading of the source bank (Araştırma brain's proposal, owner-approved 7 Dec 2026: use quantitative
+ * historical methods, not only qualitative narrative). The writer weighs the bank's figures against each other instead
+ * of quoting the first one, and tells a trend or a proportion as a number the viewer can picture.
+ */
+const QUANTITATIVE_RULE = `
+FIGURES — read the bank's numbers (strengths, losses, prices, populations, dates, distances) as data, not as colour:
+- When two facts give different figures for the same thing, never pick one silently: say the range ("between 50,000 and
+  70,000") or hedge it ("historians disagree: …"), and keep that one number everywhere in the script.
+- Compare, don't only list: a ratio, a share or a change over time taken from the bank's own figures ("two to one",
+  "half the army", "prices doubled in a decade") shows the scale better than an adjective ("huge").
+- Do the arithmetic only from figures the bank gives, once, and round it honestly. A figure the bank lacks is never
+  estimated: leave it out or mark it "rivayet": true.`;
+
+/**
+ * Connection reading of the source bank (Araştırma brain's proposal from The Codex, owner-approved 7 Dec 2026: map
+ * relationships the way a graph database does, to surface non-obvious links between people and events). The writer
+ * treats the bank's people, places and events as nodes and its facts as edges, and tells a link only when two facts
+ * of the bank give both ends of it — the model never gets a database, only the habit of following the edges.
+ */
+const CONNECTIONS_RULE = `
+CONNECTIONS — read the bank's people, places and events as a web: each fact is a link between them (who ordered, who
+met, who paid, what led to what):
+- Look for a name, place or date that two facts share; a link that joins two parts of the story the viewer would not
+  connect on their own ("the same banker who funded the fleet also held the king's debt") is worth a line.
+- Tell a link only when facts of the bank give BOTH ends of it, and cite both sources. A link the bank does not show is
+  never inferred from general knowledge: leave it out or mark it "rivayet": true.
+- Follow a chain of at most three links (cause → step → outcome) and name each person or place by the same name in
+  every line, so the viewer can follow the thread.`;
+
+/**
+ * Source criticism of the bank (Araştırma brain's proposal, owner-approved 8 Dec 2026: investigate the reliability and
+ * origin of historical evidence so only credible sources are used). The bank's quotes already prove a fact stands in its
+ * source; this asks the writer what the source itself is worth: who wrote it, how long after, for whom, and whether a
+ * second source stands independently behind it. The model never gets a source-rating table, only the habit of asking.
+ */
+const SOURCE_CRITICISM_RULE = `
+SOURCES — weigh where a fact comes from before you tell it as certain (source criticism):
+- Origin: an account written long after the event, by a partisan, a victor boasting or an enemy blaming, a legend or a
+  chronicler repeating hearsay is a claim, not a record. Say whose it is ("the victors' chronicler wrote…", "according
+  to a later Roman historian…") instead of telling it in the narrator's own voice.
+- Independence: two facts that cite the same source are one witness, not two. Tell a contested detail as settled only
+  when facts from DIFFERENT sources of the bank agree on it; when only one source gives it, attribute or hedge it.
+- Never fix a weak source with general knowledge: if the bank does not say how reliable its source is, say less, not more.`;
+
 function bankText(bank: SourceBank | undefined): string {
   if (!bank) return "";
   const facts = bankFactLines(bank, EVIDENCE_CHARS.writer);
@@ -539,7 +613,10 @@ A fact's "evidence" is the source's own sentence, shown only so you know exactly
 ships, dates, numbers). Tell every fact in YOUR OWN words: never copy an evidence sentence, or a run of more than eight
 of its words, into a line — the sources are other authors' writing. A real person's short famous saying may be quoted.`
       : ""
-  }`;
+  }
+${QUANTITATIVE_RULE}
+${CONNECTIONS_RULE}
+${SOURCE_CRITICISM_RULE}`;
 }
 
 /** The historical atlas's polities near the episode's year, as an option for the map territories. */
@@ -579,7 +656,8 @@ CAST / KADRO
 - "sinif": EVERY visible character's social class, one of ${SOCIAL_CLASSES.join(", ")} (halk: peasants, labourers, common
   soldiers; esnaf: merchants, craftsmen, townsfolk; asil: nobles, rulers, high clergy). Dress follows it as the period
   divided it: plain undyed or cheap-dyed cloth and no trim for halk, good cloth for esnaf, costly dyes, furs and trim for
-  asil — so a lord and a farmer in one scene never look alike.
+  asil — so a lord and a farmer in one scene never look alike. Cloth by class: ${SOCIAL_CLASSES.map((k) => `${k}: ${CLASS_FABRIC_NOTES[k]}`).join("; ")}.
+  ${ERA_MATERIAL_LIMITS}
 - NEVER invent a real-sounding person: a commander, admiral, pilot or minister you cannot name from the sources is an
   unnamed role ("Italian Admiral", "Swordfish Pilot"), and an invented character gets a role or a first name only,
   never a rank and a full name. Every "portre" article is checked; a made-up one stops the script (the Taranto Short's
@@ -738,7 +816,7 @@ ${previousJson}`;
 export function lengthPrompt(previousJson: string, words: number, target: number, extra: readonly string[] = [], ton: EpisodeTone = "mizahi"): string {
   const verb = words < target ? "Expand" : words > target ? "Shorten" : "Keep";
   return `The JSON episode below has ${words} spoken words; the target is about ${target}. ${verb} it to about ${target} words by ${
-    words < target ? `adding lines (more dialogue between visible characters, ${ton === "mizahi" ? "one more joke" : "one more concrete detail"}) and, if needed, one scene` : "cutting or merging lines"
+    words < target ? `adding lines (more dialogue between visible characters, ${ton === "mizahi" ? "one more joke" : "one more concrete detail"}) and, if needed, one scene` : `cutting or merging lines. ${CONDENSE_RULE}`
   }. Keep every rule, id, source and the cast; keep the scenes' sure_hedef adding up to hedef_sure_sn.${extra.length ? `\nAlso fix:\n${extra.map((e) => `- ${e}`).join("\n")}` : ""}
 Return the complete JSON object and nothing else.
 
@@ -844,6 +922,7 @@ Look hardest at the errors that matter most, in this order:
 2. Manoeuvres told the wrong way: advancing or falling back, which wing, what happened first.
 3. Anachronisms: objects, words, titles or places from another age.
 4. Numbers, dates and places: a figure inside the range the main ancient or modern sources give is "dogru" — never replace one source's figure with another's; only a figure no source gives is "yanlis".
+5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition) with no independent source behind it is "tartismali" — attribute it to its source in "yeni_metin" instead of dropping it. A claim the verified facts give plainly is not touched.
 For each problem line decide: "tartismali" (disputed / traditional account), "yanlis" (wrong) or "kaynaksiz" (plausible but its cited source does not support it or none is cited).
 - yanlis: give "yeni_metin", the corrected line in the same language, length and style; a joke stays a joke where it can. When history gives the words to another character, also give "karakter": that character's id from oyuncu_kadrosu (the line as they say it).
 - yanlis: also give "dayanak": the VERIFIED FACT or the sentence of THE OWNER'S ORDER the line contradicts, copied exactly. A correction without one is not applied — your memory of a date, place or detail is not proof (one moved a famous order to the wrong month). A date, place, number or detail nothing listed contradicts is "kaynaksiz" (say why in "gerekce"); a swapped person or deed (rule 1) stays "yanlis".

@@ -26,11 +26,6 @@ import {
   type ChannelGoals, evaluatePerformance, latestPerVideo, loadChannelGoals, nextShortTargets, PERFORMANCE_METRICS, type PerformanceEvaluation,
   pilotTrends, recordViewRatio, shortBeats, type VideoPerformanceRecord, viewTargetSeconds,
 } from "../../src/lib/v3/publish/ChannelGoals";
-import { analystReport } from "../../src/lib/v3/publish/ChannelAnalyst";
-import { analyseChannel, channelAnalystTick } from "../../src/lib/v3/publish/ChannelAnalystRun";
-import { judgeAndTeach } from "../../src/lib/v3/publish/ChannelLearning";
-import { youtubeAnalyticsTick } from "../../src/lib/v3/publish/YoutubeAnalytics";
-import { youtubeSettings } from "../../src/lib/v3/publish/YoutubeAuth";
 import { listPerformance, parsePerformanceInput, savePerformance } from "../../src/lib/v3/publish/VideoPerformanceStore";
 import { loadV3Settings, resolveV3Paths } from "../../src/lib/v3/V3Paths";
 
@@ -123,6 +118,9 @@ async function main(): Promise<void> {
     const others = (await listPerformance(paths.workRoot)).filter((r) => r.videoId !== record.videoId);
     // One path with the API reader (ChannelLearning.judgeAndTeach): judged against the next Short's targets, and the
     // latest reading's lesson replaces the video's older one.
+    // The brains' memory and the upload code load only for the commands that teach or read YouTube (a `hedefler` or
+    // `rapor` call starts without them).
+    const { judgeAndTeach } = await import("../../src/lib/v3/publish/ChannelLearning");
     const { evaluation, lessons } = await judgeAndTeach({ workRoot: paths.workRoot, goals, record, others });
     console.log(`kaydedildi: ${saved}`);
     for (const line of evaluationLines(record, evaluation)) console.log(line);
@@ -133,6 +131,8 @@ async function main(): Promise<void> {
   if (command === "cek") {
     // Owner, 19 Nov 2026: the channel's numbers straight from YouTube (the idle cycle does this once a day by itself).
     const videoId = arg("--video");
+    const { youtubeAnalyticsTick } = await import("../../src/lib/v3/publish/YoutubeAnalytics");
+    const { youtubeSettings } = await import("../../src/lib/v3/publish/YoutubeAuth");
     const r = await youtubeAnalyticsTick({ workRoot: paths.workRoot, goals, settings: youtubeSettings(paths.repoRoot), fetcher: fetch, force: true, ...(videoId ? { videoId } : {}), ...(process.argv.includes("--yeniden") ? { yeniden: true } : {}), log: (l) => console.log(l) });
     if (r.durum === "token-yok") throw new Error("YouTube bağlı değil — önce: npx tsx scripts/v3/youtube.ts baglan");
     if (!r.sonuc) {
@@ -147,6 +147,8 @@ async function main(): Promise<void> {
 
   if (command === "analiz") {
     // The channel analyst (owner, 27 Nov 2026): read-only unless --yaz; the idle cycle runs the same once a week.
+    const { analystReport } = await import("../../src/lib/v3/publish/ChannelAnalyst");
+    const { analyseChannel, channelAnalystTick } = await import("../../src/lib/v3/publish/ChannelAnalystRun");
     if (process.argv.includes("--yaz")) {
       const r = await channelAnalystTick({ workRoot: paths.workRoot, force: true, oneriYaz: true });
       console.log(r.satir);

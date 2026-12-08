@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { readWavPcm16 } from "../src/lib/v3/lipsync/LipSync";
 import { ticks } from "../src/lib/v3/mix/AudioQuality";
-import { LEGACY_TRIM_FILTER, lineKeys, type LineKeyParts, postProcessFilter, postProcessLine, STUCK_MAX_S, stuckSeconds, TRIM_FADE_IN_MIN_S, TRIM_PAD_END_S, TRIM_PAD_START_S, TRIM_SPEC, trimVoice, TTS_RATE, type VoiceProfile } from "../src/lib/v3/tts/Tts";
+import { DEAD_AIR_KEEP_S, LEGACY_TRIM_FILTER, lineKeys, type LineKeyParts, postProcessFilter, postProcessLine, shortenDeadAir, STUCK_MAX_S, stuckSeconds, TRIM_FADE_IN_MIN_S, TRIM_PAD_END_S, TRIM_PAD_START_S, TRIM_SPEC, trimVoice, TTS_RATE, type VoiceProfile } from "../src/lib/v3/tts/Tts";
 import { normalizeEnglishForSpeech } from "../src/lib/v3/tts/EnglishText";
 import { voxcpmDescription } from "../src/lib/v3/tts/Voxcpm";
 import { runChecked } from "../src/lib/v3/util/Proc";
@@ -134,6 +134,53 @@ async function main() {
     assert.equal(t.samples.length, x.length, "assert.equal(t.samples.length, x.length)");
     assert.equal(t.soundStart, -1, "assert.equal(t.soundStart, -1)");
     assert.equal(trimVoice(new Float32Array(0), TTS_RATE).samples.length, 0, "assert.equal(trimVoice(new Float32Array(0), TTS_RATE).samples.length, 0)");
+  });
+
+  await scenario("dead air inside a line (a 2.5 s hole between words) is shortened to a beat; short pauses and the ends are left", async () => {
+    const rate = TTS_RATE;
+    const join = (...parts: Float32Array[]) => {
+      const out = new Float32Array(parts.reduce((a, p) => a + p.length, 0));
+      let at = 0;
+      for (const p of parts) {
+        out.set(p, at);
+        at += p.length;
+      }
+      return out;
+    };
+    const room = (s: number) => take(rate, s, 0, 0);
+    const words = (s: number) => take(rate, 0, s, 0);
+    const holed = join(words(1), room(2.5), words(1), room(0.6), words(1));
+    const t = shortenDeadAir(holed, rate);
+    assert.equal(t.cuts.length, 1, "only the 2.5 s hole is cut, not the 0.6 s pause");
+    const removed = t.cuts[0]!.removedS;
+    assert.ok(Math.abs(removed - (2.5 - DEAD_AIR_KEEP_S)) < 0.06, `removed ${removed}`);
+    assert.equal(t.samples.length, holed.length - Math.round(removed * rate), "assert.equal(t.samples.length, holed.length - Math.round(removed * rate))");
+    assert.ok(Math.abs(t.cuts[0]!.at - (1 + DEAD_AIR_KEEP_S / 2)) < 0.06, `at ${t.cuts[0]!.at}`);
+    // The speech before the hole and the last word are copied unchanged; the join leaves no tick.
+    assert.equal(t.samples[Math.round(0.5 * rate)], holed[Math.round(0.5 * rate)], "assert.equal(t.samples[Math.round(0.5 * rate)], holed[Math.round(0.5 * rate)])");
+    assert.equal(t.samples[t.samples.length - 1], holed[holed.length - 1], "assert.equal(t.samples[t.samples.length - 1], holed[holed.length - 1])");
+    assert.deepEqual(ticks(t.samples, rate), [], "assert.deepEqual(ticks(t.samples, rate), [])");
+    // Nothing to cut: the same array comes back, and the trimmed ends (leading/trailing quiet) are never a "hole".
+    const plainTake = take(rate, 3, 1, 3);
+    assert.equal(shortenDeadAir(plainTake, rate).samples, plainTake, "assert.equal(shortenDeadAir(plainTake, rate).samples, plainTake)");
+    assert.deepEqual(shortenDeadAir(plainTake, rate).cuts, [], "assert.deepEqual(shortenDeadAir(plainTake, rate).cuts, [])");
+    assert.equal(shortenDeadAir(new Float32Array(0), rate).samples.length, 0, "assert.equal(shortenDeadAir(new Float32Array(0), rate).samples.length, 0)");
+    // The same hole is shortened by the line's real post-processing too.
+    const dir0 = mkdtempSync(path.join(os.tmpdir(), "v3-deadair-"));
+    try {
+      loadV3Settings();
+      const p0 = resolveV3Paths();
+      const raw = path.join(dir0, "raw.wav");
+      const done = path.join(dir0, "done.wav");
+      writeFileSync(raw, wav16(holed, rate));
+      await postProcessLine({ ffmpeg: p0.ffmpeg, asciiTemp: dir0 }, raw, done, plain, 1);
+      const secs = readWavPcm16(readFileSync(done));
+      const length = secs.samples.length / secs.sampleRate;
+      const original = holed.length / rate;
+      assert.ok(length < original - 1.5, `line ${length.toFixed(2)} s from ${original.toFixed(2)} s`);
+    } finally {
+      rmSync(dir0, { recursive: true, force: true });
+    }
   });
 
   await scenario("the filter chain no longer trims; the old trim is kept only as text", () => {
