@@ -575,6 +575,21 @@ met, who paid, what led to what):
 - Follow a chain of at most three links (cause → step → outcome) and name each person or place by the same name in
   every line, so the viewer can follow the thread.`;
 
+/**
+ * Source criticism of the bank (Araştırma brain's proposal, owner-approved 8 Dec 2026: investigate the reliability and
+ * origin of historical evidence so only credible sources are used). The bank's quotes already prove a fact stands in its
+ * source; this asks the writer what the source itself is worth: who wrote it, how long after, for whom, and whether a
+ * second source stands independently behind it. The model never gets a source-rating table, only the habit of asking.
+ */
+const SOURCE_CRITICISM_RULE = `
+SOURCES — weigh where a fact comes from before you tell it as certain (source criticism):
+- Origin: an account written long after the event, by a partisan, a victor boasting or an enemy blaming, a legend or a
+  chronicler repeating hearsay is a claim, not a record. Say whose it is ("the victors' chronicler wrote…", "according
+  to a later Roman historian…") instead of telling it in the narrator's own voice.
+- Independence: two facts that cite the same source are one witness, not two. Tell a contested detail as settled only
+  when facts from DIFFERENT sources of the bank agree on it; when only one source gives it, attribute or hedge it.
+- Never fix a weak source with general knowledge: if the bank does not say how reliable its source is, say less, not more.`;
+
 function bankText(bank: SourceBank | undefined): string {
   if (!bank) return "";
   const facts = bankFactLines(bank, EVIDENCE_CHARS.writer);
@@ -594,7 +609,8 @@ of its words, into a line — the sources are other authors' writing. A real per
       : ""
   }
 ${QUANTITATIVE_RULE}
-${CONNECTIONS_RULE}`;
+${CONNECTIONS_RULE}
+${SOURCE_CRITICISM_RULE}`;
 }
 
 /** The historical atlas's polities near the episode's year, as an option for the map territories. */
@@ -900,6 +916,7 @@ Look hardest at the errors that matter most, in this order:
 2. Manoeuvres told the wrong way: advancing or falling back, which wing, what happened first.
 3. Anachronisms: objects, words, titles or places from another age.
 4. Numbers, dates and places: a figure inside the range the main ancient or modern sources give is "dogru" — never replace one source's figure with another's; only a figure no source gives is "yanlis".
+5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition) with no independent source behind it is "tartismali" — attribute it to its source in "yeni_metin" instead of dropping it. A claim the verified facts give plainly is not touched.
 For each problem line decide: "tartismali" (disputed / traditional account), "yanlis" (wrong) or "kaynaksiz" (plausible but its cited source does not support it or none is cited).
 - yanlis: give "yeni_metin", the corrected line in the same language, length and style; a joke stays a joke where it can. When history gives the words to another character, also give "karakter": that character's id from oyuncu_kadrosu (the line as they say it).
 - yanlis: also give "dayanak": the VERIFIED FACT or the sentence of THE OWNER'S ORDER the line contradicts, copied exactly. A correction without one is not applied — your memory of a date, place or detail is not proof (one moved a famous order to the wrong month). A date, place, number or detail nothing listed contradicts is "kaynaksiz" (say why in "gerekce"); a swapped person or deed (rule 1) stays "yanlis".

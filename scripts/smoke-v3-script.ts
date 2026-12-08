@@ -1566,6 +1566,18 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("CONNECTIONS —"), "without a bank the prompt is unchanged");
   });
 
+  await scenario("N7d source criticism: the writer weighs origin and independence of the bank's sources, the fact check hedges a single partisan source; no bank, no writer rule", () => {
+    const bank = { kaynaklar: [{ id: "wikipedia-x", kunye: 'Wikipedia, "X" (revision 1, 2026-11-01)' }], olgular: [{ metin: "The army had 50,000 men.", kaynak: "wikipedia-x" }] };
+    const prompt = writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en", kaynakBankasi: bank }, CATALOG);
+    assert.match(prompt, /SOURCES — weigh where a fact comes from/);
+    assert.ok(prompt.includes("one witness, not two") && prompt.includes("DIFFERENT sources"));
+    assert.ok(prompt.indexOf("SOURCES —") > prompt.indexOf("CONNECTIONS —"), "the rule closes the bank block");
+    assert.ok(!writingPrompt({ konu: "x", donem: "1942", hedefSureSn: 180, ton: "mizahi", dil: "en" }, CATALOG).includes("SOURCES —"), "without a bank the prompt is unchanged");
+    const check = factCheckPrompt("{}", "en", bank);
+    assert.ok(check.includes("5. Source criticism") && check.includes("one late, partisan or legendary source"));
+    assert.ok(check.indexOf("5. Source criticism") > check.indexOf("4. Numbers, dates and places") && check.indexOf("5. Source criticism") < check.indexOf("For each problem line decide"));
+  });
+
   await scenario("N8 a line that copies a source sentence word for word is sent back to be told in its own words", () => {
     const bank = { kaynaklar: [], olgular: [], alintilar: [{ metin: "f", kaynak: "wikipedia-x", alinti: "The Japanese never again tried to bring battleships into the waters off Guadalcanal during the campaign." }] };
     const ep = { sahneler: [{ id: "s3", satirlar: [{ metin: "And after that, the Japanese never again tried to bring battleships into the waters off Guadalcanal!" }, { metin: "Tokyo kept its battleships away from Guadalcanal after that." }] }] };
