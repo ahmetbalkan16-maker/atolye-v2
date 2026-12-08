@@ -20,6 +20,7 @@ import { CostumePackError, costumesRoot, loadAccessories, svgBody } from "../src
 import { autoSlots, autoTransition, keepScreenSides, placeScene, BODY_HALF, beats, buildRenderPlan, toldWordAt, episodeLead, faithfulBubble, HOOK_S, infoCardsOf, openingHook, opensOnNarrator, sideStem, toldActs, toldChases, VERTICAL_MAX_ZOOM, VERTICAL_SPACING, withNamedHighlights, photoSequence, pictureShares, withPictures, rallyingCry, captionPages, cleanFrame, fillTempo, insertWindows, longestEmptyStretch, mapShotCamera, MAX_INSERT_S, normalizeCamera, noOpeningFlash, noShortShots, mapGlides, MAP_GLIDE_S, closeInsertTail, holdPictures, shortShots, placeCrowd, stageEmptyScenes, DESIGNED_CAPTIONS, isMapPicture, MAP_CAMERA_MOVE_S, MAP_SEEN_S, MAP_VIEW_HOLD_S, mapPictureFrom, realPictureCount } from "../src/lib/v3/director/Director";
 import { blankOpening, cameraChangeFrames, LIP_SYNC_LEAD_FRAMES, MAP_PULSE_S, MAP_PULSE_ZOOM, mapPulse, OPENING_CHANGE_S, OPENING_TEMPO_S, openingBeats, openingTempoGaps, pictureChangeFrames, visemeFrame } from "../src/lib/v3/director/Director";
 import { archetypeOf } from "../src/lib/v3/episode/CharacterArchetypes";
+import { detectBeatGrid, MOOD_BPM, sceneBeatGrid, snapFrameToBeat } from "../src/lib/v3/mix/BeatSync";
 import { AIRBRUSH_BORDER_PX, airbrushBorderStd, territoryBorderOpacity } from "../remotion-v3/src/scene/mapEffects";
 import { MAP_STAGE_TALL, mapStageFor, outputFrame } from "../src/lib/v3/render/Format";
 import type { Episode, EpisodeScene, MapUnits, SceneMap } from "../src/lib/v3/episode/EpisodeTypes";
@@ -4366,6 +4367,28 @@ async function main() {
     } finally {
       await fs.rm(root, { recursive: true, force: true });
     }
+
+    // 5. Beat sync in shot planning (ses-213): mood beat grids, PCM beat detection, and safe beat snapping in openingBeats & fillTempo.
+    assert.equal(sceneBeatGrid({ duygu: "zafer" }).bpm, MOOD_BPM.epic); // 120 BPM → 15 frames/beat at 30 fps
+    assert.equal(sceneBeatGrid({ duygu: "komik", muzik_ruh_hali: "calm reflective" }).bpm, MOOD_BPM.calm); // free-text mood wins
+    assert.equal(snapFrameToBeat(64, 30, { bpm: 120 }, { min: 45, max: 90 }), 60, "snaps to 60 (4th beat at 120 BPM)");
+    assert.equal(snapFrameToBeat(52, 30, { bpm: 120 }, { min: 50, max: 55 }), 52, "window with no beat inside keeps ideal frame");
+    const syncedOpening = openingBeats([0], 270, 270, 30, 0, { bpm: 100 }); // 100 BPM = 18 frames/beat (72, 144, 216)
+    assert.deepEqual(syncedOpening, [72, 144, 216], `beats land on 100-BPM grid: ${syncedOpening.join(",")}`);
+    const tightOpening = openingBeats([0], 240, 240, 30, 0, { bpm: 100 }); // 3rd window [189..195] holds no multiple of 18 → keeps safe 192
+    assert.deepEqual(tightOpening, [72, 144, 192]);
+    const syncedTempo = fillTempo([{ frame: 0, zoom: 1, cx: 0.5, cy: 0.5 }], [0], 360, 30, 5, { bpm: 120 });
+    assert.ok(syncedTempo.slice(1).every((k) => k.frame % 15 === 0), `tempo pushes land on 120-BPM grid: ${syncedTempo.map((k) => k.frame).join(",")}`);
+    for (let i = 1; i < syncedTempo.length; i++) assert.ok(syncedTempo[i]!.frame - syncedTempo[i - 1]!.frame <= 150, "maxGapS (5 s) still respected");
+    // PCM autocorrelation beat detector on a synthetic 120 BPM drum pulse (every 0.5 s at 8 kHz).
+    const sr = 8000;
+    const pulse = new Float32Array(sr * 6);
+    for (let beat = 0; beat < 12; beat++) {
+      const at = Math.round((0.1 + beat * 0.5) * sr);
+      for (let j = 0; j < 200 && at + j < pulse.length; j++) pulse[at + j] = Math.exp(-j / 40) * Math.sin(j * 0.4);
+    }
+    const detected = detectBeatGrid(pulse, sr);
+    assert.ok(Math.abs(detected.bpm - 120) <= 2, `detected BPM ${detected.bpm} (expected ~120)`);
   });
 
   console.log(`V3 episode/director smoke: PASS (${scenarios} scenarios)`);

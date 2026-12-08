@@ -12,7 +12,7 @@ import { applyParts, partOrders, partProblems } from "../src/lib/v3/costumes/Par
 import type { Episode } from "../src/lib/v3/episode/EpisodeTypes";
 import { infoboxFacts, parseInfobox, wikitextToPlain } from "../src/lib/v3/research/Infobox";
 import { articleExcerpt, articleSource, castCandidates, castExcerpt, copiesWikipedia, factPrompt, fetchInfoboxFacts, normalizeForMatch, readTopic, researchDepth, researchTopic, resolveTopic, sourceId, topicPhrase, topicPrompt, verifyFacts, webSkipReason, wikidataFacts, wikidataItemIds, wikidataSource, wikidataTime } from "../src/lib/v3/research/SourceResearch";
-import { cleanUrl, htmlToText, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSourceId } from "../src/lib/v3/research/WebResearch";
+import { cleanUrl, htmlToText, isPrimarySourceUrl, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSearchPrompt, webSourceId } from "../src/lib/v3/research/WebResearch";
 import { applyFactCheck, callsByName, changesPerson, confirmSupport, COPY_RUN_WORDS, copiedFromSources, correctionSupported, denseNarratorLines, dialogueSceneRatio, extractJson, FACT_CHECK_RETRY_MAX_TOKENS, MAX_LENGTH_DROPS, rewriteMaxTokens, knownNames, ScriptError, sceneShortfalls, unresolvedErrors, writerMaxTokens, writeScript } from "../src/lib/v3/script/ScriptEngine";
 import { ANTAGONIST_HUMOUR_RULE, bankFactLines, CONDENSE_RULE, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { closingSpeaker, closingText, ensureClosingLine, mainCharacter } from "../src/lib/v3/script/ClosingLine";
@@ -1491,6 +1491,11 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.equal(copiesWikipedia(article + " A footer line.", normalizeForMatch(article)), true, "a mirror of the article read is not another source");
     assert.equal(copiesWikipedia(article.replace(/article/g, "report"), normalizeForMatch(article)), false);
     assert.ok(reputableScore("https://www.history.navy.mil/x") > reputableScore("https://www.nationalww2museum.org/x") && reputableScore("https://www.nationalww2museum.org/x") > reputableScore("https://blog.example.com/x"));
+    assert.equal(isPrimarySourceUrl("https://avalon.law.yale.edu/15th_century/treaty.asp"), true);
+    assert.equal(isPrimarySourceUrl("https://www.history.navy.mil/research/archives/digitized-collections/guadalcanal.html"), true);
+    assert.equal(isPrimarySourceUrl("https://www.history.navy.mil/browse-by-topic/overview.html"), false);
+    assert.ok(reputableScore("https://avalon.law.yale.edu/15th_century/treaty.asp") > reputableScore("https://history.yale.edu/overview"), "primary-source archive outranks general summary in same tier");
+    assert.match(webSearchPrompt("Siege of Baghdad 1638"), /Prioritize digitized primary sources and contemporaneous records/);
     const t = htmlToText(`<title>A &#8211; B</title><body><p>First paragraph is long enough to be kept as page text here.</p><div>short</div><aside>Related articles you might enjoy reading next time around</aside><p>Second&nbsp;paragraph, also long enough to be kept as page text.</p></body>`, "https://www.example.org/x");
     assert.deepEqual(t, { title: "A – B", site: "example.org", text: "First paragraph is long enough to be kept as page text here.\nSecond paragraph, also long enough to be kept as page text." });
     const answer = readSearchAnswer({ output: [
@@ -1577,6 +1582,8 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     const check = factCheckPrompt("{}", "en", bank);
     assert.ok(check.includes("5. Source criticism") && check.includes("one late, partisan or legendary source"));
     assert.ok(check.includes("redactor's/compiler's added framing"), "fact check flags later redaction framing treated as event core");
+    assert.ok(check.includes("secondary retelling chosen over a contradicting primary record"), "fact check prioritizes primary records over secondary retellings");
+    assert.ok(prompt.includes("Primary over secondary:") && prompt.includes("several secondary summaries repeating one claim do not outweigh a primary record"), "writer prioritizes primary sources");
     assert.ok(prompt.includes("Redaction (how texts were compiled or edited over time)") && prompt.includes('"arketip"'), "writer gets redaction criticism and character archetype traits");
     assert.ok(check.indexOf("5. Source criticism") > check.indexOf("4. Numbers, dates and places") && check.indexOf("5. Source criticism") < check.indexOf("For each problem line decide"));
   });

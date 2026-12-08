@@ -39,6 +39,7 @@ import { buildGeoMap, type MapData, mapOnScreen, mapStageX, strengthValue, withC
 import { mapSpeakers } from "../maps/MapSpeakers";
 import { actionAt, besideAction, clearAtEveryStop, frameLineAction, fullStage, groundOf, recentAction, shortWindow } from "../maps/UnitFraming";
 import { toldKilled } from "../script/MapRules";
+import { type BeatGrid, sceneBeatGrid, snapFrameToBeat } from "../mix/BeatSync";
 import type { EpisodeTimeline, LineTiming } from "../timeline/Timeline";
 import { STAGE_SIZE } from "../render/Format";
 
@@ -113,6 +114,8 @@ export interface DirectorInput {
    * OPENING_CHANGE_S (openingBeats). Off by default, so a long video's plan is laid out exactly as before.
    */
   readonly short?: boolean;
+  /** Optional per-scene measured music beat grids (falls back to `sceneBeatGrid(scene)` from the scene's music mood). */
+  readonly musicBeats?: ReadonlyMap<number, BeatGrid>;
   /** What the maps' plan put right on the writer's map (MapBuilder's notes: a unit pulled out of the water), logged. */
   readonly log?: (s: string) => void;
 }
@@ -1616,6 +1619,7 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
       return backdrop === "scene" ? c : { ...c, backdrop };
     });
     lastStage = stagePlace !== undefined && tracks.size ? { place: stagePlace, sides: new Map([...tracks].map(([id, t]) => [id, { x: t.x, facing: t.facing }])) } : undefined;
+    const sceneBeat = input.musicBeats?.get(si) ?? sceneBeatGrid(scene);
     shots.push({
       id: scene.id,
       sceneId: scene.id,
@@ -1626,8 +1630,8 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
       props,
       camera: geo
         ? ((c) => (input.short ? mapPulse(c, duration, fps) : c))(mapShotCamera(fillTempo(mapGlides(normalizeCamera(camera), fps), shotEventFrames(performers, titleCards, []), duration, fps)))
-        : ((cam) => (input.short && !photo && si === episode.sahneler.length - 1 ? withOpeningBeats(cam, performers, inserts, duration, duration, fps, shotLead, Math.max(0, duration - f(CLOSING_TEMPO_S))) : cam))(((cam) => (input.short && !photo && start < f(OPENING_TEMPO_S) ? withOpeningBeats(cam, performers, inserts, duration, f(OPENING_TEMPO_S) - start, fps, shotLead) : cam))(
-            fillTempo(noShortShots(noOpeningFlash(normalizeCamera(camera), fps), duration, fps, keptCuts, inserts), shotEventFrames(performers, titleCards, []), duration, fps),
+        : ((cam) => (input.short && !photo && si === episode.sahneler.length - 1 ? withOpeningBeats(cam, performers, inserts, duration, duration, fps, shotLead, Math.max(0, duration - f(CLOSING_TEMPO_S)), sceneBeat) : cam))(((cam) => (input.short && !photo && start < f(OPENING_TEMPO_S) ? withOpeningBeats(cam, performers, inserts, duration, f(OPENING_TEMPO_S) - start, fps, shotLead, 0, sceneBeat) : cam))(
+            fillTempo(noShortShots(noOpeningFlash(normalizeCamera(camera), fps), duration, fps, keptCuts, inserts), shotEventFrames(performers, titleCards, []), duration, fps, 5, sceneBeat),
           )).map((k) => (vertical && k.zoom > VERTICAL_MAX_ZOOM ? { ...k, ...clampCam(VERTICAL_MAX_ZOOM, k.cx, k.cy) } : k)),
       shakes,
       titleCards,
@@ -1863,16 +1867,29 @@ export function mapPulse(camera: readonly V3CameraKey[], duration: number, fps: 
  * Tempo: no stretch longer than `maxGapS` without a visible beat. Long stretches (one long narration over a set)
  * get gentle 5% camera pushes at even spacing, so the picture keeps moving like a filmed shot.
  */
-export function fillTempo(camera: readonly V3CameraKey[], events: readonly number[], duration: number, fps: number, maxGapS = 5): V3CameraKey[] {
+export function fillTempo(camera: readonly V3CameraKey[], events: readonly number[], duration: number, fps: number, maxGapS = 5, musicBeat?: BeatGrid): V3CameraKey[] {
   const all = beats([...events, ...camera.map((k) => k.frame), duration], fps);
+  const maxGap = Math.round(maxGapS * fps);
+  const hold = Math.round(OPENING_HOLD_S * fps);
   const added: V3CameraKey[] = [];
   for (let i = 1; i < all.length; i++) {
-    const gap = all[i]! - all[i - 1]!;
-    const n = Math.ceil(gap / (maxGapS * fps)) - 1;
+    const startF = all[i - 1]!;
+    const endF = all[i]!;
+    const gap = endF - startF;
+    const n = Math.ceil(gap / maxGap) - 1;
+    let prev = startF;
     for (let k = 1; k <= n; k++) {
-      const frame = Math.round(all[i - 1]! + (gap * k) / (n + 1));
+      const ideal = Math.round(startF + (gap * k) / (n + 1));
+      const rem = n - k + 1;
+      const frame = musicBeat
+        ? snapFrameToBeat(ideal, fps, musicBeat, {
+            min: Math.max(prev + hold, endF - maxGap * rem),
+            max: Math.min(prev + maxGap, endF - hold * rem),
+          })
+        : ideal;
       const at = cameraAtFrame(camera, frame);
       added.push({ frame, zoom: Math.min(2.2, at.zoom * 1.05), cx: at.cx, cy: at.cy, ease: "smooth" });
+      prev = frame;
     }
   }
   return added.length ? normalizeCamera([...camera, ...added]) : [...camera];
@@ -2101,7 +2118,7 @@ export function openingTempoGaps(plan: Pick<V3RenderPlan, "fps" | "shots" | "wid
  * OPENING_TEMPO_S ends), no stretch between two changes is longer than OPENING_CHANGE_S. A beat goes OPENING_BEAT_S after
  * the last change, or halfway when that would leave the next shot shorter than OPENING_HOLD_S; never a shot under it.
  */
-export function openingBeats(changes: readonly number[], duration: number, horizon: number, fps: number, from = 0): number[] {
+export function openingBeats(changes: readonly number[], duration: number, horizon: number, fps: number, from = 0, musicBeat?: BeatGrid): number[] {
   const max = OPENING_CHANGE_S * fps, step = Math.round(OPENING_BEAT_S * fps), hold = Math.round(OPENING_HOLD_S * fps);
   const marks = [...new Set([...changes, duration])].sort((a, b) => a - b);
   const out: number[] = [];
@@ -2114,6 +2131,9 @@ export function openingBeats(changes: readonly number[], duration: number, horiz
       let beat = t + step;
       if (b - beat < hold) beat = Math.round((t + b) / 2);
       if (beat - t < hold || b - beat < hold) break;
+      if (musicBeat) {
+        beat = snapFrameToBeat(beat, fps, musicBeat, { min: Math.max(t + hold, from), max: Math.min(Math.round(t + max), b - hold) });
+      }
       out.push(beat);
       t = beat;
     }
@@ -2140,13 +2160,13 @@ function standsAt(p: Pick<V3Performer, "x" | "moves">, frame: number): number | 
  * wide, like an editor's insert — so the shot's own moves never pull it back in a rush. A beat with no visibly different
  * framing, or under a cutaway, is left out. Only keys are set: the renderer's camera stays a function of the frame alone.
  */
-export function withOpeningBeats(camera: readonly V3CameraKey[], performers: readonly V3Performer[], inserts: readonly Pick<V3Insert, "start" | "end">[], duration: number, horizon: number, fps: number, lead?: string, from = 0): V3CameraKey[] {
+export function withOpeningBeats(camera: readonly V3CameraKey[], performers: readonly V3Performer[], inserts: readonly Pick<V3Insert, "start" | "end">[], duration: number, horizon: number, fps: number, lead?: string, from = 0, musicBeat?: BeatGrid): V3CameraKey[] {
   const hold = Math.round(OPENING_HOLD_S * fps), step = Math.round(OPENING_BEAT_S * fps);
   const skipped = new Set<number>();
   let out = [...camera];
   for (let guard = 0; guard < 8; guard++) {
     const marks = pictureChangeFrames({ duration, camera: out, inserts });
-    const beat = openingBeats(marks, duration, horizon, fps, from).find((b) => !skipped.has(b));
+    const beat = openingBeats(marks, duration, horizon, fps, from, musicBeat).find((b) => !skipped.has(b));
     if (beat === undefined) break;
     skipped.add(beat);
     if (inserts.some((w) => beat >= w.start && beat <= w.end)) continue;

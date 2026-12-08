@@ -78,11 +78,10 @@ export function webSearchCostUsd(model: string, answer: WebSearchAnswer): number
   return searchUsd(model, searches, Math.max(0, answer.inputTokens - searches * WEB_SEARCH_CONTENT_TOKENS), answer.outputTokens);
 }
 
-/** Asks the search for the sources a historian would trust; the answer is read only for its links. */
+/** Asks the search for the sources a historian would trust (primary records ahead of secondary summaries); the answer is read only for its links. */
 export function webSearchPrompt(query: string): string {
   return `Search the web for reputable sources on this history topic: ${query}
-Prefer official military and naval history sites, museums, national archives and libraries, universities, encyclopedias
-and published histories. Do not use Wikipedia, social media, forums, video sites, shops or AI-written pages.
+Prioritize digitized primary sources and contemporaneous records (original treaties, letters, ship logs, dispatches, eyewitness accounts and chronicles held by museums, national archives and libraries, and universities) over secondary summaries; then official military and naval history sites, academic publications and encyclopedias. Do not use Wikipedia, social media, forums, video sites, shops or AI-written pages.
 List up to 8 sources you found, one per line as: title — URL. No other text.`;
 }
 
@@ -198,14 +197,29 @@ export function webRefusal(url: string): string | undefined {
   return undefined;
 }
 
-/** How much a host is trusted for history (official, museum, archive, university, encyclopedia first). */
+const PRIMARY_ARCHIVE_HOST = /^(?:avalon\.law\.yale\.edu|perseus\.tufts\.edu|sourcebooks\.fordham\.edu|founders\.archives\.gov|(?:[\w-]+\.)?archives\.gov|(?:[\w-]+\.)?nationalarchives\.gov\.uk|loc\.gov|www\.loc\.gov|eudocs\.lib\.byu\.edu)$/;
+const PRIMARY_PATH = /\/(?:primary-sources?|archives?|documents?|manuscripts?|treat(?:y|ies)|dispatches|eyewitness|letters|collections|sourcebooks?)(?:[/-]|$)/i;
+
+/** Whether a URL points at a known primary-source archive or digitized document collection (Araştırma brain, 8 Dec 2026). */
+export function isPrimarySourceUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    return PRIMARY_ARCHIVE_HOST.test(host) || PRIMARY_ARCHIVE_HOST.test(u.hostname) || PRIMARY_PATH.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** How much a host is trusted for history (official, museum, archive, university, encyclopedia first; primary-source collections rank ahead within their tier). */
 export function reputableScore(url: string): number {
   const host = hostOf(url);
-  if (/\.(?:gov|mil)(?:\.[a-z]{2})?$|\.gov\.[a-z]{2}$|\.mil\.[a-z]{2}$/.test(host)) return 3;
-  if (/\.(?:edu|ac\.[a-z]{2}|edu\.[a-z]{2})$/.test(host) || /britannica|encyclopedia/.test(host)) return 2;
+  const primaryBonus = isPrimarySourceUrl(url) ? 0.5 : 0;
+  if (/\.(?:gov|mil)(?:\.[a-z]{2})?$|\.gov\.[a-z]{2}$|\.mil\.[a-z]{2}$/.test(host)) return 3 + primaryBonus;
+  if (/\.(?:edu|ac\.[a-z]{2}|edu\.[a-z]{2})$/.test(host) || /britannica|encyclopedia/.test(host)) return 2 + primaryBonus;
   // A word in a host name is a weak sign: anyone can call a site a museum (12 Nov 2026 dry run).
-  if (/museum|archive|library|histor|navy|naval|military|war|ww2|wwii/.test(host)) return 1;
-  return 0;
+  if (/museum|archive|library|histor|navy|naval|military|war|ww2|wwii/.test(host)) return 1 + primaryBonus;
+  return primaryBonus;
 }
 
 /** A page's address without fragment and tracking parameters (the key for dedupe and cache). */

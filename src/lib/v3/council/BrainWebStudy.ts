@@ -280,6 +280,7 @@ export const STUDIO_ALREADY_HAS: readonly string[] = [
   "a title rule against clickbait and a 10-area quality gate for cover, title and description",
   "running gags and callbacks in the writer's rules",
   "local royalty-free music composition (ACE-Step) and a sound effect library",
+  "narrative sound design: mood-driven underscore, beat-synced visual cuts, era-specific ambience and action-driven Foley/SFX cues",
   "a short-shot rule (no shot under 1.5 s) and narrated actions acted on stage",
   "maps from OpenStreetMap, a map library and a period atlas, for any place in the world",
   "period uniforms and costumes: an atlas of each era's sides and ranks, and an archivist that writes any missing era once and keeps it",

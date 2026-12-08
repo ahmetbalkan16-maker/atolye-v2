@@ -590,6 +590,11 @@ met, who paid, what led to what):
  */
 const SOURCE_CRITICISM_RULE = `
 SOURCES — weigh where a fact comes from before you tell it as certain (source criticism):
+- Primary over secondary: when the bank holds a primary record from the event's own time (a treaty, dispatch, ship log,
+  letter, contemporary chronicle or eyewitness record) alongside a later secondary summary and they differ, follow the
+  primary record ("the ship's log records…", "the treaty text states…") and mention the secondary version at most as a
+  hedged aside; several secondary summaries repeating one claim do not outweigh a primary record. Read whether a source
+  is primary only from its "kunye" and facts — never guess or invent a document not in the bank.
 - Origin: an account written long after the event, by a partisan, a victor boasting or an enemy blaming, a legend or a
   chronicler repeating hearsay is a claim, not a record. Say whose it is ("the victors' chronicler wrote…", "according
   to a later Roman historian…") instead of telling it in the narrator's own voice.
@@ -928,7 +933,7 @@ Look hardest at the errors that matter most, in this order:
 2. Manoeuvres told the wrong way: advancing or falling back, which wing, what happened first.
 3. Anachronisms: objects, words, titles or places from another age.
 4. Numbers, dates and places: a figure inside the range the main ancient or modern sources give is "dogru" — never replace one source's figure with another's; only a figure no source gives is "yanlis".
-5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition, or a later redactor's/compiler's added framing treated as the event core) with no independent source behind it is "tartismali" — attribute it to its source or compiler in "yeni_metin" instead of dropping it. A claim the verified facts give plainly is not touched.
+5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition, or a later redactor's/compiler's added framing treated as the event core) with no independent source behind it, or a secondary retelling chosen over a contradicting primary record in the bank, is "tartismali" — follow the primary record where the bank gives one, or attribute the claim to its source or compiler in "yeni_metin" instead of dropping it. A claim the verified facts give plainly without conflict is not touched.
 For each problem line decide: "tartismali" (disputed / traditional account), "yanlis" (wrong) or "kaynaksiz" (plausible but its cited source does not support it or none is cited).
 - yanlis: give "yeni_metin", the corrected line in the same language, length and style; a joke stays a joke where it can. When history gives the words to another character, also give "karakter": that character's id from oyuncu_kadrosu (the line as they say it).
 - yanlis: also give "dayanak": the VERIFIED FACT or the sentence of THE OWNER'S ORDER the line contradicts, copied exactly. A correction without one is not applied — your memory of a date, place or detail is not proof (one moved a famous order to the wrong month). A date, place, number or detail nothing listed contradicts is "kaynaksiz" (say why in "gerekce"); a swapped person or deed (rule 1) stays "yanlis".
