@@ -32,6 +32,40 @@ export async function unloadOllama(log: (s: string) => void = () => {}, why = ""
   }
 }
 
+/** Free card memory in MiB, or undefined when nvidia-smi cannot be read. */
+export async function gpuFreeMb(): Promise<number | undefined> {
+  const smi = await runChecked("nvidia-smi", ["--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"]).catch(() => undefined);
+  const [used, total] = (smi?.stdout.trim().split(",") ?? []).map((v) => Number(v));
+  return Number.isFinite(used) && Number.isFinite(total) && total > 0 ? total - used : undefined;
+}
+
+/**
+ * Waits until `needMb` of the card is free, unloading Ollama's models again on every check (another process — AYAS
+ * chat, a brain cycle — may load one back while a side model loads: VoxCPM2 takes ~5 min to load and crashed with
+ * 0xC0000005 on 7 Dec 2026 while gemma4 refilled the card to 9.7 GB). Returns whether the room came; an unreadable
+ * card or a deadline only logs (the load is still tried, and a crash is then retried by the caller).
+ */
+export async function waitForFreeGpuMemory(
+  needMb: number,
+  log: (s: string) => void = () => {},
+  opts: { readonly maxWaitMs?: number; readonly stepMs?: number; readonly readFree?: () => Promise<number | undefined>; readonly unload?: () => Promise<void> } = {},
+): Promise<boolean> {
+  const readFree = opts.readFree ?? gpuFreeMb;
+  const unload = opts.unload ?? (() => unloadOllama(log, "ekran kartında yer açılıyor"));
+  const deadline = Date.now() + (opts.maxWaitMs ?? 5 * 60_000);
+  for (;;) {
+    const free = await readFree();
+    if (free === undefined || free >= needMb) return free !== undefined;
+    if (Date.now() > deadline) {
+      log(`ekran kartında ${needMb} MiB boş yer açılamadı (boş ${free} MiB) — yine de deneniyor`);
+      return false;
+    }
+    log(`ekran kartında ${needMb} MiB boş yer bekleniyor (boş ${free} MiB)`);
+    await unload();
+    await new Promise((r) => setTimeout(r, opts.stepMs ?? 5_000));
+  }
+}
+
 /** GPU temperature in °C, or undefined when it cannot be read (an unreadable sensor never blocks). */
 export async function gpuTemperature(): Promise<number | undefined> {
   try {

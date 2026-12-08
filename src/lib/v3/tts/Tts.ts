@@ -3,14 +3,14 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { decodeMono } from "../mix/AudioQuality";
 import type { V3Emotion } from "../render/RenderPlanTypes";
-import { GPU_PAUSE_C, GPU_START_C, unloadOllama, waitForCoolGpu } from "../util/Gpu";
+import { GPU_PAUSE_C, GPU_START_C, unloadOllama, waitForCoolGpu, waitForFreeGpuMemory } from "../util/Gpu";
 import { runChecked } from "../util/Proc";
 import { PythonLineServer } from "../util/PythonLineServer";
 import type { V3Paths } from "../V3Paths";
 import { normalizeEnglishForSpeech } from "./EnglishText";
 import { type Lexicon, normalizeForSpeech } from "./TurkishText";
 import { splitDirections } from "./StageDirections";
-import { chooseEngine, REFERENCE_TEXT, VOXCPM_MODEL_ID, voxcpmDescription, voxcpmLanguages, voxcpmText } from "./Voxcpm";
+import { chooseEngine, REFERENCE_TEXT, VOXCPM_FREE_MB, VOXCPM_MODEL_ID, voxcpmDescription, voxcpmLanguages, voxcpmLoadCrash, voxcpmText } from "./Voxcpm";
 
 export type TtsProviderId = "chatterbox" | "piper" | "kokoro" | "voxcpm";
 
@@ -192,6 +192,7 @@ class VoxcpmEngine implements TtsEngine {
   readonly id = "voxcpm" as const;
   readonly model = "voxcpm2-2.0.3";
   private server?: PythonLineServer;
+  private loadRetried = false;
 
   constructor(private readonly paths: V3Paths, private readonly log: (s: string) => void) {}
 
@@ -205,7 +206,10 @@ class VoxcpmEngine implements TtsEngine {
 
   private async request(body: Readonly<Record<string, unknown>>): Promise<Awaited<ReturnType<PythonLineServer["request"]>>> {
     if (!this.available()) throw new TtsError("V3_VOXCPM_UNAVAILABLE", "VoxCPM2 kurulu değil");
-    if (!this.server) await unloadOllama(this.log, "VoxCPM2 için RAM ve ekran kartı");
+    if (!this.server) {
+      await unloadOllama(this.log, "VoxCPM2 için RAM ve ekran kartı");
+      await waitForFreeGpuMemory(VOXCPM_FREE_MB, this.log);
+    }
     this.server ??= new PythonLineServer({
       python: this.python(),
       script: path.join(this.paths.repoRoot, "scripts", "v3", "voxcpm_server.py"),
@@ -220,8 +224,18 @@ class VoxcpmEngine implements TtsEngine {
     // Lines come back to back in short bursts (the comparison reached 75 °C waiting at 73; Rome 73 °C starting at 70):
     // start only below GPU_START_C (the server rests inside a line with the same pause/start pair).
     await waitForCoolGpu(this.log);
-    const r = await this.server.request({ ...body, max_temp: GPU_PAUSE_C, resume_below: GPU_START_C }).catch((e: Error) => {
-      throw new TtsError("V3_VOXCPM_UNAVAILABLE", e.message.slice(0, 200));
+    const send = () => this.server!.request({ ...body, max_temp: GPU_PAUSE_C, resume_below: GPU_START_C });
+    const r = await send().catch(async (e: Error) => {
+      // A process that died while loading (7 Dec 2026: 0xC0000005 while another process refilled the card) is started
+      // once more on a freed card; a second death turns VoxCPM off for the run as before.
+      if (this.loadRetried || !voxcpmLoadCrash(e.message)) throw new TtsError("V3_VOXCPM_UNAVAILABLE", e.message.slice(0, 200));
+      this.loadRetried = true;
+      this.log(`VoxCPM2 yüklenirken kapandı (${e.message.slice(0, 120)}) — ekran kartı boşaltılıp bir kez daha başlatılıyor`);
+      await unloadOllama(this.log, "VoxCPM2 yeniden yükleniyor");
+      await waitForFreeGpuMemory(VOXCPM_FREE_MB, this.log);
+      return send().catch((e2: Error) => {
+        throw new TtsError("V3_VOXCPM_UNAVAILABLE", e2.message.slice(0, 200));
+      });
     });
     if (Number(r.cooled_seconds) > 0) this.log(`  VoxCPM2 satır içinde ${Number(r.cooled_seconds)} sn kartın soğumasını bekledi (${GPU_PAUSE_C} °C)`);
     return r;

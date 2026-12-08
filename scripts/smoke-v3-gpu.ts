@@ -13,7 +13,8 @@ import { OllamaThermalHardStopError } from "../src/lib/ai/providers/OllamaTherma
 import { resolveOllamaConfig } from "../src/lib/ai/OllamaConfig";
 import { readAyasGpuThermal } from "../src/lib/ayas/machine/AyasGpuThermalAdmission";
 import { A2000_GPU_HARD_STOP_C } from "../src/lib/brain/probe/GpuThermalPolicy";
-import { coolGpuProvider, GPU_CALL_START_C, GPU_LIMIT_C, V3_OLLAMA_THERMAL } from "../src/lib/v3/util/Gpu";
+import { VOXCPM_FREE_MB, voxcpmLoadCrash } from "../src/lib/v3/tts/Voxcpm";
+import { coolGpuProvider, GPU_CALL_START_C, GPU_LIMIT_C, V3_OLLAMA_THERMAL, waitForFreeGpuMemory } from "../src/lib/v3/util/Gpu";
 
 let scenarios = 0;
 async function scenario(name: string, fn: () => void | Promise<void>) {
@@ -86,6 +87,22 @@ async function main() {
       }
     }
     assert.ok(built >= 6, `expected the V3 Ollama call sites, found ${built}`);
+  });
+
+  await scenario("VoxCPM2 waits for room on the card, unloading Ollama again on every check (7 Dec 2026 crash)", async () => {
+    const free = [2500, 2600, 7000];
+    let unloads = 0;
+    const lines: string[] = [];
+    const got = await waitForFreeGpuMemory(VOXCPM_FREE_MB, (s) => lines.push(s), { stepMs: 1, readFree: async () => free.shift(), unload: async () => void unloads++ });
+    assert.equal(got, true, "room came on the third check");
+    assert.equal(unloads, 2, "Ollama unloaded again while the card stayed full (another process reloads it)");
+    assert.ok(lines.every((l) => l.includes("MiB")), "the wait is logged in Turkish with the numbers");
+    assert.equal(await waitForFreeGpuMemory(VOXCPM_FREE_MB, () => {}, { readFree: async () => undefined, unload: async () => assert.fail("no unload without a reading") }), false, "an unreadable card never blocks");
+    const late = await waitForFreeGpuMemory(VOXCPM_FREE_MB, () => {}, { maxWaitMs: 0, stepMs: 1, readFree: async () => 1000, unload: async () => {} });
+    assert.equal(late, false, "a deadline gives up and lets the load be tried");
+    assert.equal(voxcpmLoadCrash("V3_PYTHON_EXIT: VoxCPM2 süreci kapandı (3221225477): voxcpm_model_path"), true);
+    assert.equal(voxcpmLoadCrash("istek 900 sn içinde bitmedi"), false, "a time-out is not a load crash");
+    assert.ok(VOXCPM_FREE_MB >= 5300, "room for the measured 5.3 GB load");
   });
 
   console.log(`PASS (${scenarios} scenarios)`);

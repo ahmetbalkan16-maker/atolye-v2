@@ -1,3 +1,12 @@
+## 8 Aralık 2026 — VoxCPM2 çökmesi çözüldü, savaş dışı Short açılışı, Short diyalog oranı; çocuk kanalı kararı (dalda, CANLIYA ALINMADI)
+
+- 3cd37485: savaş dışı Short'larda ilk 12 sn harita yok, ilk karede bilinen ad + sayı (yazar kuralı + QC satırları "İlk 12 sn harita", "İlk kare ad ve sayı"); savaş Short'larının harita açılışı değişmedi (owner: "savaş dışında uygula").
+- 8cffb1d7: Short'ta tek karakter repliği sahneyi diyaloglu sayar (dialogueSceneRatio short → 1); 7 Aralık'taki "QC ilk olayı yanlış ölçüyor" vakası yanlıştı, düzeltildi (el-20261207T132713-tj4n).
+- VoxCPM2 0xC0000005: yükleme ~5 dk ve ~5,3 GB; boş kartta tek başına sorunsuz (8 Ara deneme: yüklendi, 3,2 sn ses 4,9 sn'de). Çökme, yüklenirken başka süreçlerin (elle başlatılan iki paralel üretim + o sırada çalışan beyin döngüleri, gemma4) kartı 9,7 GB'a doldurmasıydı. Çözüm: Gpu.waitForFreeGpuMemory (her kontrolde Ollama'yı yeniden indirir), Voxcpm.VOXCPM_FREE_MB 6000, Tts VoxCPM yüklenirken kapanırsa kartı boşaltıp bir kez daha başlatır (voxcpmLoadCrash). Smoke gpu 6, tts 15.
+- Buzdolabı Short'u: dün elle başlatılan iki üretim süreci kapatıldı; final.mp4 (yüklenen U6bH7X-G7oY) değişmedi; OpenAI toplam $0.546 (sınır $0.86).
+- KARAR (owner 8 Ara): okul öncesi, İngilizce, yeni çocuk kanalı açılacak (owner kanalı kendisi açar). Gerekenler: kanal başına YouTube izni/klasörü + siparişte kanal alanı, madeForKids=true, kanal başına takvim ve niş, çocuk içerik profili (yasak konular, basit dil, yavaş anlatım, çocuk sesleri), tek GPU kuyruğu (iki kanal sırayla). Owner'ın karakter görseli (resimli çocuk, sırt çantası) için hareket yöntemi owner kararı bekliyor (2.5D katmanlı kukla önerildi).
+- BEKLEYEN: toplu canlıya alma owner isteyince (64fae8c6 … 8cffb1d7 + bu commit); NicheReportPanel değişti → önce ayas-ui-audit.
+
 ## 7 Aralık 2026 (2) — Buzdolabı Short'u teslim (Salı 14:00), anlatıcı sesi düzeltildi; kanal kararları: takvim, kapanış, niş takvimi; kapak kaldırıldı (dalda, CANLIYA ALINMADI)
 
 - Short 20261207T091906 (icatlar, mizahi, 68 sn): elle senaryo/kostüm düzeltmeleri, görsel elle seçim, kapanış kartı "YES OR NO?"; açıklamadaki Einstein–Freon yanlışı düzeltildi; OpenAI $0.477 (sınır $0.86). İlk yükleme anlatıcı kısık diye owner tarafından silindi; yeniden miks (fon 10 dB, ses 6 dB: 5.6 → 15.1 LU) → https://youtu.be/U6bH7X-G7oY, 8 Ara Salı 14:00 TR planlı. Vakalar: açıklama yanlışı, küçük bilgi kartı, QC yanlış ölçüm, sesin gömülmesi.

@@ -9,6 +9,18 @@ import type { TtsLanguage, TtsProviderId, VoiceProfile } from "./Tts";
  */
 export const VOXCPM_MODEL_ID = "openbmb/VoxCPM2";
 
+/** Card room VoxCPM2 needs to load: measured 8 Dec 2026 at 0.55 → 5.84 GB used, so 6 GB free with a margin. */
+export const VOXCPM_FREE_MB = 6000;
+
+/**
+ * Whether a failed request means the process died before it was ready (a native crash while loading — 0xC0000005
+ * when another process filled the card on 7 Dec 2026), which is worth one more start on a freed card. A line the
+ * loaded model refused, or a time-out, is not.
+ */
+export function voxcpmLoadCrash(message: string): boolean {
+  return /V3_PYTHON_EXIT/.test(message);
+}
+
 /** How the line is played, as VoxCPM's parenthesised style instruction (empty for a neutral line). */
 const STYLE: Readonly<Record<V3Emotion, string>> = {
   notr: "",
