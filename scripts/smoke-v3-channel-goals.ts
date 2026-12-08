@@ -587,6 +587,18 @@ async function main() {
     assert.deepEqual(subscribeTexts({ ...goals, abonelik: undefined }, "en", "Who?"), {});
   });
 
+  await scenario("kanal.ts loads the brains' and YouTube modules only for the commands that need them", () => {
+    // 8 Dec 2026: `hedefler`, `ornek` and `rapor` start without ExperienceMemory, DevBrain, SelfImprovement, ProductionOrders
+    // and the upload code (which ChannelLearning, ChannelAnalystRun and YoutubeAnalytics pull in).
+    const cli = readFileSync(path.join(process.cwd(), "scripts", "v3", "kanal.ts"), "utf8");
+    for (const lazy of ["ChannelAnalyst", "ChannelAnalystRun", "ChannelLearning", "YoutubeAnalytics", "YoutubeAuth"]) {
+      assert.doesNotMatch(cli, new RegExp(`^import [^\\n]*publish/${lazy}"`, "m"), `${lazy} is not a static import`);
+      assert.match(cli, new RegExp(`await import\\("\\.\\./\\.\\./src/lib/v3/publish/${lazy}"\\)`), `${lazy} is imported where the command runs`);
+    }
+    const head = cli.slice(0, cli.indexOf("async function main"));
+    assert.doesNotMatch(head, /council\/|orders\//, "no brain or order module in the static imports");
+  });
+
   console.log(`PASS (${scenarios} scenarios)`);
 }
 
