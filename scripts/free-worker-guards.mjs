@@ -14,6 +14,19 @@ export const AGY_ALLOWED = ["src/lib/v3/", "scripts/v3/", "scripts/smoke-v3-", "
 /** Inside the allowed folders these stay out: publishing and accounts, the brains, the order queue. */
 export const AGY_DENIED = ["/publish/", "/council/", "/orders/", "/youtube/", "/auth/", "/secrets/"];
 
+/**
+ * The sparse-checkout patterns of the Antigravity worktree (scripts/v3/yan-beyin-ajan.mjs): the allow-list's folders,
+ * the smoke prefix and the repo's own AGENTS.md/tsconfig.json, then one negated non-cone pattern per denied folder under
+ * each allowed folder (`!src/lib/v3/council/`). Non-cone patterns are gitignore-style and a later `!` line excludes,
+ * so a denied folder stays out of the working tree even though its parent root is included (proven with a real
+ * `git sparse-checkout set --no-cone` on a temp worktree). Pure: no I/O, testable without an engine or a process.
+ */
+export function agySparsePatterns() {
+  const roots = AGY_ALLOWED.filter((p) => p.endsWith("/"));
+  const denied = roots.flatMap((root) => AGY_DENIED.map((d) => `!${root}${d.slice(1)}`));
+  return [...AGY_ALLOWED.map((p) => (p.endsWith("/") ? p : `${p}*`)), ...denied, "AGENTS.md", "tsconfig.json"];
+}
+
 // OpenCode 2.4.4 reads this `permission` object form (proven 3 Dec 2026: a denied `git push` came back "Permission denied:
 // shell" and the run went on). It is handed over through OPENCODE_CONFIG to a private (--standalone) server: an
 // opencode.jsonc inside the worktree made the shared background service hang every run without a word.

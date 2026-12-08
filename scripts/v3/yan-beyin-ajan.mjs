@@ -18,7 +18,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { agyBriefRefusal, AGY_ALLOWED, PERMISSIONS } from "../free-worker-guards.mjs";
+import { agyBriefRefusal, agySparsePatterns, PERMISSIONS } from "../free-worker-guards.mjs";
 
 const TASK_FILE = ".yan-beyin-gorev.md";
 const FREE_PROMPT = "Read the attached file completely and carry out the task. Work only in this directory.";
@@ -116,18 +116,13 @@ async function runFree() {
   throw new Fail(3, `ücretsiz model kullanım sınırı doldu (free usage limit reached): ${FREE_MODELS.join(", ")}`);
 }
 
-/** The sparse-checkout patterns of the Antigravity allow-list (its folder entries, plus the smoke prefix and the repo root files). */
-function agyPatterns() {
-  return [...AGY_ALLOWED.map((p) => (p.endsWith("/") ? p : `${p}*`)), "AGENTS.md", "tsconfig.json"];
-}
-
 async function runAgy(task) {
   const refusal = agyBriefRefusal(task);
   if (refusal) throw new Fail(4, `Antigravity işi reddedildi: ${refusal}`);
   if (!fs.existsSync(AGY_EXE)) throw new Fail(1, `agy bulunamadı: ${AGY_EXE}`);
   let sparse = false;
   try {
-    const set = await run("git", ["sparse-checkout", "set", "--no-cone", ...agyPatterns()], { env: process.env, timeoutMs: GIT_TIMEOUT_MS });
+    const set = await run("git", ["sparse-checkout", "set", "--no-cone", ...agySparsePatterns()], { env: process.env, timeoutMs: GIT_TIMEOUT_MS });
     if (set.code !== 0) throw new Fail(1, `git sparse-checkout set başarısız: ${(set.stderr || set.stdout).trim().slice(-400)}`);
     sparse = true;
     const r = await run(AGY_EXE, ["-p", AGY_PROMPT, "--output-format", "json"], { env: { ...process.env, TEMP: TEMP_DIR, TMP: TEMP_DIR }, timeoutMs: AGY_TIMEOUT_MS });

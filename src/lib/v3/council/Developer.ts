@@ -80,6 +80,13 @@ export function claudeAgent(env: Readonly<Record<string, string | undefined>> = 
 const SIDE_LABEL: Readonly<Record<SideBrain, string>> = { ucretsiz: "ücretsiz model", antigravity: "Antigravity", claude: "Claude" };
 
 /**
+ * A side engine's exit codes for "it could not run at all" (the adapter: 1 tool missing or a timeout, 2 bad usage, 4 the
+ * brief refused for privacy), never a verdict on the job. Such an engine is skipped and the next one takes the same task
+ * (owner, 8 Dec 2026); Claude, the last engine, keeps its old behaviour and a real error stops the build.
+ */
+const SIDE_SKIP_CODES: ReadonlySet<number> = new Set([1, 2, 4]);
+
+/**
  * The command an engine runs: a test's override, else Claude Code, else the side-brain adapter read from the job's own
  * worktree (so the build uses the script of its base, not the live checkout's).
  */
@@ -323,6 +330,12 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
         if (!until) throw new Error("yan beyin zinciri boş ama sıfırlanma zamanı yok");
         return await hold(until, SIDE_LIMIT_PROBLEM);
       }
+      const yanSorunlar: string[] = [];
+      const resetTree = async () => {
+        // The next engine must start from the task, not from the failed one's half-finished worktree.
+        await git(dir, ["reset", "--hard", "HEAD"]);
+        await git(dir, ["clean", "-fd", "-e", "node_modules", "-e", "remotion-v3/node_modules"]);
+      };
       for (const engine of available) {
         const agent = sideAgentCommand(engine, d, dir, kapsam);
         workline(SIDE_LABEL[engine]);
@@ -331,20 +344,30 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
         const output = `${run.stdout}\n${run.stderr}`;
         const limit = run.code !== 0 ? (engine === "claude" ? usageLimitUntil(output) : sideLimitUntil(engine, output)) : undefined;
         if (!limit) {
-          if (run.code !== 0) return await fail([`ajan çıkış kodu ${run.code}: ${(run.stderr || run.stdout).trim().slice(-300)}`]);
+          if (run.code !== 0) {
+            const why = (run.stderr || run.stdout).trim().slice(-300);
+            // An engine that cannot run is no verdict on the job: the next engine of the chain gets the same task.
+            if (engine !== "claude" && SIDE_SKIP_CODES.has(run.code)) {
+              d.log(`  geliştirici: "${p.baslik}" — ${SIDE_LABEL[engine]} çalışamadı (çıkış kodu ${run.code}: ${why}); sıradaki motor devralıyor`);
+              yanSorunlar.push(`${SIDE_LABEL[engine]} çalışamadı (çıkış kodu ${run.code}): ${why}`);
+              await resetTree();
+              continue;
+            }
+            return await fail([...yanSorunlar, `ajan çıkış kodu ${run.code}: ${why}`]);
+          }
           motor = engine;
           break;
         }
         await markSideWaiting(d.workRoot, engine, limit);
         d.log(`  geliştirici: "${p.baslik}" — ${SIDE_LABEL[engine]} kullanım sınırında; ${limit.slice(0, 16)} sonrasına kadar beklemede, sıradaki motor devralıyor`);
-        // The next engine must start from the task, not from the failed one's half-finished worktree.
-        await git(dir, ["reset", "--hard", "HEAD"]);
-        await git(dir, ["clean", "-fd", "-e", "node_modules", "-e", "remotion-v3/node_modules"]);
+        yanSorunlar.push(`${SIDE_LABEL[engine]} kullanım sınırında: ${limit.slice(0, 16)} sonrasına kadar beklemede`);
+        await resetTree();
       }
       if (!motor) {
         const until = earliestReset(chain, await readSideState(d.workRoot));
-        if (!until) throw new Error("bütün yan beyinler sınırda ama sıfırlanma zamanı okunamadı");
-        return await hold(until, SIDE_LIMIT_PROBLEM);
+        if (until) return await hold(until, SIDE_LIMIT_PROBLEM);
+        // No reset is ahead: every engine was skipped or waiting, and their own reasons are the verdict.
+        return await fail(yanSorunlar.length ? yanSorunlar : ["hiçbir yan beyin motoru çalışmadı"]);
       }
     } else {
       const agent = d.agent ?? claudeAgent(process.env, kapsam);

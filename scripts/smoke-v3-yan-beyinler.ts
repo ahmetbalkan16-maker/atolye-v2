@@ -77,6 +77,11 @@ const limitedFree = fakeEngine(`console.error("Free usage limit reached");proces
 const limitedAgy = fakeEngine(`console.error("quota exceeded, 429");process.exit(3)`);
 const limitedClaude = fakeEngine(`console.error("You've hit your session limit · resets 9:40pm (Europe/Istanbul)");process.exit(1)`);
 const okAgy = fakeEngine(`require("fs").writeFileSync("src/lib/v3/yan-beyin.ts","export const x = 1;\\n");console.log("antigravity yazdı")`);
+/** The free engine writes half a file, then refuses the brief for privacy (the adapter's exit code 4). */
+const refusedFree = fakeEngine(`require("fs").writeFileSync("src/lib/v3/yarim.ts","export const y = 1;\\n");console.error("Antigravity işi reddedildi: the brief mentions a token");process.exit(4)`);
+const brokenFree = fakeEngine(`console.error("opencode bulunamadı: yok");process.exit(1)`);
+const brokenAgy = fakeEngine(`console.error("agy bulunamadı: yok");process.exit(1)`);
+const brokenClaude = fakeEngine(`console.error("claude gerçek bir hatayla durdu");process.exit(1)`);
 
 /** develop() reads the chain from process.env; the scenarios need the default chain (all three). */
 async function withDefaultChain<T>(fn: () => Promise<T>): Promise<T> {
@@ -198,6 +203,59 @@ async function main() {
     const state = await readSideState(work);
     assert.ok(state.ucretsiz?.bekle && state.antigravity?.bekle && state.claude?.bekle, "all three waits are kept");
     assert.equal(nextJob([done], Date.parse(done.is!.bekle!) + 1)?.id, job.id, "it is first again after the earliest reset");
+    assert.equal(existsSync(path.join(base, "gelistirme", job.id)), false, "the worktree is gone");
+  });
+
+  await scenario("J an engine that cannot run is skipped and the next one builds from a clean tree", async () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), "v3-yan-beyin-skip-"));
+    const repo = await tempRepo(base);
+    const work = path.join(base, "runtime");
+    const job = await approvedJob(work);
+    const logs: string[] = [];
+    const deps: DeveloperDeps = {
+      repoRoot: repo,
+      workRoot: work,
+      worktreeRoot: path.join(base, "gelistirme"),
+      checks: [[process.execPath, "-e", "0"]],
+      sideAgents: { ucretsiz: refusedFree, antigravity: okAgy, claude: fakeEngine(`console.log("claude çağrılmamalı");process.exit(9)`) },
+      log: (s) => logs.push(s),
+    };
+    const done = await withDefaultChain(() => develop(job, deps));
+    assert.equal(done.durum, "hazir", JSON.stringify(done.is));
+    assert.equal(done.is?.motor, "antigravity");
+    assert.equal(done.is?.deneme, 1, "a skipped engine does not count as a real try");
+    assert.deepEqual(done.is?.dosyalar, ["src/lib/v3/yan-beyin.ts"], "the skipped engine's half-written file was reset away");
+    assert.ok(logs.some((l) => l.includes("ücretsiz model") && l.includes("çalışamadı")), "the log names the skipped engine and why");
+    const state = await readSideState(work);
+    assert.equal(state.ucretsiz, undefined, "a skipped engine is not marked waiting");
+    assert.equal(state.antigravity, undefined, "the engine that worked is not marked waiting");
+    const record = path.join(work, "_kutuphane", "gelisim", "isler", job.id);
+    assert.ok(existsSync(path.join(record, "ajan-1-ucretsiz.log")), "the skipped engine's transcript is kept");
+    assert.equal(existsSync(path.join(base, "gelistirme", job.id)), false, "the worktree is gone");
+  });
+
+  await scenario("K when every engine exits with a real error the job fails with all reasons", async () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), "v3-yan-beyin-fail-"));
+    const repo = await tempRepo(base);
+    const work = path.join(base, "runtime");
+    const job = await approvedJob(work);
+    const deps: DeveloperDeps = {
+      repoRoot: repo,
+      workRoot: work,
+      worktreeRoot: path.join(base, "gelistirme"),
+      checks: [[process.execPath, "-e", "0"]],
+      sideAgents: { ucretsiz: brokenFree, antigravity: brokenAgy, claude: brokenClaude },
+      log: () => {},
+    };
+    const done = await withDefaultChain(() => develop(job, deps));
+    assert.equal(done.durum, "yapilamadi", JSON.stringify(done.is));
+    assert.equal(done.is?.bekle, undefined, "nothing is waiting for a reset");
+    const sorunlar = done.is?.sorunlar ?? [];
+    assert.ok(sorunlar.some((s) => s.includes("ücretsiz model") && s.includes("çıkış kodu 1")), JSON.stringify(sorunlar));
+    assert.ok(sorunlar.some((s) => s.includes("Antigravity") && s.includes("çıkış kodu 1")), JSON.stringify(sorunlar));
+    assert.ok(sorunlar.some((s) => s.startsWith("ajan çıkış kodu 1")), "Claude's own error keeps its line");
+    assert.equal(sorunlar.length, 3, "every engine's reason is kept");
+    assert.deepEqual(await readSideState(work), {}, "no engine is marked waiting");
     assert.equal(existsSync(path.join(base, "gelistirme", job.id)), false, "the worktree is gone");
   });
 

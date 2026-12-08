@@ -4,7 +4,7 @@
  * Run: npx tsx scripts/smoke-free-worker-guards.ts
  */
 import assert from "node:assert/strict";
-import { agyBriefRefusal, agyPathRefusal, opencodeOut } from "./free-worker-guards.mjs";
+import { agyBriefRefusal, agyPathRefusal, agySparsePatterns, opencodeOut, AGY_ALLOWED, AGY_DENIED } from "./free-worker-guards.mjs";
 
 let scenarios = 0;
 function scenario(name: string, fn: () => void) {
@@ -46,6 +46,23 @@ scenario("a brief that names a secret, account or AYAS internals is refused", ()
     assert.ok(agyBriefRefusal(b), b);
   }
   assert.equal(agyBriefRefusal("Add a unit scenario for waitForFreeGpuMemory in smoke-v3-gpu.ts"), undefined);
+});
+
+scenario("the Antigravity sparse checkout includes the allow-list and negates every denied folder", () => {
+  const patterns = agySparsePatterns();
+  assert.ok(patterns.includes("src/lib/v3/"), "an allow-list folder is included");
+  assert.ok(patterns.includes("scripts/smoke-v3-*"), "the smoke prefix stays a glob");
+  assert.ok(patterns.includes("AGENTS.md") && patterns.includes("tsconfig.json"), "the repo root files are included");
+  for (const root of AGY_ALLOWED.filter((p) => p.endsWith("/"))) {
+    for (const denied of AGY_DENIED) {
+      const expected = `!${root}${denied.slice(1)}`;
+      assert.ok(patterns.includes(expected), `${expected} is missing`);
+    }
+  }
+  for (const name of ["council", "publish", "orders", "youtube", "auth", "secrets"]) {
+    assert.ok(patterns.includes(`!src/lib/v3/${name}/`), `${name} must be excluded under the V3 library`);
+  }
+  assert.equal(patterns.some((p) => p.startsWith("!") && !AGY_DENIED.some((d) => p.includes(d))), false, "every negation comes from the deny-list");
 });
 
 scenario("OpenCode counts as out unless it answered pong", () => {
