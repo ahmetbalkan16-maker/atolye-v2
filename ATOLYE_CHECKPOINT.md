@@ -1,3 +1,9 @@
+## 8 Aralık 2026 (2) — Çocuk kanalı (Wobbly Hats / Pip) ilk üç video; Antigravity ikinci ücretsiz işçi (dalda, CANLIYA ALINMADI)
+
+- Kanal Wobbly Hats, karakter Pip (+ Shelly kaplumbağa, Finn köpek balığı), Flow ile üretim (yarı otomatik): video 1 renkler, video 2 sahilde köpek balığı, video 3 şekiller şarkısı. Klipler `D:\ÜRETİM\Atolye\v3-runtime\cocuk-kanali\`; birleştirme/ses/müzik elle (ffmpeg + MusicComposer ritim parçası). Kod tarafı (kanal başına YouTube izni, madeForKids, çocuk içerik profili) henüz yok, owner onayı bekliyor. Flow: `@Karakter` ile çağrı, Veo 3.1 Lite 10 kredi / Omni 24 kredi (Plus).
+- Antigravity CLI (agy 1.5.26) `D:\URETIM\private\agy\bin\` altına kuruldu; `scripts/free-worker.mjs --engine agy|auto --public --paths ...` + `scripts/free-worker-guards.mjs` (izinli klasörler, gizli kelime taraması, seyrek checkout); smoke-free-worker-guards 6 senaryo. Google şartları gereği yalnız zararsız işler.
+- VoxCPM2: bkz. 25fbe704 girişi.
+
 ## 8 Aralık 2026 — VoxCPM2 çökmesi çözüldü, savaş dışı Short açılışı, Short diyalog oranı; çocuk kanalı kararı (dalda, CANLIYA ALINMADI)
 
 - 3cd37485: savaş dışı Short'larda ilk 12 sn harita yok, ilk karede bilinen ad + sayı (yazar kuralı + QC satırları "İlk 12 sn harita", "İlk kare ad ve sayı"); savaş Short'larının harita açılışı değişmedi (owner: "savaş dışında uygula").

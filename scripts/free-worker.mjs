@@ -6,6 +6,8 @@
  *
  *   node scripts/free-worker.mjs run --name <slug> --brief <brief.md> [--model <id>] [--base <ref>] [--minutes 60]
  *   node scripts/free-worker.mjs clean --name <slug>
+ *   node scripts/free-worker.mjs run --name <slug> --brief <brief.md> --engine auto|agy --public --paths a.ts,b.ts
+ *     (Antigravity CLI as the second engine: only allow-listed, harmless paths — see free-worker-guards.mjs)
  *
  * Guards:
  * - only models whose provider keeps no data and does not train on it (OpenCode Console docs, read 3 Dec 2026);
@@ -18,6 +20,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { agyBriefRefusal, agyPathRefusal, opencodeOut } from "./free-worker-guards.mjs";
 
 const ZERO_RETENTION_MODELS = ["opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"];
 const DEFAULT_MODEL = ZERO_RETENTION_MODELS[0];
@@ -27,10 +30,8 @@ const LOG_DIR = "D:\\ÜRETİM\\private\\free-worker";
 const TEMP_DIR = "D:\\ÜRETİM\\private\\temp";
 const OPENCODE_EXE = path.join(process.env.APPDATA ?? "", "npm", "node_modules", "@opencode", "cli", "bin", "opencode.exe");
 const STALL_MINUTES = 20;
-if (!fs.existsSync(OPENCODE_EXE)) {
-  console.error(`FREE_WORKER: opencode not found at ${OPENCODE_EXE}`);
-  process.exit(1);
-}
+const AGY_EXE = "D:/URETIM/private/agy/bin/agy.exe";
+const OPENCODE_PRESENT = fs.existsSync(OPENCODE_EXE);
 
 // OpenCode 2.4.4 reads this `permission` object form (proven 3 Dec 2026: a denied `git push` came back "Permission denied:
 // shell" and the run went on). It is handed over through OPENCODE_CONFIG to a private (--standalone) server: an
@@ -89,6 +90,7 @@ function clean(slug) {
 }
 
 async function run(slug) {
+  if (!OPENCODE_PRESENT) fail(`opencode not found at ${OPENCODE_EXE}`);
   const model = arg("--model", DEFAULT_MODEL);
   if (!ZERO_RETENTION_MODELS.includes(model)) fail(`model ${model} is not on the zero-retention list (${ZERO_RETENTION_MODELS.join(", ")})`);
   const briefFile = arg("--brief");
@@ -144,9 +146,89 @@ async function run(slug) {
   console.log(`exit ${code}\ncommits:\n${commits || "(none)"}\nuncommitted:\n${dirty || "(none)"}\nreview: git -C "${wt}" diff ${base}`);
 }
 
+/** One-line check that OpenCode's free models still answer (its limit is account-wide, 3 Dec 2026). */
+function opencodeAlive() {
+  if (!OPENCODE_PRESENT) return false;
+  const r = spawnSync(OPENCODE_EXE, ["run", "--standalone", "-m", ZERO_RETENTION_MODELS[1], "Reply with exactly: pong"], { encoding: "utf8", timeout: 120_000, env: { ...process.env, TEMP: TEMP_DIR, TMP: TEMP_DIR } });
+  return !opencodeOut(`${r.stdout ?? ""}${r.stderr ?? ""}`);
+}
+
+/**
+ * Antigravity CLI worker (Google; its terms let Google use prompts and code and staff read them, so only the
+ * allow-listed folders are checked out: a sparse worktree holds nothing else, and the brief is scanned too).
+ */
+async function runAgy(slug) {
+  if (!fs.existsSync(AGY_EXE)) fail(`agy not found at ${AGY_EXE}`);
+  if (!process.argv.includes("--public")) fail("the agy engine needs --public: it confirms the brief and paths are harmless to show Google");
+  const paths = (arg("--paths", "") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const pathProblem = agyPathRefusal(paths);
+  if (pathProblem) fail(pathProblem);
+  const briefFile = arg("--brief");
+  if (!briefFile || !fs.existsSync(briefFile)) fail("--brief <file> is required");
+  const brief = fs.readFileSync(briefFile, "utf8");
+  const briefProblem = agyBriefRefusal(brief);
+  if (briefProblem) fail(briefProblem);
+  const base = arg("--base", "HEAD");
+  const minutes = Math.min(Math.max(Number(arg("--minutes", "30")) || 30, 5), 120);
+  const wt = path.join(DEV_ROOT, `free-${slug}`);
+  if (fs.existsSync(wt)) fail(`${wt} already exists; review it or run clean first`);
+
+  const baseSha = git(["rev-parse", base], process.cwd());
+  git(["worktree", "add", "--no-checkout", "-b", `free/${slug}`, wt, baseSha], process.cwd());
+  git(["sparse-checkout", "set", "--no-cone", ...paths, "AGENTS.md", "tsconfig.json"], wt);
+  git(["checkout"], wt);
+  powershell(`New-Item -ItemType Junction -Path '${junctions(wt)[0]}' -Target '${path.join(CANONICAL, "node_modules")}' | Out-Null`);
+  fs.mkdirSync(LOG_DIR, { recursive: true });
+  const logFile = path.join(LOG_DIR, `${slug}.log`);
+  const briefName = ".free-brief.md";
+  fs.writeFileSync(path.join(wt, briefName), `${RULES}
+- Only these paths exist in your checkout: ${paths.join(", ")}. Do not look for others.
+- Do not run git commands; the wrapper commits your work.
+
+--- BRIEF ---
+${brief}`);
+  console.log(`free worker ${slug}: Antigravity (agy), ${wt}, up to ${minutes} min, log ${logFile}`);
+  const child = spawn(AGY_EXE, ["-p", `Read ${briefName} completely and carry out the task it describes. Work only in this directory.`, "--output-format", "json"], {
+    cwd: wt,
+    shell: false,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, TEMP: TEMP_DIR, TMP: TEMP_DIR, NPM_CONFIG_CACHE: "D:/ÜRETİM/private/npm-cache" },
+  });
+  const log = fs.createWriteStream(logFile);
+  child.stdout.pipe(log);
+  child.stderr.pipe(log);
+  const timer = setTimeout(() => {
+    log.write(`
+FREE_WORKER: stopped after ${minutes} min
+`);
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
+  }, minutes * 60_000);
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  clearTimeout(timer);
+  fs.rmSync(path.join(wt, briefName), { force: true });
+  // The wrapper commits (the worker was told not to run git): own branch, never pushed, reviewed before any merge.
+  const dirty = spawnSync("git", ["status", "--porcelain"], { cwd: wt, encoding: "utf8" }).stdout.trim();
+  if (dirty) {
+    git(["add", "-A", "--", ...paths], wt);
+    git(["-c", "user.name=free-worker-agy", "-c", "user.email=free-worker@invalid", "commit", "-q", "-m", `free(agy): ${slug}`], wt);
+  }
+  const files = spawnSync("git", ["diff", "--name-only", `${baseSha}..HEAD`], { cwd: wt, encoding: "utf8" }).stdout.trim();
+  const outside = files.split(/\r?\n/).map((f) => f.trim()).filter((f) => f && agyPathRefusal([f]));
+  console.log([`exit ${code}`, "changed:", files || "(none)", ...(outside.length ? [`WARNING outside the allow-list: ${outside.join(", ")}`] : []), `review: git -C "${wt}" diff ${baseSha}`].join("\n"));
+}
+
 const [command] = process.argv.slice(2);
 const slug = arg("--name");
 if (!slug || !/^[a-z0-9-]{2,40}$/.test(slug)) fail("--name <slug> (a-z, 0-9, -) is required");
-if (command === "run") await run(slug);
+const engine = arg("--engine", "opencode");
+if (command === "run" && engine === "agy") await runAgy(slug);
+else if (command === "run" && engine === "auto") {
+  // OpenCode first (zero cost, zero retention); Antigravity only when its free models are out.
+  if (opencodeAlive()) await run(slug);
+  else {
+    console.log("FREE_WORKER: OpenCode free models are out — continuing with Antigravity");
+    await runAgy(slug);
+  }
+} else if (command === "run") await run(slug);
 else if (command === "clean") clean(slug);
 else fail("usage: run|clean --name <slug> ...");

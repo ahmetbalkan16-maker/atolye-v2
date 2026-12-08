@@ -1,0 +1,43 @@
+/**
+ * Guards for handing a bounded task to the Antigravity CLI (`agy`) as the free worker's second engine (owner, 8 Dec
+ * 2026: "onaylıyorum" — use the zero-cost OpenCode models first and continue with Antigravity when they run out).
+ *
+ * Why these guards exist: Google's Antigravity terms (read 8 Dec 2026) let Google use prompts, code and conversations on
+ * a free individual account to improve its products and let staff and contractors read them, and the opt-out does not
+ * stop all use. So only code that is harmless to expose goes there, on an allow-list, never anything about
+ * production state, accounts, keys, publishing, or AYAS's inner logic. Pure functions, no I/O (smoke-free-worker-guards.ts).
+ */
+
+/** Repo-relative folders and file prefixes the Antigravity worker may be given (forward slashes). */
+export const AGY_ALLOWED = ["src/lib/v3/", "scripts/v3/", "scripts/smoke-v3-", "docs/v3/", "remotion-v3/src/", "content/v3/kategoriler/"];
+
+/** Inside the allowed folders these stay out: publishing and accounts, the brains, the order queue. */
+export const AGY_DENIED = ["/publish/", "/council/", "/orders/", "/youtube/", "/auth/", "/secrets/"];
+
+/** Words in a brief that mean it touches something private. */
+const PRIVATE_WORDS = /(\.env|token|secret|refresh|client\.json|password|passwor|api[_-]?key|credential|private[\\/]|oauth|cookie|ayas|owner-kurallari|kanal-hedefleri)/i;
+
+const norm = (p) => p.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+
+/** A reason the path list may not go to Antigravity, or undefined when every path is allowed. */
+export function agyPathRefusal(paths) {
+  if (!Array.isArray(paths) || paths.length === 0) return "--paths is required for the agy engine (a comma list of repo paths)";
+  for (const raw of paths) {
+    const p = norm(raw);
+    if (p.includes("..") || /^[a-z]:/.test(p) || p.startsWith("/")) return `path ${raw} is not repo-relative`;
+    if (!AGY_ALLOWED.some((a) => p.startsWith(a))) return `path ${raw} is outside the Antigravity allow-list (${AGY_ALLOWED.join(", ")})`;
+    if (AGY_DENIED.some((d) => `/${p}`.includes(d))) return `path ${raw} is on the Antigravity deny-list (${AGY_DENIED.join(" ")})`;
+  }
+  return undefined;
+}
+
+/** A reason the brief text may not go to Antigravity, or undefined when it looks harmless. */
+export function agyBriefRefusal(brief) {
+  const hit = PRIVATE_WORDS.exec(brief);
+  return hit ? `the brief mentions "${hit[0]}" — private matters never go to Antigravity` : undefined;
+}
+
+/** Whether OpenCode's free models are out: its one-line check did not answer "pong" (limit reached, error, time-out). */
+export function opencodeOut(output) {
+  return !/\bpong\b/i.test(output ?? "");
+}
