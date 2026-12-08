@@ -157,8 +157,8 @@ async function main() {
         log(`${LABEL[done.durum] ?? done.durum}: ${done.baslik}${done.is?.yazan === "cirak" ? " (çırak yazdı)" : ""}`);
         if (waitingForLimit(done)) {
           // Every other job would meet the same limit: the evening waits for it (the order watcher calls again).
-          log(`durdu: Claude kullanım sınırı, ${done.is!.bekle!.slice(0, 16)} sonrasına kadar`);
-          await say(paths.workRoot, `Claude'un kullanım sınırı doldu; "${done.baslik.slice(0, 60)}" ve sıradakiler sınır açılınca (${new Date(done.is!.bekle!).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}) yapılacak, deneme hakları yanmadı.`, "AYAS");
+          log(`durdu: yan beyinlerin hepsi sınırda (ücretsiz, Antigravity, Claude), ${done.is!.bekle!.slice(0, 16)} sonrasına kadar`);
+          await say(paths.workRoot, `yan beyinlerin hepsi sınırda (ücretsiz, Antigravity, Claude); "${done.baslik.slice(0, 60)}" ve sıradakiler sınır açılınca (${new Date(done.is!.bekle!).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}) yapılacak, deneme hakları yanmadı.`, "AYAS");
           made++;
           break;
         }

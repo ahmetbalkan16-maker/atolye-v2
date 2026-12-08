@@ -30,6 +30,8 @@ export interface DevJob {
   readonly bekle?: string;
   /** Who wrote the last try: Claude, or the studio's own apprentice (DevWriter). Older records: Claude. */
   readonly yazan?: "claude" | "cirak";
+  /** The side brain that produced the kept result: "ucretsiz", "antigravity" or "claude" (owner, 8 Dec 2026). */
+  readonly motor?: string;
   /**
    * A kept build's identity, which the owner's "ONAYLA VE UYGULA" binds to (owner decision 2026-11-09, the code lane:
    * AyasCodeChangeLane): the build commit, its base, every changed file with the sha256 of its new bytes (null: deleted),

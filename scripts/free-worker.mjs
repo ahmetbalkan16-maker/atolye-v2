@@ -20,7 +20,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { agyBriefRefusal, agyPathRefusal, opencodeOut } from "./free-worker-guards.mjs";
+import { agyBriefRefusal, agyPathRefusal, opencodeOut, PERMISSIONS } from "./free-worker-guards.mjs";
 
 const ZERO_RETENTION_MODELS = ["opencode/deepseek-v4.1-flash-free", "opencode/hy4-flash-free"];
 const DEFAULT_MODEL = ZERO_RETENTION_MODELS[0];
@@ -32,20 +32,6 @@ const OPENCODE_EXE = path.join(process.env.APPDATA ?? "", "npm", "node_modules",
 const STALL_MINUTES = 20;
 const AGY_EXE = "D:/URETIM/private/agy/bin/agy.exe";
 const OPENCODE_PRESENT = fs.existsSync(OPENCODE_EXE);
-
-// OpenCode 2.4.4 reads this `permission` object form (proven 3 Dec 2026: a denied `git push` came back "Permission denied:
-// shell" and the run went on). It is handed over through OPENCODE_CONFIG to a private (--standalone) server: an
-// opencode.jsonc inside the worktree made the shared background service hang every run without a word.
-const SECRET_FILES = ["*.env*", "*.key", "*.pem", "*credentials*", "*secret*", "*token*.json", "*private*"];
-const FORBIDDEN_SHELL = ["git push*", "git merge*", "git reset*", "git rebase*", "git checkout*", "git switch*", "git worktree*", "git branch -D*", "rm -rf*", "Remove-Item*"];
-const PERMISSIONS = {
-  $schema: "https://opencode.ai/config.json",
-  permission: {
-    edit: { "*": "allow", ...Object.fromEntries(SECRET_FILES.map((p) => [p, "deny"])) },
-    read: { "*": "allow", ...Object.fromEntries(SECRET_FILES.map((p) => [p, "deny"])) },
-    bash: { "*": "allow", ...Object.fromEntries(FORBIDDEN_SHELL.map((p) => [p, "deny"])) },
-  },
-};
 
 const RULES = `You are a free worker inside the Atölye repository. Rules (non-negotiable):
 - Work only in the current directory (a git worktree on your own branch). Commit your work there with git commit; never push, merge, reset or switch branches.

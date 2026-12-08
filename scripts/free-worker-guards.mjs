@@ -14,6 +14,21 @@ export const AGY_ALLOWED = ["src/lib/v3/", "scripts/v3/", "scripts/smoke-v3-", "
 /** Inside the allowed folders these stay out: publishing and accounts, the brains, the order queue. */
 export const AGY_DENIED = ["/publish/", "/council/", "/orders/", "/youtube/", "/auth/", "/secrets/"];
 
+// OpenCode 2.4.4 reads this `permission` object form (proven 3 Dec 2026: a denied `git push` came back "Permission denied:
+// shell" and the run went on). It is handed over through OPENCODE_CONFIG to a private (--standalone) server: an
+// opencode.jsonc inside the worktree made the shared background service hang every run without a word.
+export const SECRET_FILES = ["*.env*", "*.key", "*.pem", "*credentials*", "*secret*", "*token*.json", "*private*"];
+export const FORBIDDEN_SHELL = ["git push*", "git merge*", "git reset*", "git rebase*", "git checkout*", "git switch*", "git worktree*", "git branch -D*", "rm -rf*", "Remove-Item*"];
+/** The permission config shared with the side-brain adapter (scripts/v3/yan-beyin-ajan.mjs). */
+export const PERMISSIONS = {
+  $schema: "https://opencode.ai/config.json",
+  permission: {
+    edit: { "*": "allow", ...Object.fromEntries(SECRET_FILES.map((p) => [p, "deny"])) },
+    read: { "*": "allow", ...Object.fromEntries(SECRET_FILES.map((p) => [p, "deny"])) },
+    bash: { "*": "allow", ...Object.fromEntries(FORBIDDEN_SHELL.map((p) => [p, "deny"])) },
+  },
+};
+
 /** Words in a brief that mean it touches something private. */
 const PRIVATE_WORDS = /(\.env|token|secret|refresh|client\.json|password|passwor|api[_-]?key|credential|private[\\/]|oauth|cookie|ayas|owner-kurallari|kanal-hedefleri)/i;
 

@@ -3,11 +3,12 @@ import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { type AyasCodeBuild, type AyasCodeScope, ayasCodeBuildHash, ayasCodeContentSha256, ayasCodeJobTrailer } from "../../brain/autonomy/AyasCodeChangeLane";
 import { ayasCheckEnv, isAyasCheckEnvDenied } from "../../brain/autonomy/AyasCheckEnv";
-import { runProcess } from "../util/Proc";
+import { runProcess, type ProcResult } from "../util/Proc";
 import { MEMBER_NAMES } from "./Council";
 import { ayasPastChanges, similarCaseLines } from "./DevBrain";
 import { attemptProblems, AYAS_DEVELOPER_RULES, ayasTaskPacket, DEVELOPER_RULES, type DevJob, forbiddenChanges, LIMIT_PROBLEM, measuredFaults, scopeOf, taskPacket, usageLimitUntil } from "./DevQueue";
 import { activeSkillLines } from "../skills/SkillStore";
+import { availableChain, earliestReset, markSideWaiting, readSideState, sideChain, SIDE_LIMIT_PROBLEM, sideLimitUntil, type SideBrain } from "./SideBrains";
 import { type DevProposal, improvementDir, listProposals, updateProposal } from "./SelfImprovement";
 
 /**
@@ -42,6 +43,8 @@ export interface DeveloperDeps {
   readonly log: (s: string) => void;
   /** Who writes: Claude (default) or the studio's own apprentice (DevWriter, scripts/v3/cirak-yaz.ts). */
   readonly yazan?: "claude" | "cirak";
+  /** For tests: the command of one side-brain engine, replacing its default (the chain itself is SideBrains.sideChain). */
+  readonly sideAgents?: Partial<Record<SideBrain, readonly string[]>>;
 }
 
 const AGENT_TIMEOUT_MS = 45 * 60_000;
@@ -71,6 +74,20 @@ export function claudeAgent(env: Readonly<Record<string, string | undefined>> = 
   const model = ["--model", env.ATOLYE_V3_CLAUDE_MODEL?.trim() || DEVELOPER_MODEL];
   if (kapsam === "ayas") return [process.execPath, cli, "-p", ...model, "--permission-mode", "acceptEdits", `--allowedTools=${AYAS_AGENT_TOOLS.join(",")}`, `--disallowedTools=${AYAS_AGENT_DENIED.join(",")}`, "--append-system-prompt", AYAS_DEVELOPER_RULES, "--output-format", "text"];
   return [process.execPath, cli, "-p", ...model, "--permission-mode", "acceptEdits", `--allowedTools=${AGENT_TOOLS.join(",")}`, "--append-system-prompt", DEVELOPER_RULES, "--output-format", "text"];
+}
+
+/** How a log line names an engine (owner, 8 Dec 2026: the evening's lines say which one worked). */
+const SIDE_LABEL: Readonly<Record<SideBrain, string>> = { ucretsiz: "ücretsiz model", antigravity: "Antigravity", claude: "Claude" };
+
+/**
+ * The command an engine runs: a test's override, else Claude Code, else the side-brain adapter read from the job's own
+ * worktree (so the build uses the script of its base, not the live checkout's).
+ */
+function sideAgentCommand(engine: SideBrain, d: DeveloperDeps, dir: string, kapsam: AyasCodeScope): readonly string[] {
+  const override = d.sideAgents?.[engine];
+  if (override) return override;
+  if (engine === "claude") return claudeAgent(process.env, kapsam);
+  return [process.execPath, path.join(dir, "scripts", "v3", "yan-beyin-ajan.mjs"), engine];
 }
 
 /**
@@ -264,6 +281,14 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
     await git(d.repoRoot, ["branch", "-D", branch]).catch(() => undefined);
     return finish("yapilamadi", { sorunlar });
   };
+  // A usage limit, not the job: back in the queue until it resets, this try not counted; why a real try before it was
+  // thrown away stays for the next task (attemptProblems). Shared by Claude's own limit and the side-brain chain.
+  const hold = async (until: string, sorun: string) => {
+    d.log(`  geliştirici: "${p.baslik}" — ${sorun}; ${until.slice(0, 16)} sonrasına bırakıldı (deneme sayılmadı)`);
+    await dropWorktree(d.repoRoot, dir).catch(() => undefined);
+    await git(d.repoRoot, ["branch", "-D", branch]).catch(() => undefined);
+    return await updateProposal(d.workRoot, p.id, (q) => ({ ...q, durum: "onaylandi", is: { ...job, deneme: job.deneme - 1, bitis: new Date().toISOString(), bekle: until, sorunlar: [sorun, ...attemptProblems(p.is?.sorunlar)] } }));
+  };
   try {
     // A leftover of an interrupted attempt goes first.
     await dropWorktree(d.repoRoot, dir);
@@ -284,24 +309,56 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
       packet = taskPacket(p, p.is, d.research, measured, await similarCaseLines(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")), await studioSkills(d.workRoot, [p.baslik, p.neden, ...measured].join(" ")));
     }
     await fs.writeFile(path.join(record, `gorev-${job.deneme}.md`), packet);
-    d.log(`  geliştirici: "${p.baslik}"${kapsam === "ayas" ? " (ana AYAS)" : ""} — ${dir} içinde ${yazan === "cirak" ? "çırak" : "Claude"} çalışıyor (deneme ${job.deneme})`);
-    const agent = d.agent ?? claudeAgent(process.env, kapsam);
-    // Claude Code gets only what it needs to start and sign in (claudeAgentEnv); the apprentice keeps its model key.
-    const agentEnv = yazan === "claude" ? claudeAgentEnv(process.env) : process.env;
-    const run = await runProcess(agent[0]!, agent.slice(1), { cwd: dir, env: agentEnv, input: packet, timeoutMs: d.agentTimeoutMs ?? AGENT_TIMEOUT_MS });
-    await fs.writeFile(path.join(record, `ajan-${job.deneme}.log`), `${run.stdout}\n--- stderr ---\n${run.stderr}`);
-    const ozet = run.stdout.trim().slice(-1500);
-    const until = run.code !== 0 && yazan === "claude" ? usageLimitUntil(`${run.stdout}\n${run.stderr}`) : undefined;
-    if (until) {
-      // Claude's usage limit, not the job: back in the queue until it resets, this try not counted; why a real try
-      // before it was thrown away stays for the next task (attemptProblems).
-      const sorun = `${LIMIT_PROBLEM}: ${(run.stderr || run.stdout).trim().slice(-200)}`;
-      d.log(`  geliştirici: "${p.baslik}" — ${sorun}; ${until.slice(0, 16)} sonrasına bırakıldı (deneme sayılmadı)`);
-      await dropWorktree(d.repoRoot, dir).catch(() => undefined);
-      await git(d.repoRoot, ["branch", "-D", branch]).catch(() => undefined);
-      return await updateProposal(d.workRoot, p.id, (q) => ({ ...q, durum: "onaylandi", is: { ...job, deneme: job.deneme - 1, bitis: new Date().toISOString(), bekle: until, sorunlar: [sorun, ...attemptProblems(p.is?.sorunlar)] } }));
+    const workline = (who: string) => d.log(`  geliştirici: "${p.baslik}"${kapsam === "ayas" ? " (ana AYAS)" : ""} — ${dir} içinde ${who} çalışıyor (deneme ${job.deneme})`);
+    let run: ProcResult | undefined;
+    let motor: SideBrain | undefined;
+    if (!d.agent && yazan === "claude") {
+      // The side-brain chain (owner, 8 Dec 2026): free first, then Antigravity, Claude last; an engine at its limit
+      // waits while the next one takes over, and only when none is left does the job wait for the earliest reset.
+      const chain = sideChain(kapsam);
+      const state = await readSideState(d.workRoot);
+      const available = availableChain(chain, state, job.deneme);
+      if (!available.length) {
+        const until = earliestReset(chain, state);
+        if (!until) throw new Error("yan beyin zinciri boş ama sıfırlanma zamanı yok");
+        return await hold(until, SIDE_LIMIT_PROBLEM);
+      }
+      for (const engine of available) {
+        const agent = sideAgentCommand(engine, d, dir, kapsam);
+        workline(SIDE_LABEL[engine]);
+        run = await runProcess(agent[0]!, agent.slice(1), { cwd: dir, env: claudeAgentEnv(process.env), input: packet, timeoutMs: d.agentTimeoutMs ?? AGENT_TIMEOUT_MS });
+        await fs.writeFile(path.join(record, `ajan-${job.deneme}-${engine}.log`), `${run.stdout}\n--- stderr ---\n${run.stderr}`);
+        const output = `${run.stdout}\n${run.stderr}`;
+        const limit = run.code !== 0 ? (engine === "claude" ? usageLimitUntil(output) : sideLimitUntil(engine, output)) : undefined;
+        if (!limit) {
+          if (run.code !== 0) return await fail([`ajan çıkış kodu ${run.code}: ${(run.stderr || run.stdout).trim().slice(-300)}`]);
+          motor = engine;
+          break;
+        }
+        await markSideWaiting(d.workRoot, engine, limit);
+        d.log(`  geliştirici: "${p.baslik}" — ${SIDE_LABEL[engine]} kullanım sınırında; ${limit.slice(0, 16)} sonrasına kadar beklemede, sıradaki motor devralıyor`);
+        // The next engine must start from the task, not from the failed one's half-finished worktree.
+        await git(dir, ["reset", "--hard", "HEAD"]);
+        await git(dir, ["clean", "-fd", "-e", "node_modules", "-e", "remotion-v3/node_modules"]);
+      }
+      if (!motor) {
+        const until = earliestReset(chain, await readSideState(d.workRoot));
+        if (!until) throw new Error("bütün yan beyinler sınırda ama sıfırlanma zamanı okunamadı");
+        return await hold(until, SIDE_LIMIT_PROBLEM);
+      }
+    } else {
+      const agent = d.agent ?? claudeAgent(process.env, kapsam);
+      // Claude Code gets only what it needs to start and sign in (claudeAgentEnv); the apprentice keeps its model key.
+      const agentEnv = yazan === "claude" ? claudeAgentEnv(process.env) : process.env;
+      workline(yazan === "cirak" ? "çırak" : "Claude");
+      run = await runProcess(agent[0]!, agent.slice(1), { cwd: dir, env: agentEnv, input: packet, timeoutMs: d.agentTimeoutMs ?? AGENT_TIMEOUT_MS });
+      await fs.writeFile(path.join(record, `ajan-${job.deneme}.log`), `${run.stdout}\n--- stderr ---\n${run.stderr}`);
+      const until = run.code !== 0 && yazan === "claude" ? usageLimitUntil(`${run.stdout}\n${run.stderr}`) : undefined;
+      if (until) return await hold(until, `${LIMIT_PROBLEM}: ${(run.stderr || run.stdout).trim().slice(-200)}`);
+      if (run.code !== 0) return await fail([`ajan çıkış kodu ${run.code}: ${(run.stderr || run.stdout).trim().slice(-300)}`]);
     }
-    if (run.code !== 0) return await fail([`ajan çıkış kodu ${run.code}: ${(run.stderr || run.stdout).trim().slice(-300)}`]);
+    if (!run) return await fail(["ajan çalışmadı (çıktı yok)"]);
+    const ozet = run.stdout.trim().slice(-1500);
     const status = await git(dir, ["status", "--porcelain", "-uall"]);
     const dosyalar = changedPaths(status.stdout);
     if (!dosyalar.length) {
@@ -309,7 +366,7 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
       d.log(`  geliştirici: "${p.baslik}" — değişiklik gerekmedi`);
       await dropWorktree(d.repoRoot, dir);
       await git(d.repoRoot, ["branch", "-D", branch]);
-      return await finish("yapildi", { ozet: `Değişiklik yapılmadı — ${ozet}`, dosyalar: [] });
+      return await finish("yapildi", { ozet: `Değişiklik yapılmadı — ${ozet}`, dosyalar: [], ...(motor ? { motor } : {}) });
     }
     const bad = forbiddenChanges(dosyalar, kapsam);
     if (bad.length) return await fail([`izin dışı dosyalar değişti: ${bad.join(", ")}`]);
@@ -354,6 +411,7 @@ export async function develop(p: DevProposal, d: DeveloperDeps): Promise<DevProp
     return await finish("hazir", {
       dal: branch, ozet, dosyalar, commit: head, taban, dosyaHash, kontroller, smokelar, yapiHash: ayasCodeBuildHash(build),
       ...(tabandaDusen.length ? { tabandaDusen } : {}),
+      ...(motor ? { motor } : {}),
     });
   } catch (e) {
     return fail([`geliştirici hatası: ${(e as Error).message.slice(0, 300)}`]);
