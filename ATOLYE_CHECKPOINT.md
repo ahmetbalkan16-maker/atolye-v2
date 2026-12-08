@@ -1,3 +1,13 @@
+## 8 Aralık 2026 (3) — Yan beyinler: geliştirici beyin önce ücretsiz modeli, sonra Antigravity'yi, en son Claude'u dener (dalda, CANLIYA ALINMADI)
+
+Sahip emri ("yan beyinlere görev paylaşımı yap"): geliştirici işi sırayla ücretsiz OpenCode modeli → Antigravity → Claude; sınıra gelen motor sıfırlanma zamanına kadar bekler, hiçbiri kalmazsa iş en erken sıfırlanmayı bekler. Kodu ücretsiz işçi yazdı (iki tur), Claude inceledi (03e4f148, 89298ff3).
+- `src/lib/v3/council/SideBrains.ts`: zincir (`sideChain`; `ATOLYE_V3_YAN_BEYINLER=0` yalnız Claude; ana AYAS işi asla Antigravity almaz), `yan-beyinler.json` durumu, `availableChain` (2. deneme Claude'dan başlar), `earliestReset`, `sideLimitUntil`.
+- `Developer.develop`: motor zinciri döngüsü; limit → sıradaki motor; çalışamayan motor (çıkış 1/2/4: araç yok, gizlilik reddi) atlanır, deneme yanmaz; kabul edilen yapı `is.motor` ile kaydedilir. Tüm motorlar aynı `forbiddenChanges` + kontrol kapısından geçer.
+- `scripts/v3/yan-beyin-ajan.mjs`: OpenCode ve `agy` bağdaştırıcısı; Antigravity seyrek çıkışta `council/ publish/ orders/ youtube/ auth/ secrets/` dışarıda (`agySparsePatterns`, gerçek `git sparse-checkout` ile kanıtlandı).
+- Kanıt: tsc, lint 0/0, smoke-v3-yan-beyinler (11), smoke-free-worker-guards (7), cirak, self-improvement, developer-check-env, güvenlik duvarı kapanışı.
+- Bilinen sınır: V3 görev paketi "AYAS" ve ".env" kelimelerini içerdiği için Antigravity çoğu işte gizlilik taramasında reddedilir ve Claude'a geçilir (güvenli yön).
+- Çocuk kanalı: Wobbly 4 (sayılar 1–10, yalnız Pip, 7 klip) klipleri geldi; montaj ücretsiz işçide.
+
 ## 8 Aralık 2026 (2) — Çocuk kanalı (Wobbly Hats / Pip) ilk üç video; Antigravity ikinci ücretsiz işçi (dalda, CANLIYA ALINMADI)
 
 - Kanal Wobbly Hats, karakter Pip (+ Shelly kaplumbağa, Finn köpek balığı), Flow ile üretim (yarı otomatik): video 1 renkler, video 2 sahilde köpek balığı, video 3 şekiller şarkısı. Klipler `D:\ÜRETİM\Atolye\v3-runtime\cocuk-kanali\`; birleştirme/ses/müzik elle (ffmpeg + MusicComposer ritim parçası). Kod tarafı (kanal başına YouTube izni, madeForKids, çocuk içerik profili) henüz yok, owner onayı bekliyor. Flow: `@Karakter` ile çağrı, Veo 3.1 Lite 10 kredi / Omni 24 kredi (Plus).
