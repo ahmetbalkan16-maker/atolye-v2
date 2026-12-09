@@ -35,6 +35,7 @@ INTERVALS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
 CONTOUR_RGB = (92, 66, 40)
 LIGHT_RGB = (255, 250, 228)  # warm sunlit slopes
 SHADOW_RGB = (64, 74, 92)  # cool, coloured shadows (never black)
+SLOPE_SHADE_RGB = (82, 78, 72)  # aspect-independent slope-angle shading (steep gorges/ridges facing any compass direction)
 
 
 def merc_y(lat, n):
@@ -164,9 +165,15 @@ def build(tiles, z, x0, y0, x1, y1, west, east, south, north, out_w, out_h, out)
     gx *= exag
     gy *= exag
     slope = np.arctan(np.hypot(gx, gy))
+    slope_land = slope[land]
+    slope_p90_deg = float(np.degrees(np.percentile(slope_land, 90))) if slope_land.size else 0.0
+    del slope_land
     aspect = np.arctan2(-gx, gy)
     az, alt = math.radians(315), math.radians(45)
     shade = np.sin(alt) * np.cos(slope) + np.cos(alt) * np.sin(slope) * np.cos(az - aspect)
+    # Slope-angle shading (Ortam brain proposal, owner-approved 9 Dec 2026): directional NW hillshade washes out steep
+    # NW-facing ridges and NW–SE gorges; ambient steepness darkening gives every cliff and pass depth from any angle.
+    steepness = (np.clip((slope - 0.035) / (math.pi / 3), 0, 1) ** 1.15 * 0.24 * land)[..., None]
     del slope, aspect, gx, gy
     d = shade - math.sin(alt)  # 0 on flat ground: the ramp's colour stays as it is there
     d = np.sign(d) * np.maximum(np.abs(d) - 0.015, 0)  # the faintest ripples (data noise) are left unshaded
@@ -174,7 +181,8 @@ def build(tiles, z, x0, y0, x1, y1, west, east, south, north, out_w, out_h, out)
     dark = np.clip(-d * 1.35, 0, 0.55)[..., None]
     col += (np.array(LIGHT_RGB, dtype=np.float32) - col) * lit
     col += (np.array(SHADOW_RGB, dtype=np.float32) - col) * dark
-    del lit, dark, shade, d
+    col += (np.array(SLOPE_SHADE_RGB, dtype=np.float32) - col) * steepness
+    del lit, dark, shade, d, steepness
 
     # Contours: an atlas interval for the range, anti-aliased by the distance to the level in px; every fifth
     # line a little stronger; where lines would crowd closer than ~3 px they fade (a cliff is not a black band).
@@ -192,7 +200,7 @@ def build(tiles, z, x0, y0, x1, y1, west, east, south, north, out_w, out_h, out)
     col += (np.array(CONTOUR_RGB, dtype=np.float32) - col) * alpha[..., None]
 
     Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(out, quality=92)
-    return {"ok": True, "range_m": [round(lo), round(hi)], "out_px": [out_w, out_h], "exag": round(exag, 1), "contour_m": interval}
+    return {"ok": True, "range_m": [round(lo), round(hi)], "out_px": [out_w, out_h], "exag": round(exag, 1), "contour_m": interval, "slope_deg_p90": round(slope_p90_deg, 1)}
 
 
 def main():

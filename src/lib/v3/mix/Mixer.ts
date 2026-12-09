@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { type MusicMood, type MusicTrack, normalizeMusicMood } from "../../audio/music/MusicLibrary";
+import { musicLicenseProblem } from "../backgrounds/LicenseFilter";
 import { type Episode, SCENE_MOODS, type SceneMood, type SfxId } from "../episode/EpisodeTypes";
 import { armsOf } from "../episode/Period";
 import { SHIP_SINK_S, TORPEDO_EVERY_S, TORPEDO_RUN_S, shellOutcome } from "../../../../remotion-v3/src/scene/mapEffects";
@@ -72,6 +73,15 @@ export interface MusicSegment {
   readonly mood: MusicMood;
   readonly track: MusicTrack;
   readonly scenes: readonly number[];
+}
+
+/**
+ * Filters a library mood's tracks down to those whose specific license is verified for monetised YouTube publishing
+ * (Ses brain proposal, owner-approved 9 Dec 2026: vague "royalty-free" tracks without an explicit open license risk
+ * Content ID demonetization).
+ */
+export function verifiedMusicTracks<T extends MusicTrack>(tracks: readonly T[], env: Readonly<Record<string, string | undefined>> = process.env): T[] {
+  return tracks.filter((t) => !musicLicenseProblem(t, env));
 }
 
 /**

@@ -30,7 +30,7 @@ import { commonsPreview, downloadCommons, searchCommonsVideos } from "../src/lib
 import { cutFilmClip, designedCaption, filmCaption, maxDesignedPictures, pictureRequests } from "../src/lib/v3/backgrounds/MomentPictures";
 import { drawnBackground } from "../src/lib/v3/backgrounds/DrawnSetChoice";
 import { findPeriodCandidates, insertCaption, periodEndYear, reservePrioritySlots, reserveSubjectSlots } from "../src/lib/v3/backgrounds/HistorySources";
-import { attributionLine, type CreditRecord, descriptionImageLines, judgeLicense, shownLicenceProblem } from "../src/lib/v3/backgrounds/LicenseFilter";
+import { attributionLine, type CreditRecord, descriptionImageLines, judgeLicense, musicLicenseProblem, shownLicenceProblem } from "../src/lib/v3/backgrounds/LicenseFilter";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { checkLikenesses, designLikenesses, keepLikenesses, likenessHistory, likenessPlateau, type LikenessRecord, noteColours } from "../src/lib/v3/faces/LikenessDesigner";
 import { clothesClashes, distinctLooks } from "../src/lib/v3/costumes/LookVariety";
@@ -80,7 +80,7 @@ import { analyzeLines, hearLines, type LineSync, readWavPcm16 } from "../src/lib
 import { EXTRA_MAX_TAKES, EXTRA_TAKE_BASE, extraSpeech, quietTailCut, rmsDb, scriptEndHeard, TAIL_FADE_S } from "../src/lib/v3/tts/ExtraSpeech";
 import { measureBroken, measureWhine, whineLine } from "../src/lib/v3/mix/AudioQuality";
 import { battleCredit, battleWindows, renderBattleBed } from "../src/lib/v3/mix/BattleBed";
-import { measureLoudness, type MixDeclick, type MixHorn, planMusic, renderMix, sceneMusicMood, sfxCues, sfxLibraryFiles } from "../src/lib/v3/mix/Mixer";
+import { measureLoudness, type MixDeclick, type MixHorn, planMusic, renderMix, sceneMusicMood, sfxCues, sfxLibraryFiles, verifiedMusicTracks } from "../src/lib/v3/mix/Mixer";
 import { composeBeds, MusicComposer } from "../src/lib/v3/mix/MusicComposer";
 import { type AmbienceBed, designSounds, SfxDesigner } from "../src/lib/v3/mix/SfxDesigner";
 import type { V3Background, V3RenderPlan } from "../src/lib/v3/render/RenderPlanTypes";
@@ -342,7 +342,7 @@ async function resolveVisuals(paths: V3Paths, work: string, episode: Episode, di
     }
     // The same lookup made before is told and written to the Depo (answers, previews and downloads come from _onbellek/commons).
     if (await noteLookup(paths.workRoot, { query: q.en, periodEnd, production: path.basename(work) }, log)) log(`  ${stem}: bu dönem görseli araması daha önce yapılmış — önbellekten okunuyor`);
-    const found = await findPeriodCandidates(cache, { ...(q.wiki ? { wiki: q.wiki } : {}), query: q.en, ...(q.ara?.length ? { alternatives: q.ara } : {}), ...(q.commonsCategory ? { commonsCategory: q.commonsCategory } : {}) }, periodEnd, sourceOrder ? { sourceOrder } : {});
+    const found = await findPeriodCandidates(cache, { ...(q.wiki ? { wiki: q.wiki } : {}), query: q.en, ...(episode.sahneler[si]?.mekan ? { place: episode.sahneler[si]!.mekan } : {}), ...(q.ara?.length ? { alternatives: q.ara } : {}), ...(q.commonsCategory ? { commonsCategory: q.commonsCategory } : {}) }, periodEnd, sourceOrder ? { sourceOrder } : {});
     // CLIP orders the candidates first, so the judge's looks go to the likeliest pictures (search order without it).
     // The subject's own pictures (its category, Wikidata, other Wikipedias) keep SUBJECT_SLOTS of the judge's looks.
     const fresh = reservePrioritySlots(reserveSubjectSlots(await clip.order(found.candidates.filter((c) => !used.has(c.url)), clipQuery({ en: q.en, mekan: episode.sahneler[si]!.mekan }), (c) => commonsPreview(cache, c)), MAX_JUDGED), MAX_JUDGED, prioritySources);
@@ -1446,7 +1446,7 @@ async function main() {
   }
 
   // 7) Miks
-  type MixMeta = { integratedLufs: number; truePeakDb: number; credits: readonly string[]; sesTasarimi?: boolean; savas?: unknown; efekt?: readonly { dosya?: string }[]; tik?: MixDeclick; borazan?: readonly MixHorn[]; balans?: VoiceOverBed; bedTrim?: { db: number; once: number; sonra: number } };
+  type MixMeta = { integratedLufs: number; truePeakDb: number; credits: readonly string[]; muzik?: readonly { ruh_hali: string; parca: string; bas: number; son: number; lisans?: string | null; kaynak?: string | null; atif?: string | null }[]; sesTasarimi?: boolean; savas?: unknown; efekt?: readonly { dosya?: string }[]; tik?: MixDeclick; borazan?: readonly MixHorn[]; balans?: VoiceOverBed; bedTrim?: { db: number; once: number; sonra: number } };
   let mix: MixMeta;
   if (need("miks", "miks.json")) {
     mix = await step("miks", async () => {
@@ -1455,7 +1455,7 @@ async function main() {
       const cards = chapterScenes(episode).map((m) => m.index);
       const scenes = timeline.scenes.map((s) => ({ start: s.sceneIndex === 0 ? 0 : s.start, end: s.end, mood: sceneMusicMood(episode.sahneler[s.sceneIndex]!.duygu, episode.sahneler[s.sceneIndex]!.muzik_ruh_hali), chapter: cards.filter((c) => c <= s.sceneIndex).length }));
       const musicLean = musicLeanOf(await productionRecipe(paths, work, log));
-      let music = planMusic(scenes, (m) => listTracksForMood(m, env), episode.id);
+      let music = planMusic(scenes, (m) => verifiedMusicTracks(listTracksForMood(m, env), env), episode.id);
       // The composer: an original piece for every bed (ACE-Step, local); a bed it cannot make keeps its library track.
       const composer = new MusicComposer(paths, log);
       if (process.env.ATOLYE_V3_MUSIC_COMPOSER !== "0" && composer.available()) {
@@ -1511,7 +1511,7 @@ async function main() {
       for (const c of r.cleanup) log(`  ses temizliği: ${c.kaynak} — ${c.once} sabit tiz çizgi → ${c.sonra}`);
       if (r.declick.once) log(`  ses tıkırtısı: ${r.declick.satir} satırda ${r.declick.once} tık → ${r.declick.sonra}`);
       for (const h of r.borazan) log(`  ⚠ çalınmadı: ${h.kaynak} — ${h.sorun}`);
-      const meta = { ...(r.balans ? { balans: r.balans } : {}), integratedLufs: r.integratedLufs, truePeakDb: r.truePeakDb, credits: r.credits, muzik: music.map((m) => ({ ruh_hali: m.mood, parca: m.track.title, bas: m.start, son: m.end })), efekt: sfx.map((s) => ({ id: s.id, t: s.t, dosya: path.basename(s.file), ...(periodSfx.has(s.id) ? { donem: true } : {}) })), ortam: ambience.length, sesTasarimi: periodSfx.size > 0 || ambience.length > 0, temizlik: r.cleanup, tik: r.declick, ...(r.borazan.length ? { borazan: r.borazan } : {}), ...(battle ? { savas: { pencereler: battle.windows, silah: battle.arms, ...battle.counts } } : {}) };
+      const meta = { ...(r.balans ? { balans: r.balans } : {}), integratedLufs: r.integratedLufs, truePeakDb: r.truePeakDb, credits: r.credits, muzik: music.map((m) => ({ ruh_hali: m.mood, parca: m.track.title, bas: m.start, son: m.end, lisans: m.track.license, kaynak: m.track.source, atif: m.track.attribution })), efekt: sfx.map((s) => ({ id: s.id, t: s.t, dosya: path.basename(s.file), ...(periodSfx.has(s.id) ? { donem: true } : {}) })), ortam: ambience.length, sesTasarimi: periodSfx.size > 0 || ambience.length > 0, temizlik: r.cleanup, tik: r.declick, ...(r.borazan.length ? { borazan: r.borazan } : {}), ...(battle ? { savas: { pencereler: battle.windows, silah: battle.arms, ...battle.counts } } : {}) };
       await writeJson(f("miks.json"), meta);
       return meta;
     });
@@ -1731,6 +1731,9 @@ async function main() {
       // Every shown picture's licence judged again (12 Nov 2026): an episode-given file without a stated licence, BY-SA
       // without the owner's yes, or anything unrecognised is a fault, not a pass.
       ((problems) => row(!problems.length, `Görsel lisansları: ${[...new Set(images.map((c) => c.license))].join(", ")}${problems.length ? ` — SORUN: ${problems.join("; ")}` : " (NC/ND/belirsiz yok; BY-SA yalnız owner onayıyla)"}`))(images.flatMap((c) => shownLicenceProblem(c) ?? [])),
+      ...(mix.muzik?.some((m) => "lisans" in m)
+        ? [((problems) => row(!problems.length, `Müzik lisansları: ${[...new Set((mix.muzik ?? []).map((m) => m.lisans || "belirtilmemiş"))].join(", ") || "müziksiz"}${problems.length ? ` — SORUN: ${problems.join("; ")}` : " (doğrulanmamış royalty-free/NC/ND yok)"}`))((mix.muzik ?? []).flatMap((m) => musicLicenseProblem({ title: m.parca, license: m.lisans, source: m.kaynak, attribution: m.atif }) ?? []))]
+        : []),
       row(
         periodShown.every((v) => passes(v.arsiv!.secim)) && new Set(periodShown.map((v) => v.arsiv!.credit.sha256)).size === periodShown.length,
         `Dönem görselleri: ${periodShown.length}/${visuals.filter((v) => v.donemGorseli !== "aranmadi" && v.donemGorseli !== "bolum").length} aranan sahnede bulundu${periodShown.length ? ` (konu/dönem ${periodShown.map((v) => `${v.arsiv!.secim.puan}/${v.arsiv!.secim.donem ?? "?"}`).join(", ")}; eşik ${MIN_FIT_SCORE})` : ""}; ${visuals.filter((v) => v.donemGorseli === "bulunamadi").length} sahnede bulunamadı — ilgisiz görsel kullanılmadı; tasarlanan an resmi ${shownPictures.filter((g) => g.tasarim).length}, arşiv filmi ${shownPictures.filter((g) => g.video).length}, sahne ara görseli ${visuals.reduce((a, v) => a + (v.gorseller?.length ?? 0), 0)}`,

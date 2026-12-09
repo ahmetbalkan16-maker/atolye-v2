@@ -298,6 +298,12 @@ export const STUDIO_ALREADY_HAS: readonly string[] = [
   "aesthetic vexillological flag, banner and heraldry simplification rules for small-scale stick-figure props",
   "SSML narration tag parsing (<speak>, <break>, <prosody>, <emphasis>, <sub alias>) translated into local neural TTS pauses, tempo and acting cues",
   "expanded historical map archives including OpenHistoricalMap, historical-basemaps and Library of Congress Geography and Map Division",
+  "local Whisper speech-to-text transcription and word-level alignment (whisper.cpp in LipSync and ExtraSpeech)",
+  "strict music-license verification on every background track (rejecting unverified royalty-free, NC, ND or missing-attribution beds)",
+  "slope-angle terrain shading combined with directional hillshade on close elevation tiles",
+  "automated place-name search and vision toponym verification on historical maps",
+  "micro-edit timing rules for meaningful reaction silences and smooth camera highlights on character reactions",
+  "primary-source archive prioritization ahead of secondary summaries in web research, script writing and fact checking",
 ];
 
 /** The studio's fixed limits, shown to the model. */
@@ -328,6 +334,8 @@ const FIT_RULES: readonly (readonly [RegExp, string])[] = [
   [/\bcrowd-?sourc\w* fact[- ]check\w*|\bcommunity-?(?:driven|sourced)[^.]{0,30}fact[- ]check\w*|\bbirdwatch\b|\bfact bounty\b/i, "bizde zaten var: kurulda disiplinler arası Birdwatch köprüleme kuralı + birebir kaynak doğrulaması"],
   [/\bphonetic pause\w*/i, "bizde zaten var: Timeline.edgeSilence + punchlineGap fonetik duraklama ölçümü"],
   [/\b(?:apply|target|standardiz\w*)[^.]{0,35}\blufs\b|\blufs\b[^.]{0,35}\b(?:target|final mix|loudness)\b|\bebu r\s?128\b|\bbs\.?\s?1770\b/i, "bizde zaten var: Mixer iki geçişli -14 LUFS / -1.5 dBTP loudnorm + SoundRepair"],
+  [/\bwhisper\b[^.]{0,45}\b(transcri\w*|speech[- ]to[- ]text|captions?|subtitles?|ffmpeg)\b|\b(transcri\w*|speech[- ]to[- ]text)\b[^.]{0,45}\bwhisper\b/i, "bizde zaten var: LipSync ve ExtraSpeech içinde yerel whisper.cpp transkripsiyon ve kelime hizalama"],
+  [/\bprioritiz\w* primary (?:historical )?sources?\b/i, "bizde zaten var: WebResearch ve ScriptPrompts birincil kaynak arşivlerine öncelik veriyor"],
 ];
 
 /** Why an idea does not fit this studio (Turkish, for the log), or undefined when it does. Pure. */

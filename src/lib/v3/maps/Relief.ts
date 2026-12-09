@@ -127,7 +127,18 @@ export function reliefSize(world: Pick<MapWorld, "view" | "bounds">): { width: n
 
 export const CLOSE_RELIEF_CREDIT = "Elevation: Terrain Tiles on AWS Open Data (Mapzen; SRTM, GMTED, ETOPO1 and others)";
 const TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
-const CLOSE_RELIEF_VERSION = 2;
+const CLOSE_RELIEF_VERSION = 3;
+
+/**
+ * Aspect-independent slope-angle shading weight (`0..0.24`) applied in `scripts/v3/terrain_close.py` alongside
+ * directional NW hillshade (Ortam brain proposal, owner-approved 9 Dec 2026): flat plains (`<= 0.035 rad` / `~2°`) get
+ * 0 darkening; steeper ridges and gorges darken smoothly regardless of compass orientation.
+ */
+export function slopeAngleShade(slopeRad: number): number {
+  if (!Number.isFinite(slopeRad) || slopeRad <= 0.035) return 0;
+  const norm = Math.min(1, Math.max(0, (slopeRad - 0.035) / (Math.PI / 3)));
+  return Math.round(Math.pow(norm, 1.15) * 0.24 * 10_000) / 10_000;
+}
 /** SRTM's ~30 m: closer tiles add nothing. */
 const MAX_TILE_ZOOM = 13;
 const MAX_TILES = 160;

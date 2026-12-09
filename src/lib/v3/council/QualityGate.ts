@@ -278,6 +278,7 @@ const ROW_RULES: readonly RowRule[] = [
   { test: /^Diyaloglu sahne oranı/, stage: "senaryo", area: "hikaye", weight: 1 },
   { test: /^Ağız senkronu:/, stage: "animasyon", area: "harita", weight: 1 },
   { test: /^Görsel lisansları:/, stage: "gorseller", area: "gorsel", weight: 2, block: "teknik" },
+  { test: /^Müzik lisansları:/, stage: "ses", area: "ses", weight: 2, block: "teknik" },
   { test: /^Dönem görselleri:/, stage: "gorseller", area: "gorsel", weight: 1 },
   { test: /^Gardırop:/, stage: "gorseller", area: "gorsel", weight: 1 },
   { test: /^Gerçek kişiler:/, stage: "gorseller", area: "dogruluk", weight: 1 },

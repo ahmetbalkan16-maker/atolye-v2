@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chroniclingCandidates, findPeriodCandidates, insertCaption, isHistoricalMapQuery, locMapCandidates, nasaCandidates, reservePrioritySlots, sourceName } from "../src/lib/v3/backgrounds/HistorySources";
-import { judgePrompt, type SceneForJudge } from "../src/lib/v3/backgrounds/BackgroundJudge";
+import { chroniclingCandidates, findPeriodCandidates, insertCaption, isHistoricalMapQuery, locMapCandidates, mapPlaceSearchQueries, mapPlaceTerms, nasaCandidates, rankMapsByPlaceName, reservePrioritySlots, sourceName } from "../src/lib/v3/backgrounds/HistorySources";
+import { judgePrompt, mapPlaceNameCriterion, type SceneForJudge } from "../src/lib/v3/backgrounds/BackgroundJudge";
 import type { CommonsCandidate } from "../src/lib/v3/backgrounds/CommonsProvider";
 import { judgeLicense } from "../src/lib/v3/backgrounds/LicenseFilter";
 import { allowedTransition, autoTransition } from "../src/lib/v3/director/Director";
@@ -327,6 +327,19 @@ async function main() {
       assert.equal(insertCaption(got[0]!, "en"), "Plan of the Battle of Waterloo, William Siborne, 1816 · Source: Library of Congress Geography and Map Division");
       const found = await withFetch(ok.fetchFn, () => findPeriodCandidates(path.join(tmp, "loc-maps-period"), { query: "Waterloo battle map" }, 1816, { env: {} }));
       assert.ok(found.report.some((r) => r === 'LOC Maps "Waterloo battle map": 1'), found.report.join(" | "));
+      // Automated place-name map search and vision toponym criterion (ortam-227).
+      assert.deepEqual(mapPlaceTerms("Old siege plan of the fortress", "Map: Belgrade, Serbia"), ["Belgrade", "Serbia", "fortress"]);
+      assert.deepEqual(mapPlaceSearchQueries("18th century siege plan", "Map: Belgrade, Serbia"), ["18th century siege plan", "Belgrade map"]);
+      const ranked = rankMapsByPlaceName(
+        [
+          { title: "LOC Map: General map of Danube provinces", description: "Danube river" },
+          { title: "LOC Map: Plan of Belgrade 1717", description: "Siege of Belgrade fortress" },
+        ],
+        ["Belgrade"],
+      );
+      assert.equal(ranked[0]!.title, "LOC Map: Plan of Belgrade 1717");
+      assert.equal(mapPlaceNameCriterion(scene(), cand), "", "non-map candidates keep exact judge prompt");
+      assert.match(judgePrompt(scene({ en: "Waterloo battle map", mekan: "Waterloo" }), { title: "LOC Map: Plan", source: "loc-maps" }, "arsiv"), /Map place names.*Waterloo/);
     });
   } finally {
     rmSync(tmp, { recursive: true, force: true });

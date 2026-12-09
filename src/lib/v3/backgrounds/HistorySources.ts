@@ -508,10 +508,55 @@ interface LocMapItem {
 }
 
 const HISTORICAL_MAP_QUERY = /\b(maps?|atlas(?:es)?|charts?|cartograph\w*|plan of|battle plan|siege plan|harita\w*)\b/i;
+const GENERIC_MAP_WORDS = new Set(["map", "maps", "atlas", "atlases", "chart", "charts", "plan", "plans", "of", "the", "and", "in", "at", "near", "around", "battle", "siege", "historical", "old", "ancient", "vintage", "city", "town", "harbour", "harbor", "river", "harita", "haritasi"]);
 
 /** Whether a period visual search explicitly asks for a historical map, atlas, chart or battle/siege plan. */
 export function isHistoricalMapQuery(query: string): boolean {
   return HISTORICAL_MAP_QUERY.test(query);
+}
+
+/**
+ * Distinct proper place-name tokens for automated historical map retrieval (Ortam brain proposal, owner-approved
+ * 9 Dec 2026: retrieve specific places of interest from large map libraries and match printed/catalogued place names).
+ */
+export function mapPlaceTerms(query: string, place?: string): string[] {
+  const cleanPlace = (place ?? "").replace(/^map\s*:\s*/i, "").trim();
+  const raw = `${cleanPlace} ${query}`;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const w of raw.split(/[^\p{L}\p{N}]+/u)) {
+    const low = w.toLowerCase();
+    if (w.length < 3 || /^\d+$/.test(w) || GENERIC_MAP_WORDS.has(low)) continue;
+    const key = fold(w);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(w);
+  }
+  return out;
+}
+
+/** Targeted place-name map search queries (the query itself, plus `<specific place> map` when the scene names a distinct place). */
+export function mapPlaceSearchQueries(query: string, place?: string): string[] {
+  const out = [query.trim()].filter(Boolean);
+  const cleanPlace = (place ?? "").replace(/^map\s*:\s*/i, "").split(/[,;(]/)[0]?.trim() ?? "";
+  if (cleanPlace.length >= 3 && !fold(query).includes(fold(cleanPlace))) {
+    out.push(`${cleanPlace} map`);
+  }
+  return out;
+}
+
+/** Reorders map candidates within the same period tier so maps naming the target place come ahead of generic region maps. */
+export function rankMapsByPlaceName<T extends Pick<CommonsCandidate, "title" | "description">>(candidates: readonly T[], placeTerms: readonly string[]): T[] {
+  if (!placeTerms.length || candidates.length <= 1) return [...candidates];
+  const keys = placeTerms.map(fold).filter(Boolean);
+  const score = (c: T) => {
+    const hay = fold(`${c.title} ${c.description ?? ""}`);
+    return keys.filter((k) => hay.includes(k)).length;
+  };
+  return candidates
+    .map((c, i) => ({ c, i, s: score(c) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.c);
 }
 
 /**
@@ -575,6 +620,8 @@ export interface PeriodSearch {
   readonly wiki?: string;
   /** Search words for a period image ("Rumelihisarı engraving"). */
   readonly query: string;
+  /** Scene's specific geographical place (`mekan`), used for automated place-name map retrieval when searching historical maps. */
+  readonly place?: string;
   /** More searches: historical spellings and the names travellers and artists used ("Roumeli Hissar"). */
   readonly alternatives?: readonly string[];
   readonly commonsCategory?: string;
@@ -703,7 +750,11 @@ export async function findPeriodCandidates(
     }
     for (const q of [...new Set(extra)].filter((q) => fold(q) !== fold(s.query)).slice(0, 6)) await take(`Commons "${q}"`, () => commons(q));
     const mapQuery = [s.query, ...(s.alternatives ?? [])].find(isHistoricalMapQuery);
-    if (mapQuery) await take(`LOC Maps "${mapQuery}"`, () => locMapCandidates(cacheDir, mapQuery));
+    if (mapQuery) {
+      for (const mq of mapPlaceSearchQueries(mapQuery, s.place)) {
+        await take(`LOC Maps "${mq}"`, () => locMapCandidates(cacheDir, mq));
+      }
+    }
   };
   // Each group in the recipe's order; without a recipe the general search alone, as it always was.
   for (const group of opts.sourceOrder ?? (["general"] as const)) {
@@ -726,10 +777,16 @@ export async function findPeriodCandidates(
   // Before photography a photo taken after 1900 cannot be a period image: such candidates are not even judged (the
   // Rubicon run spent minutes on 43 photos of modern Rimini, each preview hitting Wikimedia's rate limit).
   const ancient = periodEnd !== undefined && periodEnd < 1850;
-  const ranked = all.map((c, i) => ({ c, i, r: periodRank(c.year, periodEnd) }));
+  const placeKeys = isHistoricalMapQuery(s.query) ? mapPlaceTerms(s.query, s.place).map(fold).filter(Boolean) : [];
+  const placeHits = (c: CommonsCandidate) => {
+    if (!placeKeys.length) return 0;
+    const hay = fold(`${c.title} ${c.description}`);
+    return placeKeys.filter((k) => hay.includes(k)).length;
+  };
+  const ranked = all.map((c, i) => ({ c, i, r: periodRank(c.year, periodEnd), p: placeHits(c) }));
   const candidates = ranked
     .filter((x) => !(ancient && x.r === 2))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .sort((a, b) => a.r - b.r || b.p - a.p || a.i - b.i)
     .map((x) => x.c);
   return { candidates, later: ranked.filter((x) => ancient && x.r === 2).map((x) => x.c), report };
 }

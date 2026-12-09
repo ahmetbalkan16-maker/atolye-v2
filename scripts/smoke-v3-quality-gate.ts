@@ -177,4 +177,12 @@ scenario("stock AI phrasing in the narration is a one-point deduction in the sto
   assert.match(producer, /row\(!h\.length, `Yapay zekâ kalıpları:[^\n]*, false\)\)\(slopHits\(episode\)\)/);
 });
 
+scenario("music licenses row (ses-225): a failed music license blocks publishing as a technical blocker", () => {
+  const fail = qcRowCheck("- [ ] Müzik lisansları: Royalty-Free — SORUN: shady: müzik lisansı \"Royalty-Free\" doğrulanmadı (UNKNOWN)", true)!;
+  assert.deepEqual([fail.known, fail.stage, fail.area, fail.block, fail.ok], [true, "ses", "ses", "teknik", false]);
+  const gate = scoreGate([fail]);
+  assert.equal(gate.verdict, "engelli");
+  assert.match(gate.blockers[0]!, /^TEKNİK: Müzik lisansları:/);
+});
+
 console.log(`PASS (${scenarios} scenarios)`);

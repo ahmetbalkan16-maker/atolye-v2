@@ -68,6 +68,29 @@ export function shownLicenceProblem(c: CreditRecord, env: Readonly<Record<string
   return undefined;
 }
 
+/** Atölye's locally composed ACE-Step music beds (MusicComposer.composedTrack). */
+const OWN_MUSIC = /\bACE-Step\b|Atölye'nin kendi üretimi|^Atölye\b/i;
+
+/**
+ * Verifies a background music track's license for monetised YouTube publishing (Ses brain proposal, owner-approved
+ * 9 Dec 2026: vague "royalty-free" labels without an explicit open license risk Content ID demonetization). Locally
+ * composed ACE-Step beds pass; external tracks must declare a whitelisted free license (`PD`, `CC0`, `CC-BY`, or
+ * owner-approved `CC-BY-SA`) and, when attribution is required, carry a non-empty attribution string.
+ */
+export function musicLicenseProblem(
+  track: { readonly title: string; readonly license?: string | null; readonly source?: string | null; readonly attribution?: string | null },
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
+  if (OWN_MUSIC.test(track.source ?? "") || OWN_MUSIC.test(track.license ?? "")) return undefined;
+  const raw = (track.license ?? "").trim();
+  if (!raw) return `${track.title}: müzik lisansı belirtilmemiş`;
+  const v = judgeLicense(raw);
+  if (!v.ok) return `${track.title}: müzik lisansı "${raw}" doğrulanmadı (${v.reason})`;
+  if (v.family === "CC-BY-SA" && !shareAlikeAllowed(env)) return `${track.title}: CC BY-SA müzik, owner onayı yok (ATOLYE_V3_BYSA_IZIN=1)`;
+  if (v.attributionRequired && !(track.attribution ?? "").trim()) return `${track.title}: ${v.family} müzik için zorunlu atıf (attribution) eksik`;
+  return undefined;
+}
+
 /** Plain-text attribution line for the YouTube description and CREDITS.md. */
 export function attributionLine(c: CreditRecord): string {
   const parts = [`"${c.title}"`, c.author ? `— ${c.author}` : "", `(${c.license}${c.licenseUrl ? `, ${c.licenseUrl}` : ""})`, c.sourceUrl ? c.sourceUrl : ""];

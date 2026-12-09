@@ -1,3 +1,9 @@
+## 2026-12-09 (2) — 6 queued Atölye V3 brain proposals resolved (2 marked existing/filtered, 4 integrated)
+
+- Audited 6 newly queued V3 brain proposals: marked local Whisper transcription (`gelistirici-228`, already handled by `whisper.cpp` in `LipSync.ts` and `ExtraSpeech.ts`) and repeated primary-source prioritization (`arastirma-230`, already integrated in `21496f05`) as done and added fit-filter rules in `BrainWebStudy.ts`.
+- Integrated 4 missing capabilities: background music license verification and technical QC gate (`LicenseFilter.musicLicenseProblem`, `Mixer.verifiedMusicTracks`, `QualityGate.ts`, `scripts/atolye-v3.ts`), aspect-independent slope-angle shading on close terrain elevation tiles (`scripts/v3/terrain_close.py`, `Relief.slopeAngleShade`), automated place-name historical map queries and vision toponym verification (`HistorySources.ts`, `BackgroundJudge.mapPlaceNameCriterion`), and micro-edit reaction silence plus smooth character-reaction camera highlights (`Timeline.hasReactionAct`, `Director.reactionHighlightAct`).
+- Verified with root and Remotion `tsc --noEmit`, local ESLint (`scripts/lint-yerel.mjs`), and V3 smoke suites. No video was generated or published.
+
 ## 2026-12-09 — 7 newly approved Atölye V3 brain proposals resolved (3 marked existing/filtered, 4 integrated)
 
 - Audited 7 newly approved V3 brain proposals: marked 3 already-implemented capabilities as done (`DirectorCouncil.noteStatus` Birdwatch bridging fact-check rule, `Timeline.edgeSilence`/`punchlineGap` phonetic pause timing, and `Mixer`/`SoundRepair` two-pass `-14 LUFS` EBU R128 loudness normalization) and added fit-filter rules in `BrainWebStudy.ts` so they are not re-proposed.

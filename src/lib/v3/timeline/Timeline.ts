@@ -47,9 +47,11 @@ export interface TimelineOptions {
   readonly introS?: number;
   /** The least pause a listener hears before a punchline, measured on the words (see punchlineGap; 0/absent = off). */
   readonly punchlineBeatS?: number;
+  /** Meaningful micro-edit silence after a dramatic character reaction act on the previous line (0/absent = off). */
+  readonly reactionBeatS?: number;
 }
 
-export const DEFAULT_TIMELINE: TimelineOptions = { sceneLead: 0.3, sceneTail: 0.45, replyGap: 0.28, sameSpeakerGap: 0.16, punchlineBeatS: 0.55 };
+export const DEFAULT_TIMELINE: TimelineOptions = { sceneLead: 0.3, sceneTail: 0.45, replyGap: 0.28, sameSpeakerGap: 0.16, punchlineBeatS: 0.55, reactionBeatS: 0.44 };
 
 /**
  * Quiet inside a take before its first word and after its last one (whisper's word timings; none known = 0). The gap
@@ -77,7 +79,22 @@ function isPunchline(scene: Episode["sahneler"][number], line: Episode["sahneler
   return scene.duygu === "komik" && Boolean(line.balon?.trim());
 }
 
-/** Lays every line end to end with natural 150–400 ms gaps (longer before a punchline). `audio[s][l]` is scene s, line l. */
+/**
+ * Whether a line triggers a visible listener reaction on stage (`oyun` on another character with shock, fear or an
+ * exclamation/question mark — Kurgu brain micro-edit timing proposal, owner-approved 9 Dec 2026): leaving a measured
+ * `reactionBeatS` breath after the line lets the reaction register before the next speaker cuts in.
+ */
+export function hasReactionAct(line: Episode["sahneler"][number]["satirlar"][number]): boolean {
+  return Boolean(
+    line.oyun?.some(
+      (a) =>
+        a.karakter !== line.karakter &&
+        (a.efekt === "unlem" || a.efekt === "soru" || a.jest === "sasir" || a.duygu === "saskin" || a.duygu === "korkmus"),
+    ),
+  );
+}
+
+/** Lays every line end to end with natural 150–400 ms gaps (longer before a punchline or after a character reaction). `audio[s][l]` is scene s, line l. */
 export function buildTimeline(episode: Episode, audio: readonly (readonly LineAudio[])[], opts: TimelineOptions = DEFAULT_TIMELINE): EpisodeTimeline {
   const lines: LineTiming[] = [];
   const scenes: SceneTiming[] = [];
@@ -93,7 +110,11 @@ export function buildTimeline(episode: Episode, audio: readonly (readonly LineAu
       if (prevSpeaker !== undefined) {
         const gap = prevSpeaker === line.karakter ? opts.sameSpeakerGap : opts.replyGap;
         const prev = audio[si]![li - 1]!;
-        t += opts.punchlineBeatS && isPunchline(scene, line) ? punchlineGap(prev, a, gap, opts.punchlineBeatS) : gap;
+        const prevLine = scene.satirlar[li - 1]!;
+        const punchBeat = opts.punchlineBeatS && isPunchline(scene, line) ? opts.punchlineBeatS : 0;
+        const reactBeat = opts.reactionBeatS && hasReactionAct(prevLine) ? opts.reactionBeatS : 0;
+        const beatS = Math.max(punchBeat, reactBeat);
+        t += beatS > 0 ? punchlineGap(prev, a, gap, beatS) : gap;
       }
       lines.push({ ...a, sceneIndex: si, lineIndex: li, speaker: line.karakter, start: t, end: t + a.duration });
       t += a.duration;
@@ -121,5 +142,13 @@ export function fitTimeline(episode: Episode, audio: readonly (readonly LineAudi
   const pauses = timeline.duration - (timeline.intro ?? 0) - speech;
   if (pauses <= 0) return timeline;
   const k = Math.max(MIN_PAUSE_SHARE, 1 - (timeline.duration - maxS) / pauses);
-  return buildTimeline(episode, audio, { ...opts, sceneLead: opts.sceneLead * k, sceneTail: opts.sceneTail * k, replyGap: opts.replyGap * k, sameSpeakerGap: opts.sameSpeakerGap * k, ...(opts.punchlineBeatS ? { punchlineBeatS: opts.punchlineBeatS * k } : {}) });
+  return buildTimeline(episode, audio, {
+    ...opts,
+    sceneLead: opts.sceneLead * k,
+    sceneTail: opts.sceneTail * k,
+    replyGap: opts.replyGap * k,
+    sameSpeakerGap: opts.sameSpeakerGap * k,
+    ...(opts.punchlineBeatS ? { punchlineBeatS: opts.punchlineBeatS * k } : {}),
+    ...(opts.reactionBeatS ? { reactionBeatS: opts.reactionBeatS * k } : {}),
+  });
 }

@@ -15,8 +15,9 @@ import { shellOutcome, TORPEDO_EVERY_S, TORPEDO_RUN_S } from "../remotion-v3/src
 import { fitLossDelaysS, LOSS_TAIL_S, unitLossDelaysS } from "../src/lib/v3/maps/MapBuilder";
 import { readWavPcm16 } from "../src/lib/v3/lipsync/LipSync";
 import { BATTLE_LUFS, BED_RATES, battleCredit, battleEvents, battleLibrary, battleWindows, splitHits, VOLLEY_SHOTS, VOLLEY_SPREAD_S, windowGain } from "../src/lib/v3/mix/BattleBed";
-import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, BED_TRIM_MAX_DB, bedMarginImproved, bedTrimDb, ambienceRuns, FADE_CURVE, LOOP_SEAM_S, loopSeamFilter, BATTLE_DUCK_RATIO, DUCK_ATTACK_MS, EFFECT_DUCK_RATIO, EFFECT_DUCK_THRESHOLD, EFFECT_LINE_MIN_HZ, MAX_SCENES_PER_TRACK, mixGraph, placeSamples, planMusic, SAMPLE_RATE, SFX_CATEGORY, sceneMusicMood, sfxCues, sfxLibraryFile, sfxLibraryFiles, SHOT_EVERY_S, SHOT_FLIGHT_S, flakCues, vehicleFireCues, writerMusicMood, HOOK_STING, CUT_IMPACT, SFX_LEAD_S, SPEECH_COMPRESS, speechCompressFilter } from "../src/lib/v3/mix/Mixer";
-import { composeBeds, compositionCaption, compositionKey, HORN_WORDS, longerRequest, MIN_PIECE_REQUEST_S, periodInstruments, PIECE_PAUSE_KEEP_S, pieceProblems, pieceShapeFilter, TURBO_SHIFT } from "../src/lib/v3/mix/MusicComposer";
+import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, BED_TRIM_MAX_DB, bedMarginImproved, bedTrimDb, ambienceRuns, FADE_CURVE, LOOP_SEAM_S, loopSeamFilter, BATTLE_DUCK_RATIO, DUCK_ATTACK_MS, EFFECT_DUCK_RATIO, EFFECT_DUCK_THRESHOLD, EFFECT_LINE_MIN_HZ, MAX_SCENES_PER_TRACK, mixGraph, placeSamples, planMusic, SAMPLE_RATE, SFX_CATEGORY, sceneMusicMood, sfxCues, sfxLibraryFile, sfxLibraryFiles, SHOT_EVERY_S, SHOT_FLIGHT_S, flakCues, vehicleFireCues, verifiedMusicTracks, writerMusicMood, HOOK_STING, CUT_IMPACT, SFX_LEAD_S, SPEECH_COMPRESS, speechCompressFilter } from "../src/lib/v3/mix/Mixer";
+import { musicLicenseProblem } from "../src/lib/v3/backgrounds/LicenseFilter";
+import { composeBeds, composedTrack, compositionCaption, compositionKey, HORN_WORDS, longerRequest, MIN_PIECE_REQUEST_S, periodInstruments, PIECE_PAUSE_KEEP_S, pieceProblems, pieceShapeFilter, TURBO_SHIFT } from "../src/lib/v3/mix/MusicComposer";
 import { ambiencePrompt, designSounds, eraOf, HIT_SECONDS, IMPACT, impactProblems, MAX_AMBIENCE_PLACES, MIN_ONSET_CONTRAST_DB, onsetContrastDb, PERCUSSIVE, periodHitRequest, periodSfxPrompt, repeatFilter, SfxDesigner, SFX_SEED_TRIES, soundKey, type SoundOutcome, soundProblems, type SoundRequest } from "../src/lib/v3/mix/SfxDesigner";
 import type { V3Paths } from "../src/lib/v3/V3Paths";
 import { parseSsmlNarration, splitDirections } from "../src/lib/v3/tts/StageDirections";
@@ -965,6 +966,22 @@ async function main() {
     assert.equal(ssml.speed, 0.92);
     assert.ok(ssml.directions.includes("dramatic pause") && ssml.directions.includes("slower pace") && ssml.directions.includes("lower, deeper voice") && ssml.directions.includes("emphasized delivery"), JSON.stringify(ssml.directions));
     assert.equal(parseSsmlNarration('<prosody rate="112%">March!</prosody>').speed, 1.12);
+  });
+
+  await scenario("royalty-free music license verification (ses-225): vague 'royalty-free', NC/ND and unattributed CC-BY beds are rejected; ACE-Step, CC0 and attributed CC-BY pass", () => {
+    assert.equal(musicLicenseProblem(composedTrack("/tmp/a.wav", "epic")), undefined, "ACE-Step local bed passes");
+    assert.equal(musicLicenseProblem({ title: "atolye-bed-01", license: "CC0-1.0", attribution: null }), undefined);
+    assert.equal(musicLicenseProblem({ title: "duck", license: "CC-BY-4.0", attribution: '"duck" Kevin MacLeod' }), undefined);
+    assert.match(musicLicenseProblem({ title: "mystery", license: "Royalty-Free" }) ?? "", /doğrulanmadı \(UNKNOWN\)/);
+    assert.match(musicLicenseProblem({ title: "nc", license: "CC BY-NC 4.0", attribution: "Author" }) ?? "", /doğrulanmadı \(NC\)/);
+    assert.match(musicLicenseProblem({ title: "no-credit", license: "CC-BY-4.0", attribution: "" }) ?? "", /zorunlu atıf/);
+    assert.match(musicLicenseProblem({ title: "missing", license: null }) ?? "", /belirtilmemiş/);
+    const pool = [
+      track("epic", "armies"),
+      { ...track("epic", "shady"), license: "Royalty-free platform pack" },
+      { ...track("epic", "uncredited"), attribution: null },
+    ];
+    assert.deepEqual(verifiedMusicTracks(pool, {}).map((t) => t.title), ["armies"]);
   });
 
   console.log(`V3 mix smoke: PASS (${scenarios} scenarios)`);

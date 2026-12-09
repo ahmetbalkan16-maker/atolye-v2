@@ -44,7 +44,7 @@ import { ambushMapLacks, isAmbushMap, toldFog } from "../src/lib/v3/maps/AmbushM
 import { landOf } from "../src/lib/v3/maps/LandUnits";
 import { directBattleMaps, keepOpeningOnMap, mapProblems, markMapPictures, toldNotShown, settleFallMarks, shareProblems, toldKilled } from "../src/lib/v3/script/MapRules";
 import { mapSpeakers, sideStems } from "../src/lib/v3/maps/MapSpeakers";
-import { closeTiles, reliefSize } from "../src/lib/v3/maps/Relief";
+import { closeTiles, reliefSize, slopeAngleShade } from "../src/lib/v3/maps/Relief";
 import { assembleLand, chainWays, joinRings, riversFromOverpass, closeCoastFor, closeRiversFor, coastBox, coastBoxes, coastFile, coveringCoastBox, inland, keepCoastBox, riverBoxes, riverFile, simplifyLine } from "../src/lib/v3/maps/CloseCoast";
 import { applyAtlasErrata, ATLAS_ERRATA, atlasYear, clipToConvex, isPolity, nearestSnapshots, snapshotFile, withAtlasYears } from "../src/lib/v3/maps/HistoricalBorders";
 import { CLOSE_MIN_ZOOM_KM, MIN_ZOOM_KM, withRouteZoom, zoomOnShortRoutes } from "../src/lib/v3/maps/RouteZoom";
@@ -67,7 +67,7 @@ import { narrateMoves, NEXT_MOVE_S, unitWords, wordStem } from "../src/lib/v3/ma
 import { portraitRetry } from "../src/lib/v3/faces/LikenessDesigner";
 import { V3Budget } from "../src/lib/v3/script/V3Budget";
 import { chiefOnPart, colourName, historianOnPart, lessonBlock, qualifyParts, reviewCostumes } from "../src/lib/v3/wardrobe/WardrobeBrain";
-import { buildTimeline, DEFAULT_TIMELINE, edgeSilence, fitTimeline, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
+import { buildTimeline, DEFAULT_TIMELINE, edgeSilence, fitTimeline, hasReactionAct, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
 import { normalizeForSpeech, numberToTurkish, ordinalTurkish } from "../src/lib/v3/tts/TurkishText";
 import { closeWaterFor } from "../src/lib/v3/maps/MapGround";
 
@@ -4389,6 +4389,50 @@ async function main() {
     }
     const detected = detectBeatGrid(pulse, sr);
     assert.ok(Math.abs(detected.bpm - 120) <= 2, `detected BPM ${detected.bpm} (expected ~120)`);
+
+    // 6. Slope-angle shading curve (ortam-226): flat plains stay unshaded, steeper ridges/gorges darken monotonically up to 0.24.
+    assert.equal(slopeAngleShade(0), 0);
+    assert.equal(slopeAngleShade(0.03), 0);
+    assert.ok(slopeAngleShade(0.25) > 0 && slopeAngleShade(0.6) > slopeAngleShade(0.25));
+    assert.equal(slopeAngleShade(Math.PI / 2), 0.24);
+
+    // 7. Micro-edit timing rules (kurgu-229): meaningful reaction silence after dramatic listener reactions + smooth camera reaction highlight.
+    const reactEp: Episode = {
+      ...sampleEpisode(),
+      sahneler: [
+        {
+          ...sampleEpisode().sahneler[0]!,
+          sahne_duzeni: [
+            { karakter: "mehmed", x: 0.35 },
+            { karakter: "halil", x: 0.65 },
+          ],
+          satirlar: [
+            { karakter: "anlatici", metin: "The messenger drops the sealed decree.", duygu: "notr", oyun: [{ karakter: "halil", duygu: "saskin", efekt: "unlem", jest: "sasir" }] },
+            { karakter: "mehmed", metin: "Read it aloud.", duygu: "kararli" },
+          ],
+        },
+      ],
+    };
+    assert.equal(hasReactionAct(reactEp.sahneler[0]!.satirlar[0]!), true);
+    assert.equal(hasReactionAct(reactEp.sahneler[0]!.satirlar[1]!), false);
+    const tightWordTake = (d: number): LineAudio => ({ ...fakeAudio(d), words: [{ text: "a", start: 0.02, end: d - 0.02 }] });
+    const reactTl = buildTimeline(reactEp, [[tightWordTake(2.4), tightWordTake(1.8)]]);
+    assert.ok(Math.abs(reactTl.lines[1]!.start - reactTl.lines[0]!.end - (0.44 - 0.04)) < 1e-6, `reaction silence gap=${reactTl.lines[1]!.start - reactTl.lines[0]!.end}`);
+    const reactPlan = buildRenderPlan({
+      episode: reactEp,
+      timeline: reactTl,
+      cast: toRenderCast(reactEp.oyuncu_kadrosu, "kukla"),
+      accessories: [],
+      backgrounds: [{ src: "bg/a.png", kind: "set" }],
+      fps: 30,
+      width: 1920,
+      height: 1080,
+      showCaptions: false,
+    });
+    assert.ok(
+      reactPlan.shots[0]!.camera.some((k) => k.ease === "smooth" && k.zoom >= 1.3 && k.cx > 0.55),
+      `smooth micro-edit camera push highlights reacting listener: ${JSON.stringify(reactPlan.shots[0]!.camera)}`,
+    );
   });
 
   console.log(`V3 episode/director smoke: PASS (${scenarios} scenarios)`);

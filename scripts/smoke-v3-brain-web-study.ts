@@ -352,6 +352,8 @@ async function main(): Promise<void> {
     assert.equal(studyFitRefusal(idea("Implement crowd-sourced fact checking", "Adopt Birdwatch or Fact Bounty.")), "bizde zaten var: kurulda disiplinler arası Birdwatch köprüleme kuralı + birebir kaynak doğrulaması");
     assert.equal(studyFitRefusal(idea("Incorporate phonetic pause measurements")), "bizde zaten var: Timeline.edgeSilence + punchlineGap fonetik duraklama ölçümü");
     assert.equal(studyFitRefusal(idea("Apply LUFS target level to final mix", "Standardize output to -23 LUFS (EBU R128).")), "bizde zaten var: Mixer iki geçişli -14 LUFS / -1.5 dBTP loudnorm + SoundRepair");
+    assert.equal(studyFitRefusal(idea("Integrate Whisper support for transcription", "FFmpeg 8.0 adds Whisper speech-to-text processing.")), "bizde zaten var: LipSync ve ExtraSpeech içinde yerel whisper.cpp transkripsiyon ve kelime hizalama");
+    assert.equal(studyFitRefusal(idea("Prioritize primary sources for historical claims")), "bizde zaten var: WebResearch ve ScriptPrompts birincil kaynak arşivlerine öncelik veriyor");
     assert.equal(studyFitRefusal(idea("Give each soldier a rank badge on the uniform")), undefined, "a plain uniform detail is not the atlas");
     assert.equal(studyFitRefusal(idea("Integrate automated video editing tools")), "dış araç/servis ekleme");
     assert.equal(studyFitRefusal({ ...idea("Keep battle arrows clear of state names"), part: "marketing" }), "stüdyonun bir parçasına bağlı değil");

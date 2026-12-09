@@ -1,6 +1,6 @@
 import type { AIProvider } from "../../ai/providers/AIProvider";
 import { MODERN_SHIPS_FROM } from "../episode/Period";
-import { periodEndYear } from "./HistorySources";
+import { isHistoricalMapQuery, periodEndYear } from "./HistorySources";
 
 /**
  * Picks a scene's image by looking at it: a local vision model (gemma4 through Ollama) scores each candidate's
@@ -43,6 +43,18 @@ export interface SceneForJudge {
 export function recognisabilityCriterion(scene: Pick<SceneForJudge, "taninirlik" | "konu">): string {
   if (!scene.taninirlik) return "";
   return `- Recognisability (applies to "puan"): the opening picture must make the subject ("${scene.konu}") recognisable at first glance, to a viewer who has never read about it. If the picture does not show the subject itself — a generic street, terrace, crowd, room, landscape or a detail that nobody could name without the caption — "puan" is at most 4 however sharp, beautiful or period-correct it is. A well-known landmark, the famous object, the named person's face or the event's unmistakable moment fills 9–10.
+`;
+}
+
+/**
+ * Vision place-name reading rule for historical map candidates (Ortam brain proposal, owner-approved 9 Dec 2026):
+ * old parchment maps all look period-authentic, so the vision referee reads visible printed place names, toponyms and
+ * cartouche titles on the map to verify it actually depicts the scene's place.
+ */
+export function mapPlaceNameCriterion(scene: Pick<SceneForJudge, "konu" | "mekan" | "en">, c: Pick<JudgeCandidate, "title" | "source">): string {
+  if (c.source !== "loc-maps" && !isHistoricalMapQuery(`${scene.en} ${c.title}`)) return "";
+  const target = scene.mekan?.trim() || scene.konu;
+  return `- Map place names (applies to "puan"): read the visible printed place names, toponyms and cartouche labels on the map to verify it depicts "${target}" ("${scene.konu}"). If readable labels on the map name a different region, city or battle, score "puan" 0–3 even when the map's age and parchment style fit the period.
 `;
 }
 
@@ -96,7 +108,7 @@ const VERDICT_SCHEMA = {
   required: ["puan", "donem", "modern", "tur", "gosterilen", "sorun"],
 };
 
-const SOURCE_NAME: Readonly<Record<string, string>> = { wikipedia: "the Wikipedia article about the subject", met: "The Metropolitan Museum of Art", commons: "Wikimedia Commons", openverse: "Openverse (openly licensed collections)", aic: "the Art Institute of Chicago", cleveland: "the Cleveland Museum of Art", nasa: "NASA (public-domain mission imagery)", chronicling: "a Library of Congress newspaper page (Chronicling America)" };
+const SOURCE_NAME: Readonly<Record<string, string>> = { wikipedia: "the Wikipedia article about the subject", met: "The Metropolitan Museum of Art", commons: "Wikimedia Commons", openverse: "Openverse (openly licensed collections)", aic: "the Art Institute of Chicago", cleveland: "the Cleveland Museum of Art", nasa: "NASA (public-domain mission imagery)", chronicling: "a Library of Congress newspaper page (Chronicling America)", "loc-maps": "the Library of Congress Geography and Map Division" };
 
 /**
  * A story of our own times (owner's 2026 Iran war Short, 27 Nov 2026): the period IS the modern world, so an archive
@@ -272,7 +284,7 @@ Look at the image and score 0–10:
 - "donem" (period): does it show the subject as it was in ${scene.donem}? 9–10 an artwork, manuscript, map, engraving or photograph made in that period; 7–8 a later painting or engraving of that period with nothing modern in it; 4–6 a later depiction that mixes in later things; 0–3 a photo taken long after the period (the place as it stands today), or anything with modern elements (cars, asphalt, power lines, modern buildings, ferries or boats with engines, people in modern clothes, signs, logos), a reconstruction for tourists, a watermark.
 - "modern": true if anything modern is visible at all.
 - "tur": eser (painting, miniature, engraving, mosaic, manuscript), harita, fotograf, cizim (plan, diagram), diger.
-${presentDay(scene.donem) ? `${PRESENT_DAY_NOTE(scene.donem)}\n` : ""}${recognisabilityCriterion(scene)}Judge the image, not the file name.
+${presentDay(scene.donem) ? `${PRESENT_DAY_NOTE(scene.donem)}\n` : ""}${recognisabilityCriterion(scene)}${mapPlaceNameCriterion(scene, c)}Judge the image, not the file name.
 ${answer}`;
 }
 

@@ -141,6 +141,21 @@ const TWO_SHOT_Y = 0.6;
 const SILENT_ACTS: readonly V3Gesture[] = ["isaret_et", "omuz_silk", "kollari_kavustur", "dusun"];
 
 /**
+ * Picks the non-speaking character reaction act on a line worth a micro-edit camera highlight (Kurgu brain proposal,
+ * owner-approved 9 Dec 2026: highlight character reactions to important moments without breaking the 1.5 s shot rule).
+ */
+export function reactionHighlightAct<T extends { readonly karakter: string; readonly jest?: string; readonly duygu?: string; readonly efekt?: string; readonly at?: number }>(
+  acts: readonly T[],
+  speakerId: string,
+): T | undefined {
+  return acts.find(
+    (a) =>
+      a.karakter !== speakerId &&
+      (a.efekt === "unlem" || a.efekt === "soru" || a.jest === "sasir" || a.duygu === "saskin" || a.duygu === "korkmus"),
+  );
+}
+
+/**
  * Half-frame audio lead for lip-sync cues (Ses brain proposal, 20261208T070129-ses-204): shifting mouth-shape changes
  * half a frame ahead of the acoustic onset compensates for visual perception lag so syllables feel locked to the voice,
  * never earlier than the line's own start frame.
@@ -1435,7 +1450,15 @@ export function buildRenderPlan(input: DirectorInput): V3RenderPlan {
           key(ls - 1, last.zoom, last.cx, last.cy, "smooth");
           framed(ls, wide.from, 0.5, wide.y, "cut", []);
         }
-        framed(le, wide.to, drift, wide.y, "smooth", []);
+        const react = hasPerformers && le - ls >= f(1.8) ? reactionHighlightAct(acts, line.karakter) : undefined;
+        const reactor = react ? tracks.get(react.karakter) : undefined;
+        if (reactor) {
+          const midFrame = Math.min(le - f(0.4), ls + Math.max(f(0.6), Math.round((le - ls) * (react!.at ?? 0.5))));
+          if (midFrame > ls + 2) framed(midFrame, wide.to, drift, wide.y, "smooth", []);
+          framed(le, 1.38, reactor.x, faceOf(react!.karakter), "smooth", [react!.karakter]);
+        } else {
+          framed(le, wide.to, drift, wide.y, "smooth", []);
+        }
         prevSpeaker = undefined;
         // A line acted out above keeps its acts; the rest of a silent scene follows its mood.
         if (silentScene) {

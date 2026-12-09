@@ -1,3 +1,15 @@
+## 9 Aralık 2026 (2) — Kuyruktaki 6 yeni Atölye beyni önerisi: bizde olanlar işaretlendi, eksikler entegre edildi (dalda, CANLIYA ALINMADI)
+
+Sahip emri ("atölye beyinlerine bak kuyrukta bekleyenleri hallet bizim sistemimide olanları var diye işaretle olmayanları entegre et"): kuyrukta bekleyen 6 yeni önerinin tamamı incelenip kapatıldı:
+- **Bizde zaten var (2 öneri — kod değişikliği gerekmedi, `yapildi` işaretlendi ve `BrainWebStudy` filtresine işlendi):**
+  `gelistirici-228` (Whisper transkripsiyon entegrasyonu: `LipSync.ts` ve `ExtraSpeech.ts` içinde yerel `whisper.cpp` konuşmadan metne transkripsiyon, kelime zamanlaması hizalama ve fazladan konuşma denetimi zaten çalışıyor), `arastirma-230` (birincil tarihsel kaynaklara öncelik verme: `21496f05` commit'indeki `arastirma-181` ile `WebResearch` ve `ScriptPrompts` içinde zaten entegre edildi).
+- **Eksik olup koda entegre edilenler (4 öneri):**
+  1. `ses-225` (`LicenseFilter.musicLicenseProblem`, `Mixer.verifiedMusicTracks`, `QualityGate.ROW_RULES` `^Müzik lisansları:`, `scripts/atolye-v3.ts`): telifsiz diye etiketlenen ancak açık lisansı doğrulanmamış (`Royalty-Free`, `NC`, `ND`, atıfsız `CC-BY` veya lisanssız) müzik parçalarının para kazanmayı düşürmemesi için miks planında elenmesi ve `QC.md` / `QualityGate` teknik engel satırıyla doğrulanması (ACE-Step yerel üretimler, `CC0`/`PD` ve atıflı `CC-BY` geçer).
+  2. `ortam-226` (`scripts/v3/terrain_close.py` `SLOPE_SHADE_RGB` + `steepness`, `Relief.ts` `CLOSE_RELIEF_VERSION = 3`, `slopeAngleShade`): yakın harita yükseklik karolarında kuzeybatı yönlü güneş gölgelemesinin yıkadığı dik sırt ve boğazlara bakıdan bağımsız eğim açısı gölgelemesi (slope-angle shading) eklendi.
+  3. `ortam-227` (`HistorySources.mapPlaceTerms`, `mapPlaceSearchQueries`, `rankMapsByPlaceName`, `PeriodSearch.place`, `BackgroundJudge.mapPlaceNameCriterion`, `scripts/atolye-v3.ts`): geniş harita kütüphanelerinde sahne mekan adına göre otomatik harita yer adı araması/sıralaması ve görsel hakemin eski haritalardaki basılı yer adlarını/kartuş yazılarını okuyarak yanlış bölge haritalarını elemesi.
+  4. `kurgu-229` (`Timeline.reactionBeatS = 0.44`, `hasReactionAct`, `Director.reactionHighlightAct`): sahnede önemli anlara şaşkınlık/korku/ünlem tepkisi veren karakterler için kelime sınırlarına göre ölçülen anlamlı tepki sessizliği ve `1,5 sn` kesme kuralını bozmadan tepki veren karaktere yumuşak mikro-kurgu kamera odaklaması.
+- Kanıt: root + Remotion `tsc --noEmit`, `terrain_close.py` derleme/duman kontrolü, yerel ESLint, `smoke-v3-mix`, `smoke-v3-quality-gate`, `smoke-v3-category-media`, `smoke-v3-episode-director`, `smoke-v3-brain-web-study`, `smoke-v3-backgrounds` PASS.
+
 ## 9 Aralık 2026 — Onaylı 7 yeni Atölye beyni önerisi: bizde olanlar işaretlendi, eksikler entegre edildi (dalda, CANLIYA ALINMADI)
 
 Sahip emri ("atölyenin beyinlerinde onayladıklarıma bak sistemimizde yoksa entegre et olanları var diye işaretle"): kuyrukta `onaylandi` durumunda bekleyen 7 yeni önerinin tamamı incelenip kapatıldı:
