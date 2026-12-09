@@ -19,7 +19,7 @@ import { AMBIENCE_FADE_S, AMBIENCE_LUFS, ambienceChain, BED_TRIM_MAX_DB, bedMarg
 import { composeBeds, compositionCaption, compositionKey, HORN_WORDS, longerRequest, MIN_PIECE_REQUEST_S, periodInstruments, PIECE_PAUSE_KEEP_S, pieceProblems, pieceShapeFilter, TURBO_SHIFT } from "../src/lib/v3/mix/MusicComposer";
 import { ambiencePrompt, designSounds, eraOf, HIT_SECONDS, IMPACT, impactProblems, MAX_AMBIENCE_PLACES, MIN_ONSET_CONTRAST_DB, onsetContrastDb, PERCUSSIVE, periodHitRequest, periodSfxPrompt, repeatFilter, SfxDesigner, SFX_SEED_TRIES, soundKey, type SoundOutcome, soundProblems, type SoundRequest } from "../src/lib/v3/mix/SfxDesigner";
 import type { V3Paths } from "../src/lib/v3/V3Paths";
-import { splitDirections } from "../src/lib/v3/tts/StageDirections";
+import { parseSsmlNarration, splitDirections } from "../src/lib/v3/tts/StageDirections";
 import { STUCK_MAX_S, stuckSeconds, voiceCredit } from "../src/lib/v3/tts/Tts";
 import { chooseEngine, REFERENCE_TEXT, voxcpmDescription, voxcpmLanguages, voxcpmText } from "../src/lib/v3/tts/Voxcpm";
 import type { EpisodeTimeline } from "../src/lib/v3/timeline/Timeline";
@@ -953,6 +953,18 @@ async function main() {
     // A wave touching zero on its way through is not silence; a long quiet tail is not a tick either.
     const crossing = Float32Array.from({ length: rate / 10 }, (_, i) => Math.round(1000 * Math.sin((2 * Math.PI * 200 * i) / rate)) / 1000);
     assert.deepEqual(ticks(faded(crossing), rate), []);
+  });
+
+  await scenario("SSML narration tags (ses-222): XML tags never reach TTS raw, breaks/prosody/emphasis/sub translate to pauses, tempo and acting cues while plain lines stay identical", () => {
+    const plain = splitDirections("(whispers) Cross the river now.");
+    assert.deepEqual(plain, { speech: "Cross the river now.", directions: ["whispers"] });
+    assert.equal("speed" in plain, false, "plain lines add no speed key");
+
+    const ssml = splitDirections('<speak><prosody rate="slow" pitch="low">Wait<break time="600ms"/>for the signal</prosody>, then <emphasis level="strong">strike</emphasis> <sub alias="the Fourteenth Legion">XIV</sub>!</speak>');
+    assert.equal(ssml.speech, "Wait… for the signal, then strike the Fourteenth Legion!");
+    assert.equal(ssml.speed, 0.92);
+    assert.ok(ssml.directions.includes("dramatic pause") && ssml.directions.includes("slower pace") && ssml.directions.includes("lower, deeper voice") && ssml.directions.includes("emphasized delivery"), JSON.stringify(ssml.directions));
+    assert.equal(parseSsmlNarration('<prosody rate="112%">March!</prosody>').speed, 1.12);
   });
 
   console.log(`V3 mix smoke: PASS (${scenarios} scenarios)`);

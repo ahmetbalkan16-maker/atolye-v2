@@ -50,7 +50,7 @@ import { categoryDescriptionBlock, chapterScenes, chapters, chapterText, descrip
 import { BRAIN_NAMES, chiefReview, CouncilLog, councilMarkdown, isMeasureBrain, writeCouncilReport } from "../src/lib/v3/council/Council";
 import { brainBudget, brainVision, steadyJudge } from "../src/lib/v3/council/BrainModels";
 import { activeAdditions, harvestReport, tunedSetting } from "../src/lib/v3/council/SelfImprovement";
-import { applyEdits, councilCapUsd, type CouncilSession, editLine, holdCouncil, sessionDebate, sourcedNumberFacts } from "../src/lib/v3/council/DirectorCouncil";
+import { applyEdits, councilCapUsd, type CouncilSession, editLine, holdCouncil, lowRetentionChunks, sessionDebate, sourcedNumberFacts } from "../src/lib/v3/council/DirectorCouncil";
 import { cutMeasures, detectCuts, gapLesson, isReferenceLesson, kindOf, listReferences, measureGaps, measuresLine, referenceTargets, speechMeasures, targetsLine, type VideoMeasures } from "../src/lib/v3/council/ReferenceStudy";
 import { designedWindows, frameKindAt, layoutReview, narratedSpans, pixelReview, qualityReview, qualityTimes, shortsUiReview } from "../src/lib/v3/council/QualityBrain";
 import { blockingLayoutFaults, type LayoutFault } from "../src/lib/v3/council/LayoutCheck";
@@ -1826,10 +1826,12 @@ async function main() {
 
     // Our own pace, measured like the studied references (ReferenceStudy): the same cut filter on the final video, the
     // speech from the timeline, where every speaker is known. Kept as olcum.json for the council and the idle loop.
+    let detectedCuts: readonly number[] = [];
     const ours: VideoMeasures | undefined = await (async () => {
       const lines = timeline.lines.map((l) => ({ start: l.start, end: l.end, text: splitDirections(episode.sahneler[l.sceneIndex]?.satirlar[l.lineIndex]?.metin ?? "").speech, turn: false }));
       const turns = timeline.lines.filter((l, i) => i > 0 && l.speaker !== timeline.lines[i - 1]!.speaker).length;
       const finalCuts = await detectCuts(paths.ffmpeg, f(final));
+      detectedCuts = finalCuts;
       // Two picture changes closer than OPENING_HOLD_S on the finished video (a transition's flash may count twice: told,
       // not a fault; the plan's own check above is the measure).
       const quick = finalCuts.slice(1).flatMap((t, i) => (t - finalCuts[i]! < OPENING_HOLD_S ? [`${finalCuts[i]!.toFixed(1)}–${t.toFixed(1)}`] : []));
@@ -1861,7 +1863,7 @@ async function main() {
           round: rotusTuru,
           canRevise,
           context: { baslik: episode.baslik, sureSn: durationS, shorts, tempo, qc: qc.filter((r) => r.startsWith("- [ ]")).map((r) => r.slice(6)), bulgular: council.findings.filter((x) => x.onem !== "bilgi").slice(0, 30).map((x) => `${BRAIN_NAMES[x.beyin]}: ${x.baslik}${x.yer ? ` (${x.yer})` : ""} — ${x.ayrinti.slice(0, 160)}`), kaynakSayilari: sourcedNumberFacts(bank, episode) },
-          times: timeline,
+          times: { ...timeline, ...(detectedCuts.length ? { lowRetention: lowRetentionChunks(episode, timeline.lines, detectedCuts, { durationS, minGapS: shorts ? 4.5 : 6 }) } : {}) },
           // Each critic: its rules, 2 lessons about the episode, its 2 newest, and 2 past cases of its own brain near the
           // topic or near its findings in this production (BrainBriefing, 13 Nov 2026).
           lessons: (b) => categoryLabel().then((cat) => criticBriefing(paths.workRoot, b, `${episode.konu} ${episode.donem}`, council.findings.filter((x) => x.beyin === b && x.onem !== "bilgi").slice(0, 8).map((x) => `${x.baslik} ${x.ayrinti.slice(0, 160)}`).join(" "), cat)).catch(() => []),

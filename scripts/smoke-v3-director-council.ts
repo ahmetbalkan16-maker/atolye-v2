@@ -12,12 +12,14 @@ import type { AIProvider, AIProviderResult } from "../src/lib/ai/providers/AIPro
 import {
   applyEdits,
   bubbleFor,
+  canCutLine,
   compactScript,
   councilCapUsd,
   councilMean,
   criticPrompt,
   DIRECTOR_BAR,
   directorPrompt,
+  lowRetentionChunks,
   noteStatus,
   findScene,
   lineIndex,
@@ -532,6 +534,57 @@ async function main() {
     await restoreRound(work, "final.mp4", 5);
     assert.equal(readFileSync(path.join(work, "episode.json"), "utf8"), "script-now");
     assert.ok(existsSync(path.join(work, "yonetmen-kurulu.json")));
+  });
+
+  await scenario("I low-retention chunks (kurgu-216): dead visual stretches mark cuttable filler lines, AYAS cuts safely and shifts downstream line cues", () => {
+    const base = episode.sahneler[1]!;
+    const padded: typeof episode = {
+      ...episode,
+      sahneler: [
+        episode.sahneler[0]!,
+        {
+          ...base,
+          yazi_karti: [{ metin: "ALEA IACTA EST", stil: "kelime", satir: 3 }],
+          satirlar: [
+            base.satirlar[0]!,
+            { karakter: "anlatici", metin: "Everyone waits in the cold wind by the dark water.", duygu: "notr" },
+            { karakter: "anlatici", metin: "Caesar brought 5,000 soldiers to the riverbank.", duygu: "notr" },
+            base.satirlar[3]!,
+            base.satirlar[5]!,
+          ],
+        },
+      ],
+    };
+    assert.equal(canCutLine(padded, MAP, 0), false, "opening hook is never cut");
+    assert.equal(canCutLine(padded, STAGE, 4), false, "closing line of episode is never cut");
+    assert.equal(canCutLine(padded, STAGE, 2), false, "a line with a sourced number is never cut");
+    assert.equal(canCutLine(padded, STAGE, 3), false, "a line anchored by a word card is never cut");
+    assert.equal(canCutLine(padded, STAGE, 1), true, "unreferenced filler line with no number is cuttable");
+
+    const lines = [
+      { sceneIndex: 1, lineIndex: 0, start: 12, end: 15 },
+      { sceneIndex: 1, lineIndex: 1, start: 15.2, end: 21.5 },
+      { sceneIndex: 1, lineIndex: 2, start: 21.7, end: 24.5 },
+    ];
+    const chunks = lowRetentionChunks(padded, lines, [0, 12, 15, 22, 30], { durationS: 30, minGapS: 4.5 });
+    assert.equal(chunks.length, 2);
+    const filler = chunks.find((c) => c.sahne === STAGE && c.satir === 1)!;
+    assert.ok(filler && filler.cuttable && filler.gapS === 7);
+    assert.match(compactScript(padded, { scenes: [{ start: 0, end: 12 }, { start: 12, end: 30 }], lowRetention: [filler] }), /#1 .* \[low-retention gap 7\.0 s, cuttable\]/);
+
+    const decision = parseDecision(padded, JSON.stringify({
+      ozet: "Dolgu satırı kesildi.",
+      duzeltmeler: [
+        { tur: "kes", sahne: STAGE, satir: 1, neden: "tutma düşüren dolgu" },
+        { tur: "kes", sahne: STAGE, satir: 2, neden: "kaynaklı sayı var, reddedilmeli" },
+        { tur: "kes", sahne: MAP, satir: 0, neden: "açılış kancası kesilmez" },
+      ],
+    }))!;
+    assert.deepEqual(decision.duzeltmeler, [{ tur: "kes", sahne: STAGE, satir: 1, neden: "tutma düşüren dolgu" }]);
+    assert.equal(editsStep(decision.duzeltmeler), "ses");
+    const trimmed = assertEpisode(applyEdits(padded, decision.duzeltmeler, []));
+    assert.equal(trimmed.sahneler[1]!.satirlar.length, 4);
+    assert.equal(trimmed.sahneler[1]!.yazi_karti![0]!.satir, 2, "downstream card line index shifted from 3 to 2");
   });
 
   console.log(`PASS (${scenarios} scenarios)`);

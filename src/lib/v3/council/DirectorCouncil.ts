@@ -46,6 +46,8 @@ export const CRITIC_SEES: Readonly<Record<Critic, readonly ("tempo" | "qc" | "bu
 export const DIRECTOR_BAR = 8;
 export const MAX_NOTES = 5;
 export const MAX_EDITS = 8;
+export const MAX_CUTS_PER_ROUND = 2;
+export const LOW_RETENTION_GAP_S = 4.5;
 
 /**
  * A council round's spend ceiling (inside the video's own cap): four critics and their replies on gpt-4.1-mini, AYAS
@@ -53,7 +55,7 @@ export const MAX_EDITS = 8;
  */
 export const councilCapUsd = (targetS: number): number => (targetS >= 300 ? 0.3 : 0.1);
 
-export type EditKind = "satir" | "oyun" | "set";
+export type EditKind = "satir" | "oyun" | "set" | "kes";
 
 export interface CriticNote {
   readonly id: string;
@@ -83,7 +85,8 @@ export interface CriticReply {
 export type DirectorEdit =
   | { readonly tur: "satir"; readonly sahne: string; readonly satir: number; readonly talimat: string; readonly neden: string }
   | { readonly tur: "oyun"; readonly sahne: string; readonly satir: number; readonly oyun: readonly LineAct[]; readonly sfx?: SfxId; readonly neden: string }
-  | { readonly tur: "set"; readonly sahne: string; readonly manzara?: V3Landscape; readonly tasarim?: string; readonly neden: string };
+  | { readonly tur: "set"; readonly sahne: string; readonly manzara?: V3Landscape; readonly tasarim?: string; readonly neden: string }
+  | { readonly tur: "kes"; readonly sahne: string; readonly satir: number; readonly neden: string };
 
 /** A line the script writer rewrote on AYAS's order. */
 export interface LineRewrite {
@@ -161,8 +164,19 @@ export function onStage(sc: EpisodeScene): Set<string> {
   return new Set(isStage(sc) ? (sc.sahne_duzeni ?? []).map((b) => b.karakter) : []);
 }
 
+export interface LowRetentionChunk {
+  readonly sahne: string;
+  readonly satir: number;
+  readonly fromS: number;
+  readonly toS: number;
+  readonly gapS: number;
+  readonly cuttable: boolean;
+}
+
 export interface ScriptTimes {
   readonly scenes: readonly { readonly start: number; readonly end: number }[];
+  /** Low-retention stretches identified on the cut (`lowRetentionChunks`), so the council can cut or tighten them. */
+  readonly lowRetention?: readonly LowRetentionChunk[];
 }
 
 /**
@@ -196,7 +210,9 @@ export function compactScript(episode: Episode, times?: ScriptTimes): string {
       const stage = [...onStage(sc)];
       const head = `SCENE ${sc.id} — ${kind} — ${sc.mekan}${set}${stage.length ? ` — on stage: ${stage.join(", ")}` : ""}${t ? ` — ${t.start.toFixed(0)}–${t.end.toFixed(0)} s` : ""}`;
       const lines = sc.satirlar.map((l, li) => {
-        const extra = [l.jest ? `gesture ${l.jest}` : "", l.hareket ? `move ${l.hareket}` : "", l.balon ? `bubble "${l.balon}"` : "", l.oyun?.length ? `acts: ${l.oyun.map((a) => [a.karakter, a.jest, a.duygu, a.efekt].filter(Boolean).join(" ")).join("; ")}` : "", l.sfx ? `sound ${l.sfx}${((m) => (m ? ` (does not fit: ${m.neden}; better ${m.yerine})` : ""))(soundMisfit(l))}` : ""].filter(Boolean).join(", ");
+        const low = times?.lowRetention?.find((c) => c.sahne === sc.id && c.satir === li);
+        const lowTag = low ? `low-retention gap ${low.gapS.toFixed(1)} s${low.cuttable ? ", cuttable" : ""}` : "";
+        const extra = [l.jest ? `gesture ${l.jest}` : "", l.hareket ? `move ${l.hareket}` : "", l.balon ? `bubble "${l.balon}"` : "", l.oyun?.length ? `acts: ${l.oyun.map((a) => [a.karakter, a.jest, a.duygu, a.efekt].filter(Boolean).join(" ")).join("; ")}` : "", l.sfx ? `sound ${l.sfx}${((m) => (m ? ` (does not fit: ${m.neden}; better ${m.yerine})` : ""))(soundMisfit(l))}` : "", lowTag].filter(Boolean).join(", ");
         return `  #${li} ${name(l.karakter)} (${l.duygu}): ${l.metin}${extra ? ` [${extra}]` : ""}`;
       });
       return [head, ...lines].join("\n");
@@ -250,8 +266,8 @@ ${script}
 
 ASK YOURSELF: ${CRITIC_FOCUS[beyin]}
 
-Score the cut 1–10 from your discipline (8 = good enough to publish, 10 = as good as the best history channels) and write at most ${MAX_NOTES} notes, worst first. Each note points to one scene (and a line when it is about a line), says in Turkish what is wrong ("sorun") and the concrete fix ("oneri"), and names the fix: "satir" = rewrite that line; "oyun" = the characters on stage act it out during that line; "set" = the stage scene's set does not fit what happens; "yok" = none of these three can fix it. "sahne" is the scene id exactly as written after SCENE, "satir" a plain number. Keep "sorun" and "oneri" under 200 characters each. Faces, likeness and costumes are judged by other brains: never write notes about them.
-Return ONLY JSON: {"puan": 7, "notlar": [{"sahne": "${example}", "satir": 3, "sorun": "...", "oneri": "...", "eylem": "satir|oyun|set|yok"}]}`;
+Score the cut 1–10 from your discipline (8 = good enough to publish, 10 = as good as the best history channels) and write at most ${MAX_NOTES} notes, worst first. Each note points to one scene (and a line when it is about a line), says in Turkish what is wrong ("sorun") and the concrete fix ("oneri"), and names the fix: "satir" = rewrite that line; "kes" = cut a redundant/low-retention filler line that adds no sourced number, hook or visual cue; "oyun" = the characters on stage act it out during that line; "set" = the stage scene's set does not fit what happens; "yok" = none of these can fix it. "sahne" is the scene id exactly as written after SCENE, "satir" a plain number. Keep "sorun" and "oneri" under 200 characters each. Faces, likeness and costumes are judged by other brains: never write notes about them.
+Return ONLY JSON: {"puan": 7, "notlar": [{"sahne": "${example}", "satir": 3, "sorun": "...", "oneri": "...", "eylem": "satir|kes|oyun|set|yok"}]}`;
 }
 
 export function parseCriticReport(beyin: Critic, text: string, episode: Pick<Episode, "sahneler">, first = 1): CriticReport | undefined {
@@ -263,7 +279,7 @@ export function parseCriticReport(beyin: Critic, text: string, episode: Pick<Epi
     const sorun = clip(n?.sorun, 300);
     if (!sc || !sorun) return [];
     const li = lineIndex(sc, n.satir);
-    const eylem = (["satir", "oyun", "set"] as const).find((k) => k === n.eylem) ?? "yok";
+    const eylem = (["satir", "kes", "oyun", "set"] as const).find((k) => k === n.eylem) ?? "yok";
     return [{ id: "", beyin, sahne: sc.id, ...(li !== undefined ? { satir: li } : {}), sorun, oneri: clip(n.oneri, 300), eylem }];
   });
   return { beyin, puan: Math.max(1, Math.min(10, Math.round(score))), notlar: notes.slice(0, MAX_NOTES).map((n, i) => ({ ...n, id: `n${first + i}` })) };
@@ -333,7 +349,8 @@ ${script}
 Decide what to fix in ONE revision round, using ONLY these fixes:
 1. {"tur": "satir", "sahne", "satir", "talimat": "<English instruction to the script writer>"} — the writer rewrites that line, keeping its speaker and facts;
 2. {"tur": "oyun", "sahne", "satir", "oyun": [{"karakter", "jest", "duygu", "efekt"}], "sfx"} — characters ON STAGE in that scene act during the line (the speaker's own entry sets the gesture and face it speaks with; one entry per character); jest: ${GESTURES.join(", ")}; duygu: ${EMOTIONS.join(", ")}; efekt: ${EFFECTS.join(", ")}; optional "sfx": a sound at the start of a line that has none yet, or in place of a sound marked "does not fit" (any scene, "oyun" may then be empty): ${SFX_IDS.join(", ")};
-3. {"tur": "set", "sahne", "manzara", "tasarim"} — a stage scene gets another place: manzara one of ${LANDSCAPES.join(", ")}, and/or "tasarim" a new English description of the drawn place with NO people in it (the characters stand on the stage in front of it).
+3. {"tur": "set", "sahne", "manzara", "tasarim"} — a stage scene gets another place: manzara one of ${LANDSCAPES.join(", ")}, and/or "tasarim" a new English description of the drawn place with NO people in it (the characters stand on the stage in front of it);
+4. {"tur": "kes", "sahne", "satir"} — cut a redundant or low-retention filler line completely (only when the scene keeps at least one other line and the cut line carries no sourced number, hook, closing question, card or map cue).
 On stage: ${stages || "nobody"}. "sahne" is the scene id exactly as written after SCENE (like "${exampleScene(episode)}"); "satir" is the line's number as a plain number.
 Faces, likeness and costumes are not yours to fix here: the retouch brain redesigns them by its own measures; never use a set or an act for them.
 ${NUMBER_RULE} A note asking for that is wrong: leave it out.${episode.ton === "mizahi" ? `\n${HUMOUR_RULE} A note asking for that is wrong: leave it out.` : ""}
@@ -351,6 +368,10 @@ export function parseDecision(episode: Episode, text: string, maxEdits = MAX_EDI
   if (!v) return undefined;
   const visible = new Set(episode.oyuncu_kadrosu.filter((c) => c.gorunur).map((c) => c.id));
   const seen = new Set<string>();
+  const touchedLines = new Set<string>();
+  const cutLines = new Set<string>();
+  const cutsPerScene = new Map<string, number>();
+  let totalCuts = 0;
   const edits: DirectorEdit[] = [];
   for (const e of Array.isArray(v.duzeltmeler) ? (v.duzeltmeler as Record<string, unknown>[]) : []) {
     const sc = findScene(episode, e?.sahne);
@@ -359,8 +380,18 @@ export function parseDecision(episode: Episode, text: string, maxEdits = MAX_EDI
     const li = lineIndex(sc, e.satir);
     const key = `${e.tur}|${sc.id}|${e.tur === "set" ? "" : li}`;
     if (seen.has(key)) continue;
+    const lKey = li !== undefined ? `${sc.id}#${li}` : "";
+    if (lKey && cutLines.has(lKey)) continue;
     if (e.tur === "satir" && li !== undefined && clip(e.talimat, 400)) {
       edits.push({ tur: "satir", sahne: sc.id, satir: li, talimat: clip(e.talimat, 400), neden });
+      touchedLines.add(lKey);
+    } else if (e.tur === "kes" && li !== undefined) {
+      const alreadyCut = cutsPerScene.get(sc.id) ?? 0;
+      if (totalCuts >= MAX_CUTS_PER_ROUND || touchedLines.has(lKey) || sc.satirlar.length - alreadyCut <= 1 || !canCutLine(episode, sc.id, li)) continue;
+      edits.push({ tur: "kes", sahne: sc.id, satir: li, neden });
+      cutLines.add(lKey);
+      cutsPerScene.set(sc.id, alreadyCut + 1);
+      totalCuts++;
     } else if (e.tur === "oyun" && li !== undefined && (Array.isArray(e.oyun) || e.sfx !== undefined)) {
       const stage = onStage(sc);
       // A sound only where the line has none or a misfit one (a fight's sword or a fall's thud stays on its cue).
@@ -386,6 +417,7 @@ export function parseDecision(episode: Episode, text: string, maxEdits = MAX_EDI
       const once = [...merged.values()];
       if (!once.length && !sfx) continue;
       edits.push({ tur: "oyun", sahne: sc.id, satir: li, oyun: once, ...(sfx ? { sfx } : {}), neden });
+      touchedLines.add(lKey);
     } else if (e.tur === "set" && isStage(sc)) {
       const manzara = LANDSCAPES.includes(e.manzara as V3Landscape) ? (e.manzara as V3Landscape) : undefined;
       const tasarim = clip(e.tasarim, 600);
@@ -560,9 +592,102 @@ export function parseRewrites(episode: Episode, edits: readonly DirectorEdit[], 
   return [...out.values()];
 }
 
+const isLineRefKey = (k: string): boolean => k === "satir" || k.endsWith("_satir");
+
+function collectSceneLineRefs(node: unknown, out: Set<number>): void {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectSceneLineRefs(item, out);
+    return;
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (k === "satirlar") continue;
+    if (isLineRefKey(k) && typeof v === "number" && Number.isInteger(v)) out.add(v);
+    else collectSceneLineRefs(v, out);
+  }
+}
+
+function shiftSceneLineRefs<T>(node: T, cutAt: number): T {
+  if (!node || typeof node !== "object") return node;
+  if (Array.isArray(node)) return node.map((item) => shiftSceneLineRefs(item, cutAt)) as unknown as T;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (k === "satirlar") out[k] = v;
+    else if (isLineRefKey(k) && typeof v === "number" && Number.isInteger(v)) out[k] = v > cutAt ? v - 1 : v;
+    else out[k] = shiftSceneLineRefs(v, cutAt);
+  }
+  return out as T;
+}
+
+/**
+ * Whether line `satir` of `sahne` may be safely cut as a redundant/low-retention chunk (Kurgu brain proposal,
+ * owner-approved 9 Dec 2026): never the opening hook (scene 0 line 0), never the episode's closing line, never a
+ * scene's only line, never a line carrying sourced numbers or a comic speech-bubble punchline in a humorous episode,
+ * and never a line anchored by a card, picture, crowd move or map cue.
+ */
+export function canCutLine(episode: Pick<Episode, "ton" | "sahneler">, sahne: string, satir: number): boolean {
+  const si = episode.sahneler.findIndex((s) => s.id === sahne);
+  if (si < 0) return false;
+  const sc = episode.sahneler[si]!;
+  if (!Number.isInteger(satir) || satir < 0 || satir >= sc.satirlar.length || sc.satirlar.length <= 1) return false;
+  if (si === 0 && satir === 0) return false;
+  if (si === episode.sahneler.length - 1 && satir === sc.satirlar.length - 1) return false;
+  const line = sc.satirlar[satir]!;
+  if (numbersIn(line.metin).length > 0) return false;
+  if (episode.ton === "mizahi" && sc.duygu === "komik" && Boolean(line.balon?.trim())) return false;
+  const refs = new Set<number>();
+  collectSceneLineRefs(sc, refs);
+  return !refs.has(satir);
+}
+
+/**
+ * Identifies low-retention chunks on a rendered cut by matching visual-event dead stretches (`>= minGapS`) against the
+ * spoken line timings that occupy them, marking whether each chunk can be cut outright (`cuttable`) or must be tightened
+ * by rewriting/acting instead.
+ */
+export function lowRetentionChunks(
+  episode: Pick<Episode, "ton" | "sahneler">,
+  lines: readonly { readonly sceneIndex: number; readonly lineIndex: number; readonly start: number; readonly end: number }[],
+  events: readonly number[],
+  opts: { readonly minGapS?: number; readonly durationS?: number } = {},
+): LowRetentionChunk[] {
+  const minGapS = opts.minGapS ?? LOW_RETENTION_GAP_S;
+  const durationS = opts.durationS ?? Math.max(0, ...lines.map((l) => l.end), ...events);
+  if (!(durationS > 0) || !lines.length) return [];
+  const points = [0, ...events.filter((t) => t > 0 && t < durationS), durationS].sort((a, b) => a - b);
+  const found = new Map<string, LowRetentionChunk>();
+  for (let i = 1; i < points.length; i++) {
+    const fromS = points[i - 1]!;
+    const toS = points[i]!;
+    const gapS = Math.round((toS - fromS) * 100) / 100;
+    if (gapS < minGapS) continue;
+    for (const l of lines) {
+      const sahne = episode.sahneler[l.sceneIndex]?.id;
+      if (!sahne) continue;
+      const overlapS = Math.min(toS, l.end) - Math.max(fromS, l.start);
+      const lenS = Math.max(0.01, l.end - l.start);
+      if (overlapS < Math.min(2, lenS * 0.5)) continue;
+      const key = `${sahne}#${l.lineIndex}`;
+      const prev = found.get(key);
+      if (!prev || gapS > prev.gapS) {
+        found.set(key, {
+          sahne,
+          satir: l.lineIndex,
+          fromS: Math.round(fromS * 100) / 100,
+          toS: Math.round(toS * 100) / 100,
+          gapS,
+          cuttable: canCutLine(episode, sahne, l.lineIndex),
+        });
+      }
+    }
+  }
+  return [...found.values()].sort((a, b) => b.gapS - a.gapS || a.fromS - b.fromS);
+}
+
 /**
  * The episode with AYAS's fixes: rewritten lines (a line without a usable rewrite keeps its text), acts added to the
- * line's own (one per character, AYAS's wins), the set's landscape and design replaced. Pure; the caller validates.
+ * line's own (one per character, AYAS's wins), redundant/low-retention lines cut (shifting downstream `satir` cues),
+ * and the set's landscape and design replaced. Pure; the caller validates.
  */
 export function applyEdits(episode: Episode, edits: readonly DirectorEdit[], rewrites: readonly LineRewrite[]): Episode {
   const texts = new Map(rewrites.map((r) => [lineKey(r.sahne, r.satir), r] as const));
@@ -572,7 +697,7 @@ export function applyEdits(episode: Episode, edits: readonly DirectorEdit[], rew
       const mine = edits.filter((e) => e.sahne === sc.id);
       if (!mine.length) return sc;
       const set = mine.find((e): e is Extract<DirectorEdit, { tur: "set" }> => e.tur === "set");
-      const satirlar = sc.satirlar.map((l, li): SceneLine => {
+      let satirlar = sc.satirlar.map((l, li): SceneLine => {
         const rw = texts.get(lineKey(sc.id, li));
         const act = mine.find((e): e is Extract<DirectorEdit, { tur: "oyun" }> => e.tur === "oyun" && e.satir === li);
         let out: SceneLine = l;
@@ -587,12 +712,21 @@ export function applyEdits(episode: Episode, edits: readonly DirectorEdit[], rew
         }
         return out;
       });
-      return {
+      let updated: EpisodeScene = {
         ...sc,
         satirlar,
         ...(set?.manzara && sc.ortam ? { ortam: { ...sc.ortam, manzara: set.manzara } } : {}),
         ...(set?.tasarim ? { arka_plan_sorgusu: { ...sc.arka_plan_sorgusu, tasarim: set.tasarim } } : {}),
       };
+      const cuts = [...new Set(mine.filter((e): e is Extract<DirectorEdit, { tur: "kes" }> => e.tur === "kes").map((e) => e.satir))]
+        .filter((i) => i >= 0 && i < satirlar.length)
+        .sort((a, b) => b - a);
+      for (const cutAt of cuts) {
+        if (satirlar.length <= 1) break;
+        satirlar = satirlar.filter((_, idx) => idx !== cutAt);
+        updated = { ...shiftSceneLineRefs(updated, cutAt), satirlar };
+      }
+      return updated;
     }),
   };
 }
@@ -611,15 +745,16 @@ export function effectiveEdits(edits: readonly DirectorEdit[], rewrites: readonl
   return edits.filter((e) => e.tur !== "satir" || done.has(lineKey(e.sahne, e.satir)));
 }
 
-/** The earliest production step the fixes need: new words are voiced again, a new set is drawn, an act is rendered. */
+/** The earliest production step the fixes need: new or cut words rebuild audio/timeline, a new set is drawn, an act is rendered. */
 export function editsStep(edits: readonly DirectorEdit[]): "ses" | "gorsel" | "render" | undefined {
-  if (edits.some((e) => e.tur === "satir")) return "ses";
+  if (edits.some((e) => e.tur === "satir" || e.tur === "kes")) return "ses";
   if (edits.some((e) => e.tur === "set")) return "gorsel";
   return edits.length ? "render" : undefined;
 }
 
 export function editLine(e: DirectorEdit): string {
   if (e.tur === "satir") return `${e.sahne}#${e.satir} satır yeniden yazılacak: ${e.talimat}`;
+  if (e.tur === "kes") return `${e.sahne}#${e.satir} düşük tutmalı dolgu satırı kesilecek${e.neden ? `: ${e.neden}` : ""}`;
   if (e.tur === "oyun") return `${e.sahne}#${e.satir} sahnede oynanacak: ${[...e.oyun.map((a) => [a.karakter, a.jest, a.duygu, a.efekt].filter(Boolean).join(" ")), ...(e.sfx ? [`${e.sfx} efekti`] : [])].join("; ")}`;
   return `${e.sahne} seti değişecek: ${[e.manzara, e.tasarim].filter(Boolean).join(" — ")}`;
 }
@@ -737,7 +872,7 @@ export async function holdCouncil(input: {
     const rw = await input.budget.generate("ayas-yeniden-yazim", input.director, rewritePrompt(input.episode, decision.duzeltmeler, input.dil, short), { maxTokens: 2_000 }).catch(() => undefined);
     yeniden = rw ? parseRewrites(input.episode, decision.duzeltmeler, rw.result.content, { ...short, refused: reddedilen }) : [];
     if (yeniden.length && input.factCheck) {
-      const claims = await input.factCheck(applyEdits(input.episode, decision.duzeltmeler, yeniden)).catch((e: Error) => (log(`  yeniden yazılan satırların doğrulaması hata verdi: ${e.message.slice(0, 120)}`), undefined));
+      const claims = await input.factCheck(applyEdits(input.episode, decision.duzeltmeler.filter((e) => e.tur !== "kes"), yeniden)).catch((e: Error) => (log(`  yeniden yazılan satırların doğrulaması hata verdi: ${e.message.slice(0, 120)}`), undefined));
       // An unchecked rewrite is never voiced (13 Nov 2026 audit: a thrown or unreadable check kept every new line): the
       // old lines, already checked by the script step, stay.
       if (!claims) {

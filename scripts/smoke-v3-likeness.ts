@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { clothesClashes, distinctLooks } from "../src/lib/v3/costumes/LookVariety";
-import { designParts, failedPartFinding, hatShapeNotes, type OwnedPart, partAlternatives, type PartRecord, partKey, partOrders, partProblems, partPrompt, SAME_PART_SHARE, similarOwnPart } from "../src/lib/v3/costumes/PartDesigner";
+import { designParts, failedPartFinding, flagShapeNotes, hatShapeNotes, type OwnedPart, partAlternatives, type PartRecord, partKey, partOrders, partProblems, partPrompt, SAME_PART_SHARE, similarOwnPart } from "../src/lib/v3/costumes/PartDesigner";
 import { familyPart } from "../src/lib/v3/costumes/PartFamilies";
 import { erasFor, periodDressBlock, readAtlas } from "../src/lib/v3/costumes/PeriodAtlas";
 import { writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
@@ -801,6 +801,10 @@ async function main() {
     assert.equal(calls, 1);
     assert.equal(readEraAnswer(JSON.stringify({ ...answer, yillar: [1600, 1650] }), "1704").era, undefined, "years that miss the period are refused");
     assert.match(eraPrompt("1704", "Blenheim", atlas.donemler[0]), /"ad":"France"/);
+    assert.match(flagShapeNotes({ slot: "hand", tarif: "Ottoman crimson battle banner with crescent" }), /FLAG \/ BANNER SIMPLIFICATION/);
+    assert.match(flagShapeNotes({ slot: "back", tarif: "heraldic coat-of-arms shield" }), /HERALDIC SIMPLIFICATION/);
+    assert.equal(flagShapeNotes({ slot: "head", tarif: "Roman helmet" }), "");
+    assert.match(partPrompt({ slot: "hand", tarif: "imperial battle standard" }, "1453", "<svg/>"), /AT MOST ONE oversized, simplified central emblem silhouette/);
     rmSync(root, { recursive: true, force: true });
     scenarios++;
   } catch (e) {

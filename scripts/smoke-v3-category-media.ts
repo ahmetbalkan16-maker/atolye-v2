@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chroniclingCandidates, findPeriodCandidates, nasaCandidates, reservePrioritySlots, sourceName } from "../src/lib/v3/backgrounds/HistorySources";
+import { chroniclingCandidates, findPeriodCandidates, insertCaption, isHistoricalMapQuery, locMapCandidates, nasaCandidates, reservePrioritySlots, sourceName } from "../src/lib/v3/backgrounds/HistorySources";
 import { judgePrompt, type SceneForJudge } from "../src/lib/v3/backgrounds/BackgroundJudge";
 import type { CommonsCandidate } from "../src/lib/v3/backgrounds/CommonsProvider";
 import { judgeLicense } from "../src/lib/v3/backgrounds/LicenseFilter";
@@ -288,6 +288,45 @@ async function main() {
       for (const id of ["uzay", "bilim", "ekonomi", "siyaset", "tarih-olay", "icatlar"]) for (const sc of [sameMood, otherPlace, otherMood]) assert.ok(t(id).includes(autoTransition(a, sc, t(id))), `${id}`);
       assert.equal(allowedTransition("kaydir", ["murekkep"]), "murekkep", "nothing near on the list: its first");
       assert.equal(allowedTransition("kaydir", undefined), "kaydir");
+    });
+
+    await scenario("J: Library of Congress Geography and Map Division (ortam-223): map queries expand to pre-1929 LoC digitized maps, non-map queries stay untouched", async () => {
+      assert.equal(isHistoricalMapQuery("Siege plan of Constantinople 1453"), true);
+      assert.equal(isHistoricalMapQuery("1815 Waterloo battle map"), true);
+      assert.equal(isHistoricalMapQuery("Apollo 13"), false);
+      const mapBody = {
+        results: [
+          {
+            id: "http://www.loc.gov/item/2006627687/",
+            title: "Plan of the Battle of Waterloo",
+            date: "1816",
+            contributor: ["William Siborne"],
+            description: ["Engraved topographic plan of the battlefield"],
+            online_format: ["image"],
+            image_url: [
+              "https://tile.loc.gov/image-services/iiif/service:gmd:gmd5:g5834:g5834w:ct001/full/pct:12.5/0/default.jpg",
+              "https://tile.loc.gov/image-services/iiif/service:gmd:gmd5:g5834:g5834w:ct001/full/pct:50/0/default.jpg",
+            ],
+          },
+          {
+            id: "http://www.loc.gov/item/modern/",
+            title: "Modern tourist map",
+            date: "1965",
+            online_format: ["image"],
+            image_url: ["https://tile.loc.gov/modern.jpg"],
+          },
+        ],
+      };
+      const cache = path.join(tmp, "loc-maps");
+      const ok = fakeFetch({ "https://www.loc.gov/maps/": () => ({ body: mapBody }) });
+      const got = await withFetch(ok.fetchFn, () => locMapCandidates(cache, "Waterloo battle map"));
+      assert.equal(got.length, 1, "post-1928 map excluded");
+      assert.equal(got[0]!.source, "loc-maps");
+      assert.equal(got[0]!.year, 1816);
+      assert.equal(sourceName(got[0]!), "Library of Congress Geography and Map Division");
+      assert.equal(insertCaption(got[0]!, "en"), "Plan of the Battle of Waterloo, William Siborne, 1816 · Source: Library of Congress Geography and Map Division");
+      const found = await withFetch(ok.fetchFn, () => findPeriodCandidates(path.join(tmp, "loc-maps-period"), { query: "Waterloo battle map" }, 1816, { env: {} }));
+      assert.ok(found.report.some((r) => r === 'LOC Maps "Waterloo battle map": 1'), found.report.join(" | "));
     });
   } finally {
     rmSync(tmp, { recursive: true, force: true });

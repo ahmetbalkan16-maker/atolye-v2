@@ -32,6 +32,7 @@ async function main() {
     assert.ok(STACK_SITES.kurgu.includes(stackSiteFor("kurgu", "video retention")));
     const spread = new Set(["video retention", "film editing", "storyboard animation", "explainer video", "limited animation"].map((q) => stackSiteFor("kurgu", q)));
     assert.ok(spread.size >= 2, "a brain's queries reach more than one community");
+    assert.ok(STACK_SITES.ortam.includes("gis"), "ortam studies GIS/cartography Stack Exchange too");
     assert.equal(stackSiteFor("gelistirici", "ffmpeg"), "stackoverflow");
   });
 

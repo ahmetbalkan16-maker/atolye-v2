@@ -1,3 +1,9 @@
+## 2026-12-09 — 7 newly approved Atölye V3 brain proposals resolved (3 marked existing/filtered, 4 integrated)
+
+- Audited 7 newly approved V3 brain proposals: marked 3 already-implemented capabilities as done (`DirectorCouncil.noteStatus` Birdwatch bridging fact-check rule, `Timeline.edgeSilence`/`punchlineGap` phonetic pause timing, and `Mixer`/`SoundRepair` two-pass `-14 LUFS` EBU R128 loudness normalization) and added fit-filter rules in `BrainWebStudy.ts` so they are not re-proposed.
+- Integrated 4 missing capabilities: pre-publish low-retention chunk detection and safe redundant-line cutting (`DirectorCouncil.lowRetentionChunks`, `canCutLine`, `"kes"` edit, `scripts/atolye-v3.ts`, `scripts/v3/yonetmen-kurulu.ts`), aesthetic vexillological flag/banner/heraldry simplification rules (`PartDesigner.flagShapeNotes`), SSML narration tag translation for local neural TTS engines (`StageDirections.parseSsmlNarration`, `Tts.ts`), and Library of Congress Geography & Map Division historical map search plus GIS cartography study community (`HistorySources.locMapCandidates`, `StudySources.ts`).
+- Verified with root and Remotion `tsc --noEmit`, local ESLint (`scripts/lint-yerel.mjs`), and V3 smoke suites. No video was generated or published.
+
 ## 2026-12-08 — Approved Atölye V3 brain proposals resolved (16 marked existing/filtered, 9 integrated)
 
 - Audited all 25 owner-approved V3 brain proposals after merging live branch `wip/ayas-graphify-final-execution` (`a0d537a9`): marked 12 already-implemented capabilities as done (including narrative sound design `ses-214`), closed 4 architecture/ad-suitability mismatches (`protobuf`, religious parody, full-reference `VMAF`/`SSIMULACRA`) and added fit-filter rules in `BrainWebStudy.ts` so they do not recur.

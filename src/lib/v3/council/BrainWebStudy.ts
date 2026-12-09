@@ -291,6 +291,13 @@ export const STUDIO_ALREADY_HAS: readonly string[] = [
   "C²-continuous quintic S-curves (smootherstep), damped follow-through springs and monotone cubic camera splines",
   "social-class hierarchy, cultural origins, era material/dye limits and character personality archetypes",
   "series memory with the Envelope Test for episode endings and a running-gag timeline across episodes",
+  "Birdwatch/Community Notes cross-discipline bridging rule in the council (noteStatus HELPFUL/DISPUTED) alongside verbatim source-quote fact checking",
+  "word-level phonetic pause measurements (edgeSilence and punchlineGap) for comic timing and dead-air trimming",
+  "two-pass ITU-R BS.1770 / EBU R128 loudness normalization (-14 LUFS / -1.5 dBTP) on the final mix with automatic loudness retouch",
+  "low-retention video chunk detection and safe redundant-line cutting in the director council alongside post-publish retention drop mapping",
+  "aesthetic vexillological flag, banner and heraldry simplification rules for small-scale stick-figure props",
+  "SSML narration tag parsing (<speak>, <break>, <prosody>, <emphasis>, <sub alias>) translated into local neural TTS pauses, tempo and acting cues",
+  "expanded historical map archives including OpenHistoricalMap, historical-basemaps and Library of Congress Geography and Map Division",
 ];
 
 /** The studio's fixed limits, shown to the model. */
@@ -318,6 +325,9 @@ const FIT_RULES: readonly (readonly [RegExp, string])[] = [
   [/\b(vmaf|ssimulacra\w*)\b/i, "referanslı sıkıştırma metriği hattımıza uymaz (referanssız PixelCheck var)"],
   [/\b(protocol buffers?|protobuf(?:\.js)?)\b/i, "Remotion JSON props kullanır, serileştirme darboğaz değil"],
   [/\bparody (?:of )?religio\w*|\breligious parod\w*/i, "dini sistem parodisi kanal ve reklam uygunluğu kuralına aykırı"],
+  [/\bcrowd-?sourc\w* fact[- ]check\w*|\bcommunity-?(?:driven|sourced)[^.]{0,30}fact[- ]check\w*|\bbirdwatch\b|\bfact bounty\b/i, "bizde zaten var: kurulda disiplinler arası Birdwatch köprüleme kuralı + birebir kaynak doğrulaması"],
+  [/\bphonetic pause\w*/i, "bizde zaten var: Timeline.edgeSilence + punchlineGap fonetik duraklama ölçümü"],
+  [/\b(?:apply|target|standardiz\w*)[^.]{0,35}\blufs\b|\blufs\b[^.]{0,35}\b(?:target|final mix|loudness)\b|\bebu r\s?128\b|\bbs\.?\s?1770\b/i, "bizde zaten var: Mixer iki geçişli -14 LUFS / -1.5 dBTP loudnorm + SoundRepair"],
 ];
 
 /** Why an idea does not fit this studio (Turkish, for the log), or undefined when it does. Pure. */

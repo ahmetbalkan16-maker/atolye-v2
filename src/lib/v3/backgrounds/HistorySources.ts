@@ -386,6 +386,7 @@ const KEYLESS_TIMEOUT_MS = 20_000;
 const NASA_API = "https://images-api.nasa.gov/search";
 const CHRONICLING_SEARCH = "https://chroniclingamerica.loc.gov/search/pages/results/";
 const CHRONICLING_ORIGIN = "https://chroniclingamerica.loc.gov";
+const LOC_MAPS_SEARCH = "https://www.loc.gov/maps/";
 
 interface NasaItem {
   readonly data?: readonly {
@@ -490,6 +491,80 @@ export async function chroniclingCandidates(cacheDir: string, query: string, lim
       mime: "image/jpeg",
       descriptionUrl: page,
       credit: { title, author: `${paper} — Library of Congress, Chronicling America`, license: "Public domain", licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/", sourceUrl: page, attributionRequired: false },
+    });
+  }
+  return out;
+}
+
+interface LocMapItem {
+  readonly id?: string;
+  readonly url?: string;
+  readonly title?: string;
+  readonly date?: string;
+  readonly contributor?: readonly string[];
+  readonly description?: readonly string[];
+  readonly image_url?: readonly string[];
+  readonly online_format?: readonly string[];
+}
+
+const HISTORICAL_MAP_QUERY = /\b(maps?|atlas(?:es)?|charts?|cartograph\w*|plan of|battle plan|siege plan|harita\w*)\b/i;
+
+/** Whether a period visual search explicitly asks for a historical map, atlas, chart or battle/siege plan. */
+export function isHistoricalMapQuery(query: string): boolean {
+  return HISTORICAL_MAP_QUERY.test(query);
+}
+
+/**
+ * Digitized public-domain historical maps, atlases, naval charts and battle/siege plans from the Library of Congress
+ * Geography and Map Division (`https://www.loc.gov/maps/?fo=json`, no key; Ortam brain proposal, owner-approved 9 Dec
+ * 2026). Like Chronicling America, only pre-1929 works with HTTPS image renditions are accepted so public-domain status
+ * is certain, and a host block fails soft as `LOC_BLOCKED`.
+ */
+export async function locMapCandidates(cacheDir: string, query: string, limit = 6): Promise<CommonsCandidate[]> {
+  const params = new URLSearchParams({ q: query, fo: "json", c: String(limit) });
+  let json: { results?: readonly LocMapItem[] };
+  try {
+    json = (await cachedJson(cacheDir, `${LOC_MAPS_SEARCH}?${params}`, KEYLESS_TIMEOUT_MS)) as { results?: readonly LocMapItem[] };
+  } catch (e) {
+    const m = (e as Error).message;
+    if (/COMMONS_HTTP_(403|429|503)|Unexpected token|JSON/i.test(m)) throw new Error(`LOC_BLOCKED (${m.slice(0, 50)})`);
+    throw e;
+  }
+  const out: CommonsCandidate[] = [];
+  for (const item of json.results ?? []) {
+    if (item.online_format && !item.online_format.some((f) => /image/i.test(f))) continue;
+    const yearMatch = /\b(1\d{3})\b/.exec(item.date ?? "");
+    const year = yearMatch ? Number(yearMatch[1]) : NaN;
+    if (!Number.isFinite(year) || year > 1928) continue;
+    const imgs = (item.image_url ?? []).map((u) => u.split("#")[0]!.replace(/^http:\/\/(tile\.loc\.gov|www\.loc\.gov)\//i, "https://$1/")).filter((u) => /^https:\/\/.+\.(?:jpe?g|png)(?:\?.*)?$/i.test(u));
+    if (!imgs.length) continue;
+    const previewUrl = imgs[Math.min(1, imgs.length - 1)]!;
+    const downloadUrl = imgs[imgs.length - 1]!;
+    const rawPage = (item.id ?? item.url ?? "").replace(/^http:\/\/www\.loc\.gov\//i, "https://www.loc.gov/");
+    const page = /^https:\/\/www\.loc\.gov\/item\//i.test(rawPage) ? rawPage : "https://www.loc.gov/maps/";
+    const title = (item.title ?? "Historical map").replace(/\s+/g, " ").trim();
+    const creator = item.contributor?.[0]?.replace(/\s+/g, " ").trim();
+    out.push({
+      title: `LOC Map: ${title}`.slice(0, 200),
+      source: "loc-maps",
+      provider: "Library of Congress Geography and Map Division",
+      year,
+      url: previewUrl,
+      downloadUrl,
+      previewUrl,
+      description: [title, item.date, creator, item.description?.[0]?.replace(/\s+/g, " ").slice(0, 220)].filter(Boolean).join(" · ").slice(0, 400),
+      width: 0,
+      height: 0,
+      mime: /\.png(?:\?|$)/i.test(downloadUrl) ? "image/png" : "image/jpeg",
+      descriptionUrl: page,
+      credit: {
+        title,
+        author: creator ? `${creator} — Library of Congress Geography and Map Division` : "Library of Congress Geography and Map Division",
+        license: "Public domain",
+        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
+        sourceUrl: page,
+        attributionRequired: false,
+      },
     });
   }
   return out;
@@ -627,6 +702,8 @@ export async function findPeriodCandidates(
       }
     }
     for (const q of [...new Set(extra)].filter((q) => fold(q) !== fold(s.query)).slice(0, 6)) await take(`Commons "${q}"`, () => commons(q));
+    const mapQuery = [s.query, ...(s.alternatives ?? [])].find(isHistoricalMapQuery);
+    if (mapQuery) await take(`LOC Maps "${mapQuery}"`, () => locMapCandidates(cacheDir, mapQuery));
   };
   // Each group in the recipe's order; without a recipe the general search alone, as it always was.
   for (const group of opts.sourceOrder ?? (["general"] as const)) {
@@ -707,6 +784,7 @@ export function sourceName(c: CommonsCandidate): string {
   if (c.source === "openverse") return c.provider ? `${c.provider} via Openverse` : "Openverse";
   if (c.source === "nasa") return "NASA";
   if (c.source === "chronicling") return "Library of Congress";
+  if (c.source === "loc-maps") return "Library of Congress Geography and Map Division";
   if (c.source === "europeana") return c.provider && c.provider !== "Europeana" ? `${c.provider} via Europeana` : "Europeana";
   // A Wikipedia's own upload, not a Commons file the article shows.
   let host = "";
@@ -723,7 +801,7 @@ export function insertCaption(c: CommonsCandidate, language: "tr" | "en", title?
   const where = sourceName(c);
   // A museum's or Openverse's author ends with the institution ("Gentile Bellini — The Metropolitan Museum of Art"): the
   // plate names it as the source, the author keeps the artist alone.
-  const museum = c.source === "met" || c.source === "aic" || c.source === "cleveland" || c.source === "openverse" || c.source === "europeana";
+  const museum = c.source === "met" || c.source === "aic" || c.source === "cleveland" || c.source === "openverse" || c.source === "europeana" || c.source === "loc-maps";
   const author = (museum ? c.credit.author.replace(/\s*—\s*[^—]+$/, "") : c.credit.author).replace(/\s+/g, " ").trim();
   // `title`: the work's title put into the video's language (a French, Italian or German file name; englishTitle).
   const head = (title?.trim() || c.credit.title).replace(/^File:/, "").replace(/\.(jpe?g|png)$/i, "").replace(/\s*\(\d{6,}\)\s*$/, "").trim();

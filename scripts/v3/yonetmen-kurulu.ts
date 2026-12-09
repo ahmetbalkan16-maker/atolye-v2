@@ -13,7 +13,7 @@ import path from "node:path";
 import { criticBriefing } from "../../src/lib/v3/council/BrainBriefing";
 import { brainBudget } from "../../src/lib/v3/council/BrainModels";
 import { BRAIN_NAMES, type Finding } from "../../src/lib/v3/council/Council";
-import { councilCapUsd, holdCouncil, sessionDebate, sourcedNumberFacts } from "../../src/lib/v3/council/DirectorCouncil";
+import { councilCapUsd, holdCouncil, lowRetentionChunks, sessionDebate, sourcedNumberFacts } from "../../src/lib/v3/council/DirectorCouncil";
 import type { SourceBank } from "../../src/lib/v3/script/ScriptPrompts";
 import { recall } from "../../src/lib/v3/council/ExperienceMemory";
 import { cutMeasures, detectCuts, gapLesson, kindOf, listReferences, measureGaps, measuresLine, referenceTargets, speechMeasures, targetsLine } from "../../src/lib/v3/council/ReferenceStudy";
@@ -46,7 +46,8 @@ async function main() {
   const durationS = timeline.duration;
   const lines = timeline.lines.map((l) => ({ start: l.start, end: l.end, text: splitDirections(episode.sahneler[l.sceneIndex]?.satirlar[l.lineIndex]?.metin ?? "").speech, turn: false }));
   const turns = timeline.lines.filter((l, i) => i > 0 && l.speaker !== timeline.lines[i - 1]!.speaker).length;
-  const ours = { sureSn: durationS, ...speechMeasures(lines, durationS, turns), ...cutMeasures(video ? await detectCuts(paths.ffmpeg, video) : [], durationS) };
+  const cuts = video ? await detectCuts(paths.ffmpeg, video) : [];
+  const ours = { sureSn: durationS, ...speechMeasures(lines, durationS, turns), ...cutMeasures(cuts, durationS) };
   // The episode's language: `--dil`, else the order that made this folder. Only a known one sets a words-per-minute
   // target (from references in that language); the council keeps its old guess from Turkish letters, which an English
   // episode naming "Atatürk" fools — a guess is not good enough for a pace target.
@@ -75,7 +76,7 @@ async function main() {
       bulgular: findings.filter((x) => x.onem !== "bilgi" && x.baslik !== "kurul notu").slice(0, 30).map((x) => `${BRAIN_NAMES[x.beyin]}: ${x.baslik}${x.yer ? ` (${x.yer})` : ""} — ${x.ayrinti.slice(0, 160)}`),
       kaynakSayilari: sourcedNumberFacts(existsSync(f("kaynak-bankasi.json")) ? await read<SourceBank>("kaynak-bankasi.json") : undefined, episode),
     },
-    times: timeline,
+    times: { ...timeline, ...(cuts.length ? { lowRetention: lowRetentionChunks(episode, timeline.lines, cuts, { durationS, minGapS: shorts ? 4.5 : 6 }) } : {}) },
     // As the production's council: rules, lessons by topic and newest, past cases near the topic or the brain's findings.
     lessons: (b) => criticBriefing(paths.workRoot, b, `${episode.konu} ${episode.donem}`, findings.filter((x) => x.beyin === b && x.onem !== "bilgi" && x.baslik !== "kurul notu").slice(0, 8).map((x) => `${x.baslik} ${x.ayrinti.slice(0, 160)}`).join(" ")).catch(() => []),
     earlier: (await recall(paths.workRoot, "sef", { tur: "ders", limit: 5 }).catch(() => [])).map((l) => l.metin),

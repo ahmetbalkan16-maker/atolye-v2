@@ -21,7 +21,7 @@ export const STACK_SITES: Readonly<Record<StudyBrainId, readonly string[]>> = {
   kalite: ["video", "graphicdesign"],
   kostum: ["history", "graphicdesign"],
   ses: ["sound", "music"],
-  ortam: ["history", "sound"],
+  ortam: ["history", "gis", "sound"],
   gelistirici: ["stackoverflow"],
 };
 

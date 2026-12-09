@@ -301,9 +301,28 @@ export function hatShapeNotes(o: Pick<PartOrder, "slot" | "tarif">): string {
   return o.slot === "head" ? HAT_SHAPES.filter(([re]) => re.test(o.tarif)).map(([, note]) => note).join(" ") : "";
 }
 
+/**
+ * Aesthetic vexillological simplification rules for flags, banners, standards and emblazoned shields at stick-figure
+ * scale (Kostüm brain proposal, owner-approved 9 Dec 2026): intricate crests, tiny stars and mottoes merge into a dark
+ * blot under 4–6.5 px outlines, so bold colour fields and a single clean central charge win.
+ */
+const FLAG_RE = /\b(flags?|banners?|standards?|pennants?|ensigns?|guidons?|vexill\w*|horsetails?|tu[gğ]|sancak\w*|bayrak\w*)\b/i;
+const HERALDIC_SHIELD_RE = /\b(coat[- ]of[- ]arms|heraldic|emblazoned)\b/i;
+
+export function flagShapeNotes(o: Pick<PartOrder, "slot" | "tarif">): string {
+  if (o.slot !== "hand" && o.slot !== "back" && o.slot !== "chest") return "";
+  if (FLAG_RE.test(o.tarif)) {
+    return "FLAG / BANNER SIMPLIFICATION (aesthetic vexillology for small stick-figure scale): keep 2–3 bold, high-contrast colour fields or wide bands and AT MOST ONE oversized, simplified central emblem silhouette (crescent, cross, eagle, sun, lion or star); omit tiny stars, thin pinstripes, motto lettering, micro-feathers and intricate coats of arms that blur into dark ink under 4–6.5 px outlines; give the cloth a clear geometric silhouette on a sturdy pole/crossbar.";
+  }
+  if (HERALDIC_SHIELD_RE.test(o.tarif)) {
+    return "HERALDIC SIMPLIFICATION: reduce complex coats of arms to 2–3 bold colour fields and one large, unmistakable central charge silhouette; drop tiny quarterings, mottoes and filigree.";
+  }
+  return "";
+}
+
 export function partPrompt(o: PartOrder, donem: string, reference: string, feedback?: string, realExample?: string, faceShape?: V3FaceShape, lessons?: readonly string[]): string {
   const learned = lessons?.length ? `\nSIMILAR PARTS FAILED BEFORE (the costume team's experience — avoid these faults): ${lessons.join(" | ")}\n` : "";
-  const shape = hatShapeNotes(o);
+  const shape = [hatShapeNotes(o), flagShapeNotes(o)].filter(Boolean).join(" ");
   const face = faceShape && faceShape !== "yuvarlak" && ["head", "beard", "mustache", "hair"].includes(o.slot) ? `\nTHIS CHARACTER'S FACE is ${faceShape === "genis" ? "wide with heavy jowls" : faceShape === "uzun" ? "long" : faceShape === "kare" ? "square-jawed" : "oval"}: the chin is at y = ${CHIN_Y[faceShape]} (not 98); fit the part to it.\n` : "";
   return `You draw costume parts for a flat cartoon puppet in an animated history show. Draw ONE part as SVG.
 

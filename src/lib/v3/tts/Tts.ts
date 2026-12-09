@@ -632,11 +632,11 @@ export class TtsService {
     const language = req.language ?? "tr";
     const provider = req.provider ?? chooseEngine(voice, language, this.prefer, this.voxcpmOff);
     const engine = this.engine(provider);
-    // Stage directions are never spoken; VoxCPM gets them as its acting instruction.
-    const { speech: spoken, directions } = splitDirections(req.text);
+    // Stage directions and SSML tags are never spoken raw; VoxCPM gets acting instructions and SSML rate scales tempo.
+    const { speech: spoken, directions, speed: ssmlSpeed } = splitDirections(req.text);
     const speech = language === "tr" ? this.speechText(spoken) : normalizeEnglishForSpeech(spoken);
     const boost = this.voices.duygu_ayari[req.emotion] ?? 0;
-    const speed = req.speed ?? 1;
+    const speed = Math.round((req.speed ?? 1) * (ssmlSpeed ?? 1) * 1000) / 1000;
     const refHash = voice.referans && (provider === "chatterbox" || provider === "voxcpm") ? await fileHash(path.join(this.paths.voiceRefRoot, `${voice.referans}.wav`)) : "";
     const { cache: key, take } = lineKeys({ model: engine.model, speech, voice, provider, boost, speed, refHash, language, emotion: req.emotion, directions, ...(req.retake && req.retake > 0 ? { retake: req.retake } : {}) });
     const file = path.join(this.cacheDir, `${key}.wav`);

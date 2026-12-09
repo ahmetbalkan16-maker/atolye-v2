@@ -40,7 +40,7 @@ export const EXTMETADATA = "LicenseShortName|UsageTerms|Artist|Credit|Attributio
 export interface CommonsCandidate {
   readonly title: string;
   /** Where it was found: a Wikipedia article about the subject, a Commons search, or a museum collection. */
-  readonly source?: "wikipedia" | "commons" | "met" | "openverse" | "aic" | "cleveland" | "europeana" | "nasa" | "chronicling";
+  readonly source?: "wikipedia" | "commons" | "met" | "openverse" | "aic" | "cleveland" | "europeana" | "nasa" | "chronicling" | "loc-maps";
   /** The institution an Openverse result really comes from ("Smithsonian Institution"), for its on-screen caption. */
   readonly provider?: string;
   /** Found as the subject's own (its Commons category, a Wikidata work depicting it, its article in another language). */
