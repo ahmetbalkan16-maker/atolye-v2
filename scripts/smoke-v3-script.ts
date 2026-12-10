@@ -14,7 +14,7 @@ import { infoboxFacts, parseInfobox, wikitextToPlain } from "../src/lib/v3/resea
 import { articleExcerpt, articleSource, castCandidates, castExcerpt, copiesWikipedia, factPrompt, fetchInfoboxFacts, normalizeForMatch, readTopic, researchDepth, researchTopic, resolveTopic, sourceId, topicPhrase, topicPrompt, verifyFacts, webSkipReason, wikidataFacts, wikidataItemIds, wikidataSource, wikidataTime } from "../src/lib/v3/research/SourceResearch";
 import { cleanUrl, htmlToText, isPrimarySourceUrl, privateAddress, readSearchAnswer, reputableScore, robotsAllows, safePageFetch, webQueries, webRefusal, webSearchCostUsd, webSearchPrompt, webSourceId } from "../src/lib/v3/research/WebResearch";
 import { applyFactCheck, callsByName, changesPerson, confirmSupport, COPY_RUN_WORDS, copiedFromSources, correctionSupported, denseNarratorLines, dialogueSceneRatio, extractJson, FACT_CHECK_RETRY_MAX_TOKENS, MAX_LENGTH_DROPS, rewriteMaxTokens, knownNames, ScriptError, sceneShortfalls, unresolvedErrors, writerMaxTokens, writeScript } from "../src/lib/v3/script/ScriptEngine";
-import { ANTAGONIST_HUMOUR_RULE, bankFactLines, CONDENSE_RULE, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { ANTAGONIST_HUMOUR_RULE, bankFactLines, CONDENSE_RULE, EVIDENCE_CHARS, factCheckPrompt, isShortBrief, lengthPrompt, RESOURCE_SCARCITY_RULE, SUMPTUARY_LAW_NOTES, UNIFORM_LETHALITY_RULE, wordBudget, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { closingSpeaker, closingText, ensureClosingLine, mainCharacter } from "../src/lib/v3/script/ClosingLine";
 import { bankSourcesOnly, carryShortfall, chapterBrief, chapterCount, chapterProblems, CHAPTER_CARRY_MAX, isLongForm, prefixScenes, readOutline, withChapterCard } from "../src/lib/v3/script/LongForm";
 import { clipSummary, fixFieldLimits, normalizeDraft, shortStrengthLabel } from "../src/lib/v3/script/DraftNormalizer";
@@ -32,6 +32,7 @@ import { dateOpener, HOOK_FOLLOW_MAX_WORDS, hookAnchor, hookAnchorProblems, type
 import { actionLines, backstoryPhrases, backstoryProblems, openingBeforeAction, openingScreenChecks } from "../src/lib/v3/script/ShortOpening";
 import { slopHits, slopProblems } from "../src/lib/v3/script/SlopCheck";
 import { NEWS_RUN_MIN, newsRuns, SATIRE_MAX_ASKS, satireProblems } from "../src/lib/v3/script/SatireCheck";
+import { misconceptionHits, misconceptionProblems } from "../src/lib/v3/script/MisconceptionCheck";
 import { datedMoments, LINE_MAX_WORDS, longLineProblems, storyTimeProblems, storyYear, typedAndSpokenProblems } from "../src/lib/v3/script/StoryRules";
 import { cachedDiscountUsd, cachedTokensOf, fellBackChecks, V3Budget, V3BudgetError, videoCapUsd } from "../src/lib/v3/script/V3Budget";
 import { OpenAITextProvider } from "../src/lib/v3/script/OpenAIText";
@@ -2555,6 +2556,43 @@ The '''siege of Baghdad''' ({{Langx|fa|محاصره بغداد}}) in the winter 
     assert.equal(out.repairs, 1);
     assert.ok(/NEWS TONE/.test(writer.calls[1]!.prompt), "the repair prompt carries the ask");
     assert.deepEqual(satireProblems(out.episode), []);
+  });
+
+  await scenario("I11 common historical misconceptions, resource scarcity and uniform lethality (10 Dec 2026): myths trip unless debunked or hedged, repair loop asks them back, bank prompts carry scarcity and uniform-hazard rules", async () => {
+    const one = (metin: string, rivayet?: boolean) => ({ sahneler: [{ id: "s1", satirlar: [{ karakter: "anlatici", metin, ...(rivayet ? { rivayet: true } : {}) }] }] });
+    // Affirmative myths trip:
+    assert.equal(misconceptionHits(one("Roman nobles feasted all night and went to the vomitorium to vomit."))[0]?.id, "roman-vomitorium");
+    assert.equal(misconceptionHits(one("Viking warriors charged ashore in their horned helmets."))[0]?.id, "viking-horned-helmets");
+    assert.equal(misconceptionHits(one("Napoleon was a very short man at just 5 foot 2."))[0]?.id, "napoleon-short");
+    assert.equal(misconceptionHits(one('Marie Antoinette replied, "Let them eat cake!"'))[0]?.id, "marie-antoinette-cake");
+    assert.equal(misconceptionHits(one("In the Middle Ages everyone believed the Earth was flat."))[0]?.id, "medieval-flat-earth");
+    assert.equal(misconceptionHits(one("In Salem they burned witches at the stake."))[0]?.id, "salem-burned-witches");
+    assert.equal(misconceptionHits(one("Orta Çağ'da demir bakire işkence aleti kullanılıyordu."))[0]?.id, "medieval-iron-maiden");
+    // Debunked or hedged lines stay clean:
+    assert.deepEqual(misconceptionHits(one("Contrary to popular myth, a Roman vomitorium was a stadium exit passage, not a room for vomiting.")), []);
+    assert.deepEqual(misconceptionHits(one("Sanılanın aksine Vikingler boynuzlu miğfer giymedi.")), []);
+    assert.deepEqual(misconceptionHits(one('Legend attributes "Let them eat cake" to Marie Antoinette.', true)), []);
+    assert.deepEqual(misconceptionHits(one("No witches were burned at the stake in Salem; nineteen were hanged.")), []);
+    // Through writeScript repair loop:
+    const mythic = JSON.parse(validJson()) as { sahneler: { satirlar: { metin: string }[] }[] };
+    mythic.sahneler[0]!.satirlar[1]!.metin = "Hisar biterken Vikingler boynuzlu miğferleriyle geçti.";
+    const writer = new FakeProvider([JSON.stringify(mythic), validJson(), JSON.stringify({ iddialar: [] })]);
+    const b = new V3Budget({ providers: { openai: writer } });
+    const out = await writeScript({ brief: { konu: "x", donem: "1452", hedefSureSn: 14, ton: "mizahi", dil: "tr" }, catalog: CATALOG, writer: { provider: "openai", model: "gpt-4.1" }, checker: { provider: "openai", model: "gpt-4.1" }, budget: b });
+    assert.equal(out.repairs, 1);
+    assert.ok(/COMMON MISCONCEPTION/.test(writer.calls[1]!.prompt), "repair prompt flags the historical misconception");
+    assert.deepEqual(misconceptionProblems(out.episode), []);
+    // Writer & fact-check prompt checks for scarcity, uniform lethality, sumptuary laws and misconception rule 6:
+    const wp = writingPrompt({
+      konu: "1914 Battle of the Frontiers",
+      donem: "1914",
+      hedefSureSn: 150,
+      ton: "ciddi",
+      dil: "en",
+      kaynakBankasi: { kaynaklar: [{ id: "k1", kunye: "Archive 1914" }], olgular: [{ metin: "French infantry wore madder-red trousers without steel helmets and ran short of shells.", kaynak: "k1" }] },
+    }, CATALOG);
+    assert.ok(wp.includes(RESOURCE_SCARCITY_RULE.trim()) && wp.includes(UNIFORM_LETHALITY_RULE.trim()) && wp.includes(SUMPTUARY_LAW_NOTES));
+    assert.match(factCheckPrompt(validJson(), "en"), /6\. Common historical misconceptions:/);
   });
 
   console.log(`V3 script smoke: PASS (${scenarios} scenarios)`);

@@ -7,8 +7,9 @@ import assert from "node:assert/strict";
 import { crowdCast, toRenderCast } from "../src/lib/v3/costumes/CastMapper";
 import { ageOf, bareLegs, defaultFace, faceFor, isFemale, ORIGIN_TONES, originOf, periodYear, SKIN_TONES, SOCIAL_CLASSES, socialClassOf } from "../src/lib/v3/costumes/DefaultLook";
 import type { CastEntry, Episode } from "../src/lib/v3/episode/EpisodeTypes";
-import { CLASS_FABRIC_NOTES, ERA_MATERIAL_LIMITS, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
+import { CLASS_FABRIC_NOTES, ERA_MATERIAL_LIMITS, SUMPTUARY_LAW_NOTES, writingPrompt } from "../src/lib/v3/script/ScriptPrompts";
 import { figureScaleFor, SHORT_FIGURE_SCALE } from "../src/lib/v3/render/Format";
+import { extraMember, isUniformCrowdExtra, secondHandColors } from "../remotion-v3/src/character/extras";
 
 let scenarios = 0;
 function scenario(name: string, fn: () => void) {
@@ -158,6 +159,21 @@ scenario("ancient tunics go over bare legs drawn in the skin; a 17th-century tun
   const ancient = toRenderCast([entry({ id: "legionary", rol: "Roman legionary" })], "kukla", "217 BC")[0]!.costume;
   assert.equal(ancient.legColor, ancient.look!.skin, "legs in the legionary's own skin");
   assert.equal(toRenderCast([entry({ id: "koopman", rol: "Dutch merchant" })], "kukla", "1634–1637")[0]!.costume.legColor, undefined, "assert.equal(toRenderCast([entry({ id: \"koopman\", rol: \"Dutch merchant\" })], \"kukla\", \"1634–1637\")[0]!.costume.legColor, undefined)");
+});
+
+scenario("second-hand clothing logic (10 Dec 2026): civilian crowd extras wear weathered, mismatched handed-down colours while military formations stay uniform", () => {
+  assert.match(CLASS_FABRIC_NOTES.halk, /second-hand handed-down/, "commoner cloth notes carry second-hand logic");
+  const prompt = writingPrompt({ konu: "Medieval market", donem: "1350", ton: "mizahi", hedefSureSn: 600, dil: "en" }, []);
+  assert.ok(prompt.includes(SUMPTUARY_LAW_NOTES), "sumptuary law notes reach the writer");
+  const [townMember] = toRenderCast([entry({ id: "town", kostum: costume({ giysi: "tunik" }) })], "kukla", "1350");
+  const [armyMember] = toRenderCast([entry({ id: "army", kostum: costume({ giysi: "uniforma" }) })], "kukla", "1815");
+  assert.equal(isUniformCrowdExtra(townMember!, { grip: false }), false);
+  assert.equal(isUniformCrowdExtra(townMember!, { grip: true }), true, "an army block with grip stays uniform");
+  assert.equal(isUniformCrowdExtra(armyMember!, { grip: false }), true, "uniforma garment stays uniform");
+  const variants = new Set([11, 207, 943, 4128].map((seed) => JSON.stringify(extraMember(townMember!, { seed }).costume.colors)));
+  assert.ok(variants.size >= 3, "civilian extras get distinct handed-down garment shades");
+  assert.deepEqual(extraMember(armyMember!, { seed: 943 }).costume.colors, armyMember!.costume.colors, "military uniform colours are untouched");
+  assert.deepEqual(secondHandColors(townMember!.costume.colors, 555), secondHandColors(townMember!.costume.colors, 555), "deterministic per extra seed");
 });
 
 console.log(`V3 default-look smoke: PASS (${scenarios} scenarios)`);

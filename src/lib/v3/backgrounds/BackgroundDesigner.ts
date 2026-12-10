@@ -179,12 +179,24 @@ export const LANDSCAPE_NEGATIVE = ["buildings, houses, town, village, castle, to
  * The scene's set description (script-written, else built from the place fields) as an SDXL prompt pair. `avoid`:
  * why the judge rejected similar sets before (the setting brain's experience memory), told to the second encoder.
  */
+/**
+ * 2D matte-painting depth-plane composition principles (Ortam brain proposal, owner-approved 10 Dec 2026: "integrate
+ * matte painting principles into backgrounds"). Stage sets keep the flat 2D cel-outlined house style (no smooth
+ * gradients or painterly blur) while separating foreground stage floor, midground architecture and distant horizon;
+ * painted historical moments use classic foreground framing, lit midground subject and atmospheric aerial depth.
+ */
+export const MATTE_SET_PLANES =
+  "Composed in three clear 2D matte-painting depth planes: an open unobstructed foreground stage floor where actors stand, a distinct midground architectural or landscape focal plane, and a receding distant background horizon plane separated by lighter flat colour values.";
+
+export const MATTE_MOMENT_PLANES =
+  "Matte-painting depth composition with foreground framing, a clear lit midground focal plane for the main subject, and atmospheric aerial depth separating the distant horizon.";
+
 export function designFor(scene: EpisodeScene, episode: Pick<Episode, "donem">, extraNegative: readonly string[] = [], avoid: readonly string[] = []): SetDesign {
   const q = scene.arka_plan_sorgusu;
   const place = (q.tasarim?.trim() || `${scene.mekan}; ${q.en}`).replace(/\s+/g, " ");
   return {
     prompt: `${SET_STYLE}, ${place}`,
-    prompt2: `${place}. Historically accurate for ${episode.donem}.${periodLook(episode.donem) ? ` ${periodLook(episode.donem)}` : ""} Flat cartoon background illustration with clean outlines and bright flat colors, in daylight under a plain light blue sky (unless the place is indoors or the scene is at night), without people.${avoid.length ? ` Avoid what failed before: ${avoid.join("; ")}.` : ""}`,
+    prompt2: `${place}. Historically accurate for ${episode.donem}.${periodLook(episode.donem) ? ` ${periodLook(episode.donem)}` : ""} ${MATTE_SET_PLANES} Flat cartoon background illustration with clean outlines and bright flat colors, in daylight under a plain light blue sky (unless the place is indoors or the scene is at night), without people.${avoid.length ? ` Avoid what failed before: ${avoid.join("; ")}.` : ""}`,
     negative: [SET_NEGATIVE, ...periodNegatives(episode.donem), ...extraNegative].join(", "),
   };
 }
@@ -214,7 +226,7 @@ export function momentDesign(text: string, episode: Pick<Episode, "donem">): Set
   const steel = periodShipLook(text, episode.donem) ? "Grey steel warships with funnels and gun turrets, no sails: " : "";
   return {
     prompt: `${steel}${text}, ${MOMENT_STYLE}`,
-    prompt2: `${text}. A history painting of this very moment as it happened in ${episode.donem}: the people, clothes, arms, buildings, ships and landscape of the period, nothing from a later age.${periodLook(episode.donem) ? ` ${periodLook(episode.donem)}` : ""}${periodShipLook(text, episode.donem) ? ` ${periodShipLook(text, episode.donem)}` : ""}${periodNavyLook(text, episode.donem) ? ` ${periodNavyLook(text, episode.donem)}` : ""}`,
+    prompt2: `${text}. A history painting of this very moment as it happened in ${episode.donem}: the people, clothes, arms, buildings, ships and landscape of the period, nothing from a later age. ${MATTE_MOMENT_PLANES}${periodLook(episode.donem) ? ` ${periodLook(episode.donem)}` : ""}${periodShipLook(text, episode.donem) ? ` ${periodShipLook(text, episode.donem)}` : ""}${periodNavyLook(text, episode.donem) ? ` ${periodNavyLook(text, episode.donem)}` : ""}`,
     negative: [MOMENT_NEGATIVE, ...periodNegatives(episode.donem)].join(", "),
   };
 }

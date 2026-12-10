@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { AIProvider, AIProviderGenerateOptions, AIProviderResult } from "../src/lib/ai/providers/AIProvider";
-import { ancientPlace, designFor, LANDSCAPE_NEGATIVE, landscapeOnly, MAX_SET_EXAMPLES, momentDesign, periodLook, periodNavyLook, periodNegatives, periodRewritePrompt, periodShipLook, readPeriodRewrite, rememberSetExample, setExamples, setRewriteKind } from "../src/lib/v3/backgrounds/BackgroundDesigner";
+import { ancientPlace, designFor, LANDSCAPE_NEGATIVE, landscapeOnly, MATTE_MOMENT_PLANES, MATTE_SET_PLANES, MAX_SET_EXAMPLES, momentDesign, periodLook, periodNavyLook, periodNegatives, periodRewritePrompt, periodShipLook, readPeriodRewrite, rememberSetExample, setExamples, setRewriteKind } from "../src/lib/v3/backgrounds/BackgroundDesigner";
 import type { EpisodeScene } from "../src/lib/v3/episode/EpisodeTypes";
 import { type CandidateVerdict, earlierShipQuestion, englishTitle, fitScore, judgePrompt, MAX_JUDGED, MIN_FALLBACK_SUBJECT, MIN_FIT_SCORE, laterEraQuestion, looksEnglish, namedPlaceCheck, namedPlaces, namedShipCheck, namedShips, namedSubjectCheck, namedSubjects, namedTopicLift, parseLaterEra, parseVerdict, passes, periodFallback, presentDay, PRESENT_DAY_FROM, periodWordsCheck, pickBackground, type SceneForJudge, titleTopicWords, unreadableVerdicts, VERDICT_RETRY_TOKENS, VERDICT_TOKENS } from "../src/lib/v3/backgrounds/BackgroundJudge";
 import { gradeAnswer } from "../src/lib/v3/council/BrainExam";
@@ -781,6 +781,15 @@ async function main() {
     const pick = await pickBackground([{ title: "The Death of Johann Sebastian Bach, tulip mania", credit: { author: "x" } }, { title, credit: { author: "Jan Brueghel II" } }], { ...crash, donem: "1636-1637" }, judge, async () => Buffer.from("x"));
     assert.equal(pick.chosen?.title, title);
     assert.equal(pick.verdicts[0]!.puan, 2);
+  });
+
+  await scenario("Z7 matte-painting depth-plane composition (10 Dec 2026): stage sets keep flat 2D outlines across 3 depth planes, painted moments get aerial depth", () => {
+    const sc = { arka_plan_sorgusu: { tr: "Orta Çağ meydanı", en: "Medieval town square" }, mekan: "town square" } as unknown as EpisodeScene;
+    const set = designFor(sc, { donem: "1380" });
+    assert.ok(set.prompt2.includes(MATTE_SET_PLANES), "stage set prompt2 includes 3-plane 2D matte composition");
+    assert.ok(!/smooth gradients/.test(set.prompt) && !/smooth gradients/.test(set.prompt2));
+    const moment = momentDesign("Merchants unload grain sacks on a stone quay at dusk", { donem: "1380" });
+    assert.ok(moment.prompt2.includes(MATTE_MOMENT_PLANES), "moment painting prompt2 includes matte depth planes");
   });
 
   console.log(`V3 backgrounds smoke: PASS (${scenarios} scenarios)`);

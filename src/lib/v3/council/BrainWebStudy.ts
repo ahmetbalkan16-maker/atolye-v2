@@ -304,6 +304,9 @@ export const STUDIO_ALREADY_HAS: readonly string[] = [
   "automated place-name search and vision toponym verification on historical maps",
   "micro-edit timing rules for meaningful reaction silences and smooth camera highlights on character reactions",
   "primary-source archive prioritization ahead of secondary summaries in web research, script writing and fact checking",
+  "multi-agent comedy orchestration: dedicated mizah critic on humourModel checking setup vs punchline, cross-brain debate, AYAS director and contextual line-rewrite pass",
+  "modular 2D limited-animation puppet rig: stepped mouth visemes, independent eye blinks and brows, and articulated arm gestures over held body layers",
+  "human-in-the-loop suspension on repeated script or history failures (RepairBrain tur 'dur') and human director approval gate before YouTube upload",
 ];
 
 /** The studio's fixed limits, shown to the model. */
@@ -336,6 +339,9 @@ const FIT_RULES: readonly (readonly [RegExp, string])[] = [
   [/\b(?:apply|target|standardiz\w*)[^.]{0,35}\blufs\b|\blufs\b[^.]{0,35}\b(?:target|final mix|loudness)\b|\bebu r\s?128\b|\bbs\.?\s?1770\b/i, "bizde zaten var: Mixer iki geçişli -14 LUFS / -1.5 dBTP loudnorm + SoundRepair"],
   [/\bwhisper\b[^.]{0,45}\b(transcri\w*|speech[- ]to[- ]text|captions?|subtitles?|ffmpeg)\b|\b(transcri\w*|speech[- ]to[- ]text)\b[^.]{0,45}\bwhisper\b/i, "bizde zaten var: LipSync ve ExtraSpeech içinde yerel whisper.cpp transkripsiyon ve kelime hizalama"],
   [/\bprioritiz\w* primary (?:historical )?sources?\b/i, "bizde zaten var: WebResearch ve ScriptPrompts birincil kaynak arşivlerine öncelik veriyor"],
+  [/\bsubagent orchestrat\w*[^.]{0,40}\bcomed\w*|\bcomed\w*[^.]{0,40}\bsubagent orchestrat\w*/i, "bizde zaten var: DirectorCouncil mizah beyni (humourModel) + kurgu/arastirma çapraz tartışması + AYAS satır yeniden yazımı"],
+  [/\blimited animation\b|\bmodular movements? for[^.]{0,40}\b(?:mouth|eyes|arms)\b/i, "bizde zaten var: Character/Face/Arms modüler 2B sınırlı animasyon kukla sistemi (adımlı ağız viseme, bağımsız göz kırpma, eklemli kol jestleri)"],
+  [/\bhuman[- ]in[- ]the[- ]loop\b|\bsuspend for human review\b/i, "bizde zaten var: RepairBrain tekrarlayan senaryo/tarih hatasında üretimi insan incelemesi için durduruyor + PublishApproval onay kapısı"],
 ];
 
 /** Why an idea does not fit this studio (Turkish, for the log), or undefined when it does. Pure. */

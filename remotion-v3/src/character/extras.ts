@@ -1,6 +1,81 @@
-import type { V3Emotion, V3Extra } from "../../../src/lib/v3/render/RenderPlanTypes";
+import type { V3CastMember, V3Costume, V3Emotion, V3Extra, V3Garment } from "../../../src/lib/v3/render/RenderPlanTypes";
 import { type PerformerState, STEP } from "./motion";
 import { type Pose, REST_POSE, smootherstep, walkPose } from "./rig";
+
+/** Garments that belong to formal military or imperial uniform formations rather than handed-down civilian clothes. */
+const UNIFORM_GARMENTS: ReadonlySet<V3Garment> = new Set(["uniforma", "zirh", "yeniceri", "bizans"]);
+
+/** Muted pre-industrial natural-dye accents used to mismatch handed-down second-hand layers on civilian extras. */
+const SECOND_HAND_PATCHES: readonly string[] = ["#8b775c", "#74685a", "#8d7e66", "#6c7366", "#8c6d53", "#9b8c74", "#646d78", "#7d6352"];
+
+function parseHex(c: string): [number, number, number] | undefined {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c.trim());
+  if (!m) return undefined;
+  const n = parseInt(m[1]!, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function toHex(r: number, g: number, b: number): string {
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  return `#${clamp(r)}${clamp(g)}${clamp(b)}`;
+}
+
+/**
+ * Weathers and fades a garment hex colour toward washed wool/linen (`wash` 0..1) and shifts brightness slightly
+ * (`fade` -1..1), simulating sun-bleached, re-washed second-hand cloth.
+ */
+export function weatherClothHex(hex: string, wash: number, fade: number): string {
+  const rgb = parseHex(hex);
+  if (!rgb) return hex;
+  const [r, g, b] = rgb;
+  // Warm oatmeal-grey luma target so faded dyes settle toward unbleached wool/linen rather than cold digital grey.
+  const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+  const targetR = luma * 0.92 + 18;
+  const targetG = luma * 0.89 + 15;
+  const targetB = luma * 0.82 + 12;
+  const w = Math.max(0, Math.min(0.65, wash));
+  const delta = Math.max(-26, Math.min(26, fade * 26));
+  return toHex(r + (targetR - r) * w + delta, g + (targetG - g) * w + delta, b + (targetB - b) * w + delta);
+}
+
+/** Whether a crowd extra is a uniformed soldier/imperial guard whose kit must stay regiment-uniform. */
+export function isUniformCrowdExtra(member: Pick<V3CastMember, "costume">, extra: Pick<V3Extra, "grip">): boolean {
+  return Boolean(extra.grip) || UNIFORM_GARMENTS.has(member.costume.garment);
+}
+
+/**
+ * Second-hand clothing variation for non-military crowd extras (Kostüm brain proposal, owner-approved 10 Dec 2026:
+ * "add second-hand clothing logic to costumes — reflect historical prevalence of handed-down, worn, mismatched clothing
+ * among commoners"). Army formations (`grip: true` or uniform/armour garments) stay identical; civilian crowds get
+ * deterministic per-seed sun-faded washes and mismatched handed-down under-layers/belts so townsfolk and peasants do
+ * not look like factory-new clones.
+ */
+export function secondHandColors(colors: V3Costume["colors"], seed: number): V3Costume["colors"] {
+  const s = Math.abs(Math.trunc(seed));
+  const wash = 0.16 + ((s % 29) / 28) * 0.32;
+  const fade = (((s >> 4) % 21) - 10) / 10;
+  const patch = SECOND_HAND_PATCHES[(s >> 8) % SECOND_HAND_PATCHES.length]!;
+  const mismatchSecond = ((s >> 3) & 1) === 1;
+  const mismatchTrim = ((s >> 5) & 1) === 1;
+  return {
+    main: weatherClothHex(colors.main, wash, fade),
+    second: mismatchSecond ? weatherClothHex(patch, 0.15, -fade * 0.4) : weatherClothHex(colors.second, wash * 0.9, -fade * 0.5),
+    inner: weatherClothHex(colors.inner, 0.25, (((s >> 7) % 11) - 5) / 10),
+    trim: mismatchTrim ? weatherClothHex("#6e5842", 0.1, fade * 0.3) : weatherClothHex(colors.trim, 0.35, -0.2),
+  };
+}
+
+/** Returns the extra's render cast member with handed-down second-hand garment variation applied when civilian. */
+export function extraMember(member: V3CastMember, extra: Pick<V3Extra, "seed" | "grip">): V3CastMember {
+  if (member.style !== "kukla" || isUniformCrowdExtra(member, extra)) return member;
+  return {
+    ...member,
+    costume: {
+      ...member.costume,
+      colors: secondHandColors(member.costume.colors, extra.seed),
+    },
+  };
+}
 
 /**
  * Where a marching extra is at a frame, and its stride: a steady pace with short eases at both ends (the same feel as

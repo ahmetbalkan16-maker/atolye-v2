@@ -66,7 +66,7 @@ import { LABEL_CHAR_W } from "../src/lib/v3/maps/LabelText";
 import { narrateMoves, NEXT_MOVE_S, unitWords, wordStem } from "../src/lib/v3/maps/NarratedMoves";
 import { portraitRetry } from "../src/lib/v3/faces/LikenessDesigner";
 import { V3Budget } from "../src/lib/v3/script/V3Budget";
-import { chiefOnPart, colourName, historianOnPart, lessonBlock, qualifyParts, reviewCostumes } from "../src/lib/v3/wardrobe/WardrobeBrain";
+import { chiefOnPart, colourName, enforceSumptuaryLaws, historianOnPart, lessonBlock, qualifyParts, reviewCostumes, sumptuaryViolations } from "../src/lib/v3/wardrobe/WardrobeBrain";
 import { buildTimeline, DEFAULT_TIMELINE, edgeSilence, fitTimeline, hasReactionAct, type LineAudio, MIN_PAUSE_SHARE } from "../src/lib/v3/timeline/Timeline";
 import { normalizeForSpeech, numberToTurkish, ordinalTurkish } from "../src/lib/v3/tts/TurkishText";
 import { closeWaterFor } from "../src/lib/v3/maps/MapGround";
@@ -4433,6 +4433,56 @@ async function main() {
       reactPlan.shots[0]!.camera.some((k) => k.ease === "smooth" && k.zoom >= 1.3 && k.cx > 0.55),
       `smooth micro-edit camera push highlights reacting listener: ${JSON.stringify(reactPlan.shots[0]!.camera)}`,
     );
+
+    // 8. Sumptuary / clothing laws (kostum-234): pre-1856 commoners and artisans cannot wear crowns, escoffions, imperial purple or fur collars; nobles and post-1856 cast are untouched.
+    const sumptuaryEp: Episode = {
+      ...sampleEpisode(),
+      donem: "1390",
+      oyuncu_kadrosu: [
+        sampleEpisode().oyuncu_kadrosu[0]!,
+        {
+          ...sampleEpisode().oyuncu_kadrosu[1]!,
+          id: "peasant",
+          ad: "Jacques",
+          rol: "peasant farmer",
+          sinif: "halk",
+          kostum: { giysi: "bizans", renkler: { ana: "#7a3eb8", ikincil: "#c9ad82", ic: "#efe3c8", sus: "#6e5842" }, yaka: "kurk", pelerin: "#6b2fb3", bas: "yeni:golden medieval escoffion headdress", ayakkabi: "kahve-mest" },
+        },
+        {
+          ...sampleEpisode().oyuncu_kadrosu[2]!,
+          id: "duke",
+          ad: "Duke",
+          rol: "duke",
+          sinif: "asil",
+          kostum: { giysi: "kaftan", renkler: { ana: "#7a3eb8", ikincil: "#e8b23a", ic: "#f3d27a", sus: "#e8b23a" }, yaka: "kurk", bas: "yeni:duke's gold coronet crown", ayakkabi: "sari-mest" },
+        },
+      ],
+      sahneler: [
+        {
+          ...sampleEpisode().sahneler[0]!,
+          satirlar: [
+            { karakter: "peasant", metin: "My turnips!", duygu: "korkmus" },
+            { karakter: "duke", metin: "Pay the tax.", duygu: "kararli" },
+          ],
+        },
+      ],
+    };
+    const violations = sumptuaryViolations(sumptuaryEp);
+    assert.ok(violations.length >= 4 && violations.every((v) => v.kim === "peasant"), JSON.stringify(violations));
+    const fixedLaw = enforceSumptuaryLaws(sumptuaryEp);
+    assert.equal(fixedLaw.fixes.length, 1);
+    const peasantFixed = fixedLaw.episode.oyuncu_kadrosu.find((c) => c.id === "peasant")!.kostum!;
+    const dukeFixed = fixedLaw.episode.oyuncu_kadrosu.find((c) => c.id === "duke")!.kostum!;
+    assert.equal(peasantFixed.giysi, "tunik");
+    assert.equal(peasantFixed.yaka, "yok");
+    assert.equal(peasantFixed.bas, undefined);
+    assert.ok(peasantFixed.sac, "bareheaded peasant gets hair when illegal aristocratic headdress is removed");
+    assert.ok(!colourName(peasantFixed.renkler.ana).includes("purple"));
+    assert.equal(peasantFixed.pelerin, undefined);
+    assert.equal(dukeFixed.yaka, "kurk", "noble keeps fur, purple and coronet");
+    assert.ok(colourName(dukeFixed.renkler.ana).includes("purple"));
+    assert.equal(validateEpisode(fixedLaw.episode).ok, true);
+    assert.deepEqual(sumptuaryViolations({ ...sumptuaryEp, donem: "1920" }), [], "post-1856 synthetic-dye era has no medieval sumptuary ban");
   });
 
   console.log(`V3 episode/director smoke: PASS (${scenarios} scenarios)`);

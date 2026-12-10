@@ -12,6 +12,7 @@ import { backstoryProblems } from "./ShortOpening";
 import { longOpeningProblems } from "./LongOpening";
 import { slopProblems } from "./SlopCheck";
 import { satireProblems } from "./SatireCheck";
+import { misconceptionProblems } from "./MisconceptionCheck";
 import { storyRuleProblems } from "./StoryRules";
 import { addToldStrengths } from "./ToldNumbers";
 import { fixFieldLimits, normalizeDraft } from "./DraftNormalizer";
@@ -632,7 +633,7 @@ export interface ScriptEngineInput {
 async function writeLongEpisode(input: ScriptEngineInput): Promise<ScriptOutcome> {
   // A chapter is asked what a single video's script is: no source sentence copied (12 Nov 2026), and where its words
   // are missing scene by scene.
-  const draft = await writeLongScript({ brief: input.brief, catalog: input.catalog, writer: input.writer, checker: input.checker, budget: input.budget, readableCheck: (text) => readFactCheck(text) !== undefined, ...(input.onLand ? { onLand: input.onLand } : {}), chapterAsks: (chapter) => copiedFromSources(chapter, input.brief.kaynakBankasi), shortfalls: sceneShortfalls, ...(input.maxRepairs !== undefined ? { maxRepairs: input.maxRepairs } : {}), ...(input.log ? { log: input.log } : {}) });
+  const draft = await writeLongScript({ brief: input.brief, catalog: input.catalog, writer: input.writer, checker: input.checker, budget: input.budget, readableCheck: (text) => readFactCheck(text) !== undefined, ...(input.onLand ? { onLand: input.onLand } : {}), chapterAsks: (chapter) => [...copiedFromSources(chapter, input.brief.kaynakBankasi), ...misconceptionProblems(chapter, input.brief.kaynakBankasi)], shortfalls: sceneShortfalls, ...(input.maxRepairs !== undefined ? { maxRepairs: input.maxRepairs } : {}), ...(input.log ? { log: input.log } : {}) });
   const written = withBankSources(draft.episode, input.brief.kaynakBankasi);
   const validation = validateEpisode(written);
   if (!validation.ok) throw new ScriptError("V3_SCRIPT_INVALID", `birleşen bölümler: ${validation.errors.slice(0, 5).map((e) => `${e.path} ${e.code}`).join("; ")}`);
@@ -703,7 +704,7 @@ export async function writeScript(input: ScriptEngineInput): Promise<ScriptOutco
     // A Short's opening (the hook, the line after it, the first action) is asked first, beside errors too (openingProblems).
     const longRecipe = !isShortBrief(brief) ? brief.kategoriTarifi : undefined;
     const opening = shortShares ? draftOpeningProblems(value, openingRecipe) : longRecipe ? draftLongOpeningProblems(value, longRecipe) : [];
-    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares, mapMode), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...satireProblems(value), ...copiedFromSources(value, brief.kaynakBankasi)] };
+    return { value, validation, problems, quality: problems.length ? opening : [...opening, ...mapProblems(value, rules), ...shareProblems(value as Episode, shortShares, mapMode), ...crowdProblems(value, isShorts(brief.hedefSureSn)), ...storyRuleProblems(value), ...slopProblems(value), ...satireProblems(value), ...misconceptionProblems(value, brief.kaynakBankasi), ...copiedFromSources(value, brief.kaynakBankasi)] };
   };
   let raw = first.result.content;
   let state = check(raw);

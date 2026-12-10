@@ -167,7 +167,7 @@ export const GARMENT_NOTES: Readonly<Record<(typeof GARMENTS)[number], string>> 
  * deep red, indigo-blue, bright green) and silk, velvet and fur are rank. Read by the writer's cast rules.
  */
 export const CLASS_FABRIC_NOTES: Readonly<Record<(typeof SOCIAL_CLASSES)[number], string>> = {
-  halk: "undyed or home-dyed wool, linen, hemp or leather in dull earth tones (grey, brown, oatmeal, faded blue); no silk, velvet, fur or bright dye",
+  halk: "undyed, faded or second-hand handed-down wool, linen, hemp or leather in dull weathered earth tones (grey, brown, oatmeal, faded blue, mismatched worn layers); no silk, velvet, fur or bright dye",
   esnaf: "good woven wool, linen or cotton in clear single colours (madder red, woad blue, green); a little trim, silk only as a scarf or sash",
   asil: "fine wool, silk, velvet and fur in costly dyes (purple, crimson, deep blue, gold thread), layered and richly trimmed",
 };
@@ -180,6 +180,17 @@ export const ERA_MATERIAL_LIMITS =
   "Before the 1850s there were no synthetic dyes: vivid purple, neon or pure bright colours belong to royalty and wealth only " +
   "(Tyrian purple was reserved by law in Rome and Byzantium), never to a commoner. Cotton cloth was rare in Europe before " +
   "the 1600s (linen and wool). No zips, rubber, nylon or mass-printed cloth before the 1900s.";
+
+/**
+ * Period sumptuary and clothing-law restrictions (Kostüm brain proposal, owner-approved 10 Dec 2026: "apply clothing laws
+ * to character costumes"). Legal and courtly dress codes reserved crowns, imperial robes, aristocratic headdresses, fur
+ * collars and royal purple strictly for entitled ranks.
+ */
+export const SUMPTUARY_LAW_NOTES =
+  "Sumptuary and clothing laws: period legal dress restrictions apply — crowns, diadems, imperial robes ('bizans'), " +
+  "Tyrian/royal purple, fur collars ('yaka': 'kurk'), court-only aristocratic headdresses (such as medieval escoffions or " +
+  "the sultan's kavuk) and exclusive military corps dress ('yeniceri') belong strictly to the rank or office legally " +
+  "permitted to wear them, never to 'halk' or 'esnaf' commoners.";
 
 export const SHOES = ["kahve-cizme", "kahve-mest", "kirmizi-cizme", "kirmizi-mest", "sari-cizme", "sari-mest", "siyah-cizme"] as const;
 
@@ -606,6 +617,27 @@ SOURCES — weigh where a fact comes from before you tell it as certain (source 
   framed it, never as the event itself.
 - Never fix a weak source with general knowledge: if the bank does not say how reliable its source is, say less, not more.`;
 
+/**
+ * Resource scarcity logic (Kurgu brain proposal, owner-approved 10 Dec 2026: "incorporate resource scarcity logic —
+ * realistically portraying a society with limited resources and how scarcity shapes survival and events").
+ */
+export const RESOURCE_SCARCITY_RULE = `
+RESOURCE SCARCITY — treat food, water, timber, fuel, horses, money and ammunition as finite limits when the bank documents them:
+- Show how documented shortages, bad harvests, besieged granaries, stretched supply lines or empty treasuries forced the
+  decisions, retreats, mutinies or compromises in the story instead of treating armies and societies as having endless supplies.
+- Name the concrete scarce good and figure from the bank ("three days of grain left", "no coal for the boilers"); never
+  invent a shortage the bank does not mention.`;
+
+/**
+ * Uniform and equipment lethality in scripts (Kostüm brain proposal, owner-approved 10 Dec 2026: "incorporate uniform
+ * lethality into script — highlight historical dangers of period uniforms and gear for depth and irony").
+ */
+export const UNIFORM_LETHALITY_RULE = `
+UNIFORM AND GEAR HAZARDS — when the bank documents impractical, conspicuous or lethal military uniforms, armour or kit
+(bright red trousers under machine-gun fire, stiff collars, tall shakos, heavy waterlogged wool, missing steel helmets or
+winter coats, glinting breastplates), weave that historical irony into a line so the viewer sees how dress and equipment
+themselves endangered soldiers — strictly from verified bank facts, never invented.`;
+
 function bankText(bank: SourceBank | undefined): string {
   if (!bank) return "";
   const facts = bankFactLines(bank, EVIDENCE_CHARS.writer);
@@ -626,7 +658,9 @@ of its words, into a line — the sources are other authors' writing. A real per
   }
 ${QUANTITATIVE_RULE}
 ${CONNECTIONS_RULE}
-${SOURCE_CRITICISM_RULE}`;
+${SOURCE_CRITICISM_RULE}
+${RESOURCE_SCARCITY_RULE}
+${UNIFORM_LETHALITY_RULE}`;
 }
 
 /** The historical atlas's polities near the episode's year, as an option for the map territories. */
@@ -668,7 +702,7 @@ CAST / KADRO
   soldiers; esnaf: merchants, craftsmen, townsfolk; asil: nobles, rulers, high clergy). Dress follows it as the period
   divided it: plain undyed or cheap-dyed cloth and no trim for halk, good cloth for esnaf, costly dyes, furs and trim for
   asil — so a lord and a farmer in one scene never look alike. Cloth by class: ${SOCIAL_CLASSES.map((k) => `${k}: ${CLASS_FABRIC_NOTES[k]}`).join("; ")}.
-  ${ERA_MATERIAL_LIMITS}
+  ${ERA_MATERIAL_LIMITS} ${SUMPTUARY_LAW_NOTES}
 - NEVER invent a real-sounding person: a commander, admiral, pilot or minister you cannot name from the sources is an
   unnamed role ("Italian Admiral", "Swordfish Pilot"), and an invented character gets a role or a first name only,
   never a rank and a full name. Every "portre" article is checked; a made-up one stops the script (the Taranto Short's
@@ -737,9 +771,10 @@ PERIOD IMAGES AND SETS / ARKA PLAN
 - An ANCIENT story (before about 500 AD) has no period painting of its moment: a later European painting of the event is
   refused as off-period. Name the SURVIVING ARTEFACTS of the period itself in "wiki" and "ara" — mosaics, reliefs,
   sarcophagi, coins, busts, painted vases ("Alexander Mosaic", "Alexander Sarcophagus", "Immortals (Achaemenid Empire)").
-- "arka_plan_sorgusu.tasarim": the drawn set in English, 25–50 words: the place as it looked then — landscape, period
-  architecture, ships or vehicles, objects, light and weather — then "no …" for the anachronisms to avoid. An empty place with
-  open ground in front, never people (characters are drawn separately). Example: "Wooded hills on the European shore of the
+- "arka_plan_sorgusu.tasarim": the drawn set in English, 25–50 words, composed like a 2D matte painting in three clear depth
+  planes — open unobstructed foreground ground for the actors to stand on, period midground architecture/ ships/ props
+  framing the place, and a distant receding background horizon/skyline — with light and weather, then "no …" for the
+  anachronisms to avoid. Never people (characters are drawn separately). Example: "Wooded hills on the European shore of the
   Bosphorus in spring 1452, a half-built stone fortress with round towers and wooden scaffolding, Ottoman galleys on calm
   water, morning light; no modern houses, no roads, no ferries".
 - "arka_plan_sorgusu.tr": the same place in Turkish (for the owner's notes); "tur": "set" (default), or "archival" when the
@@ -934,6 +969,7 @@ Look hardest at the errors that matter most, in this order:
 3. Anachronisms: objects, words, titles or places from another age.
 4. Numbers, dates and places: a figure inside the range the main ancient or modern sources give is "dogru" — never replace one source's figure with another's; only a figure no source gives is "yanlis".
 5. Source criticism: a contested claim told in the narrator's own voice that rests on one late, partisan or legendary source (a victor's boast, an enemy's accusation, a chronicler's hearsay, a tradition, or a later redactor's/compiler's added framing treated as the event core) with no independent source behind it, or a secondary retelling chosen over a contradicting primary record in the bank, is "tartismali" — follow the primary record where the bank gives one, or attribute the claim to its source or compiler in "yeni_metin" instead of dropping it. A claim the verified facts give plainly without conflict is not touched.
+6. Common historical misconceptions: a popular historical myth or trope repeated as fact (e.g. a Roman vomitorium as a room for vomiting rather than a stadium exit, Viking horned helmets, Napoleon being unusually short, educated medieval Europeans believing in a flat Earth, witches burned at Salem, or Marie Antoinette's "let them eat cake" told without hedging) is "yanlis" (when contradicted by verified facts) or "tartismali" (add a myth/legend hedge or correction in "yeni_metin") unless the line explicitly debunks it.
 For each problem line decide: "tartismali" (disputed / traditional account), "yanlis" (wrong) or "kaynaksiz" (plausible but its cited source does not support it or none is cited).
 - yanlis: give "yeni_metin", the corrected line in the same language, length and style; a joke stays a joke where it can. When history gives the words to another character, also give "karakter": that character's id from oyuncu_kadrosu (the line as they say it).
 - yanlis: also give "dayanak": the VERIFIED FACT or the sentence of THE OWNER'S ORDER the line contradicts, copied exactly. A correction without one is not applied — your memory of a date, place or detail is not proof (one moved a famous order to the wrong month). A date, place, number or detail nothing listed contradicts is "kaynaksiz" (say why in "gerekce"); a swapped person or deed (rule 1) stays "yanlis".

@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame, useVideoCo
 import { transitionFrames, type V3CastMember, type V3Performer, type V3Shot, type V3Transition } from "../../../src/lib/v3/render/RenderPlanTypes";
 import { type AccessoryIndex, Character } from "../character/Character";
 import { Effect } from "../character/Effects";
-import { extraState } from "../character/extras";
+import { extraMember, extraState } from "../character/extras";
 import { Horse, RiderLeg, SADDLE_X, SADDLE_Y } from "../character/Horse";
 import { headCenter, type PerformerState, performerState, turnStretch } from "../character/motion";
 import { drift, HEAD_R, HIP_Y, INK } from "../character/rig";
@@ -361,8 +361,9 @@ export function ShotView({ shot, cast, accessories, language = "tr", stage, exit
             {extras.length ? (
               <g style={{ filter: "saturate(0.8) brightness(0.93) contrast(0.92)" }}>
                 {extras.map((e, i) => {
-                  const m = cast.get(e.castId);
-                  if (!m) return null;
+                  const base = cast.get(e.castId);
+                  if (!base) return null;
+                  const m = extraMember(base, e);
                   const s = extraState(e, frame, fps);
                   if (!s.visible) return null;
                   const st = stageTransform(s.x, e.depth, W, H);

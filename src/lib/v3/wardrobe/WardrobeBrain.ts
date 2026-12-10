@@ -5,8 +5,9 @@ import { findPeriodCandidates, periodEndYear } from "../backgrounds/HistorySourc
 import type { CreditRecord } from "../backgrounds/LicenseFilter";
 import { type CouncilLog, type DebateEntry, readJsonAnswer } from "../council/Council";
 import type { PackCatalogEntry } from "../costumes/CostumePackLoader";
+import { periodYear, socialClassOf } from "../costumes/DefaultLook";
 import type { PartOrder } from "../costumes/PartDesigner";
-import type { Episode } from "../episode/EpisodeTypes";
+import type { CastCostume, Episode } from "../episode/EpisodeTypes";
 import { PART_FIELDS, validateEpisode } from "../episode/EpisodeValidator";
 import type { V3Budget, V3ModelChoice } from "../script/V3Budget";
 
@@ -131,12 +132,108 @@ function colourLines(people: readonly { kim: string; kostum?: { renkler?: Readon
 }
 
 /**
+ * Sumptuary and clothing-law enforcement (Kostüm brain proposal, owner-approved 10 Dec 2026: "apply clothing laws to
+ * character costumes — medieval clothing laws restricted who could wear certain items like the escoffion, royal purple,
+ * crowns or fur"). Before synthetic dyes (1856), commoners ("halk") and burghers/artisans ("esnaf") are barred from
+ * sovereign/aristocratic-only items and Tyrian/imperial purple main garments.
+ */
+const SUMPTUARY_HEADWEAR_RE = /\b(?:crown|diadem|tiara|escoffion|hennin|padisah[-_ ]kavugu|bizans[-_ ]taci|imperial[-_ ]crown|royal[-_ ]crown)\b|\/(?:padisah-kavugu|bizans-taci)$/i;
+const SYNTHETIC_DYE_YEAR = 1856;
+
+export interface SumptuaryViolation {
+  readonly kim: string;
+  readonly sinif: "halk" | "esnaf";
+  readonly sorun: string;
+}
+
+function isPurpleDye(hex: string | undefined): boolean {
+  return typeof hex === "string" && colourName(hex).includes("purple");
+}
+
+export function sumptuaryViolations(episode: Pick<Episode, "donem" | "oyuncu_kadrosu">): SumptuaryViolation[] {
+  const year = periodYear(episode.donem);
+  const preModern = year === undefined || year < SYNTHETIC_DYE_YEAR;
+  if (!preModern) return [];
+  const out: SumptuaryViolation[] = [];
+  for (const c of episode.oyuncu_kadrosu) {
+    if (!c.gorunur || !c.kostum) continue;
+    const cls = socialClassOf(c);
+    if (cls !== "halk" && cls !== "esnaf") continue;
+    const k = c.kostum;
+    if (k.giysi === "bizans") out.push({ kim: c.id, sinif: cls, sorun: 'imperial "bizans" robe is reserved for reigning emperors' });
+    if (k.bas && SUMPTUARY_HEADWEAR_RE.test(k.bas)) {
+      out.push({ kim: c.id, sinif: cls, sorun: `restricted aristocratic/royal headwear "${k.bas}" barred by sumptuary law for ${cls}` });
+    }
+    if (cls === "halk" && k.yaka === "kurk") {
+      out.push({ kim: c.id, sinif: cls, sorun: 'fur collar ("kurk") barred by sumptuary law for commoners ("halk")' });
+    }
+    if (isPurpleDye(k.renkler.ana)) {
+      out.push({ kim: c.id, sinif: cls, sorun: `royal/imperial purple main garment (${k.renkler.ana}) barred before ${SYNTHETIC_DYE_YEAR} for ${cls}` });
+    }
+    if (isPurpleDye(k.pelerin)) {
+      out.push({ kim: c.id, sinif: cls, sorun: `royal/imperial purple cloak (${k.pelerin}) barred before ${SYNTHETIC_DYE_YEAR} for ${cls}` });
+    }
+  }
+  return out;
+}
+
+/** Deterministically brings non-noble costumes into compliance with pre-1856 sumptuary laws; keeps the episode valid. */
+export function enforceSumptuaryLaws(episode: Episode): { readonly episode: Episode; readonly fixes: readonly string[] } {
+  const year = periodYear(episode.donem);
+  if (year !== undefined && year >= SYNTHETIC_DYE_YEAR) return { episode, fixes: [] };
+  const fixes: string[] = [];
+  const oyuncu_kadrosu = episode.oyuncu_kadrosu.map((c) => {
+    if (!c.gorunur || !c.kostum) return c;
+    const cls = socialClassOf(c);
+    if (cls !== "halk" && cls !== "esnaf") return c;
+    let k: CastCostume = c.kostum;
+    const notes: string[] = [];
+    if (k.giysi === "bizans") {
+      k = { ...k, giysi: cls === "halk" ? "tunik" : "cubbe" };
+      notes.push(`giysi bizans→${k.giysi}`);
+    }
+    if (k.bas && SUMPTUARY_HEADWEAR_RE.test(k.bas)) {
+      const rest = { ...k };
+      delete rest.bas;
+      k = { ...rest, ...(rest.sac || rest.sac_parca ? {} : { sac: { stil: "kisa", renk: "#4a3728" } }) };
+      notes.push("yasaklı başlık kaldırıldı");
+    }
+    if (cls === "halk" && k.yaka === "kurk") {
+      k = { ...k, yaka: "yok" };
+      notes.push("kürk yaka kaldırıldı");
+    }
+    if (isPurpleDye(k.renkler.ana)) {
+      const ana = cls === "halk" ? "#7c6852" : "#3b5f8a";
+      k = { ...k, renkler: { ...k.renkler, ana } };
+      notes.push(`mor ana renk→${ana}`);
+    }
+    if (isPurpleDye(k.pelerin)) {
+      if (cls === "halk") {
+        const rest = { ...k };
+        delete rest.pelerin;
+        k = rest;
+        notes.push("mor pelerin kaldırıldı");
+      } else {
+        k = { ...k, pelerin: "#4a5d73" };
+        notes.push("mor pelerin→#4a5d73");
+      }
+    }
+    if (!notes.length) return c;
+    fixes.push(`${c.id} (${cls}): ${notes.join(", ")}`);
+    return { ...c, kostum: k };
+  });
+  if (!fixes.length) return { episode, fixes: [] };
+  const next = { ...episode, oyuncu_kadrosu };
+  return validateEpisode(next).ok ? { episode: next, fixes } : { episode, fixes: [] };
+}
+
+/**
  * The costume review before parts are ordered: the historian checks every visible character's and crowd's costume
  * against the period and the role (garment, colours, parts), proposes corrected costumes, the chief keeps the
  * corrections that are right. A correction is applied only if the episode stays valid.
  */
 export async function reviewCostumes(episode: Episode, catalog: readonly PackCatalogEntry[], deps: BrainDeps, lessons?: readonly string[]): Promise<Episode> {
-  const people = episode.oyuncu_kadrosu.filter((c) => c.gorunur && c.kostum).map((c) => ({ kim: c.id, ad: c.ad, rol: c.rol, kostum: c.kostum }));
+  const people = episode.oyuncu_kadrosu.filter((c) => c.gorunur && c.kostum).map((c) => ({ kim: c.id, ad: c.ad, rol: c.rol, ...(c.sinif ? { sinif: c.sinif } : {}), kostum: c.kostum }));
   const crowds = episode.sahneler.flatMap((s) => (s.kalabalik ?? []).map((g, i) => ({ kim: `${s.id}/kalabalik/${i}`, ad: g.ad, rol: "crowd", kostum: g.kostum })));
   const items = catalog.map((p) => `${p.pack}: ${Object.values(p.items).flat().map((id) => (p.notes?.[id!] ? `${id} (${p.notes[id!]})` : id)).join(", ")}`).join("\n");
   // The armour rule came from Cannae (9 Nov 2026) and was read for every age: in the Gallipoli video (1915, 10 Nov 2026)
@@ -146,7 +243,7 @@ export async function reviewCostumes(episode: Episode, catalog: readonly PackCat
 Check each costume against the period, the place and the person's rank: body garment, colours, headwear, beard, held objects.
 The garment for what the person does in the episode: in the ages of armour (antiquity to the 17th century) a commander or magistrate on campaign or in battle wears armour, not civic or court dress (a Roman consul leading an army wears a cuirass and a general's red sash, never his toga — the Cannae Short, 9 Nov 2026, put Varro in a toga on the battlefield). From the 18th century on, officers and soldiers wear their army's uniform of that very year ("uniforma") — never armour, a Janissary dress or a medieval helmet, and no equipment their army adopted only after ${episode.donem}.${lessonBlock(lessons)}
 Headwear only for those who wore it in that role and period (soldiers' helmets, rulers' crowns, a turban, a working cap); many went bareheaded — Roman senators and citizens in town, for example: then remove "bas" and give "sac" ({"stil", "renk"}) instead.
-Colours as that rank could wear them: costly dyes marked rank (in Rome and Byzantium purple was for emperors, magistrates and the senators' stripe, never a common soldier; legionaries wore red or undyed wool). Correct a colour with another hex code.
+Colours and sumptuary laws as that rank could wear them: costly dyes and restricted items marked legal rank (in Rome and Byzantium purple was for emperors, magistrates and the senators' stripe, never a common soldier; legionaries wore red or undyed wool; in medieval and early-modern societies sumptuary laws barred commoners and artisans from crowns, escoffions, sovereign turbans, fur collars and royal purple). Correct a colour with another hex code.
 Garments available: kaftan, cubbe, zirh, onluk, bizans, yeniceri, sade, tunik, toga, ceket, uniforma, takim, elbise.
 Parts: an item from the catalog ("pack/item") or an order "yeni:<English description>" for a part the team will draw.
 CATALOG:
@@ -170,6 +267,11 @@ Return ONLY JSON: {"sorunlar": [{"kim": "…", "sorun": "…"}], "duzeltmeler": 
       current = next;
       applied++;
     }
+  }
+  const lawFixed = enforceSumptuaryLaws(current);
+  if (lawFixed.fixes.length) {
+    current = lawFixed.episode;
+    transcript.push({ rol: "Kıyafet Yasası", metin: lawFixed.fixes.join(" | ") });
   }
   transcript.push({ rol: "Şef", metin: `${applied} düzeltme uygulandı${(v?.duzeltmeler?.length ?? 0) > applied ? `, ${(v?.duzeltmeler?.length ?? 0) - applied} düzeltme bölümü bozacağı için alınmadı` : ""}` });
   deps.council.debate("kostum", "kostüm incelemesi", transcript);
