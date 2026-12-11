@@ -43,7 +43,7 @@ Bu belge bütün AYAS/Atölye paketinin (`D:\ÜRETİM`) yeni bir bilgisayara ta�
    ```
 
    Betik şunları yapar (her adım idempotenttir, tekrar çalıştırmak güvenlidir):
-   - winget ile **tam sürüm** kurulum: Node.js 24.18.0, cloudflared 2026.8.3, Ollama 0.40.5,
+   - winget ile **tam sürüm** kurulum: Node.js 26.14.0, cloudflared 2026.8.3, Ollama 0.40.5,
      Git 2.55.0, FFmpeg 9.0. Node ve cloudflared, telefon erişimi yayınının hash'ine bağlı
      olduğu için kurulumdan sonra hash doğrulanır ve winget'te sabitlenir (otomatik güncelleme
      telefon erişimini bozmasın diye).
@@ -68,7 +68,7 @@ Bu belge bütün AYAS/Atölye paketinin (`D:\ÜRETİM`) yeni bir bilgisayara ta�
      `-LocalCodingSandbox` verilirse Podman 6.0.2'yi denetler (winget'te bu sürüm yoktur; eksikse
      GitHub sürüm sayfasını gösterir) ve `podman machine`'i (8 CPU, 8 GiB, 40 GB, rootless)
      oluşturur. Telefon erişimi ve Gelişim Merkezi onsuz çalışır.
-   - Üç Başlangıç kısayolu: AYAS Access Online, AYAS Autonomy Observer, Ollama. Üçü de
+   - Dört Başlangıç kısayolu: AYAS Access Online, AYAS Autonomy Observer, Ollama, Atolye V3 Yapim. Dördü de
      yollarını kendi konumundan türeten gizli `.vbs` başlatıcılarıdır (pencere açılmaz).
 4. Bilgisayarı yeniden başlat. Oturum açılınca Ollama, telefon erişimi (tünel + uygulama) ve
    Observer kendiliğinden başlar; Gelişim Merkezi'ne telefondan bağlanabilirsin.

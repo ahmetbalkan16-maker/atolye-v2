@@ -63,8 +63,8 @@ if (-not $aliasItem) {
 # are hash-pinned by the qualified phone-access build, so the exact versions are
 # installed and then pinned in winget so an upgrade cannot break phone access.
 $tools = @(
-  @{ Name = 'Node.js'; Id = 'OpenJS.NodeJS.LTS'; Version = '26.13.1'; Exe = 'C:\Program Files\nodejs\node.exe'
-     Sha256 = 'f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb' },
+  @{ Name = 'Node.js'; Id = 'OpenJS.NodeJS.LTS'; Version = '26.14.0'; Exe = 'C:\Program Files\nodejs\node.exe'
+     Sha256 = '14c768f33959dd5678c37be4d8c31784f6821dedd3b7fe49831858d6d1345623' },
   @{ Name = 'cloudflared'; Id = 'Cloudflare.cloudflared'; Version = '2026.8.3'; Exe = 'C:\Program Files (x86)\cloudflared\cloudflared.exe'
      Sha256 = '83e726ed18ea78c5ad5213c4c3a3a27051393950d2bc8ed4de69bec12d14eaae' },
   @{ Name = 'Ollama'; Id = 'Ollama.Ollama'; Version = '0.40.5'; Exe = (Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe') },
@@ -239,6 +239,7 @@ $launchers = [ordered]@{
   'AYAS Access Online' = (Join-Path $PSScriptRoot 'ayas-access-hidden.vbs')
   'AYAS Autonomy Observer' = (Join-Path $PSScriptRoot 'ayas-observer-hidden.vbs')
   'Ollama' = (Join-Path $PSScriptRoot 'ollama-production-hidden.vbs')
+  'Atolye V3 Yapim' = (Join-Path $PSScriptRoot 'atolye-v3-yapim-hidden.vbs')
 }
 $shell = New-Object -ComObject WScript.Shell
 foreach ($name in $launchers.Keys) {
