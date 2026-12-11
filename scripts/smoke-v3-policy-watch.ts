@@ -93,6 +93,28 @@ async function main(): Promise<void> {
     assert.equal((await readPolicyState(root, "advertiser-friendly"))!.state.changedAt, "2026-12-08T10:00:00.000Z", "assert.equal((await readPolicyState(root, \"advertiser-friendly\"))!.state.changedAt, \"2026-12-08T10:00:00.000Z\")");
   });
 
+  await scenario("a bare id the page rewrites (19-21 digits) is no policy change, even against a text stored by the older filter", async () => {
+    const withId = (id: string) => page([...SENTENCES.slice(0, 10), id, ...SENTENCES.slice(10)]);
+    assert.equal(normalizePolicyText(withId("329492480750831512.")), normalizePolicyText(page(SENTENCES)), "a digits-only id is dropped");
+    assert.match(normalizePolicyText(page([...SENTENCES, "In 2026 channels with 1,000 subscribers can apply."])), /in 2026 channels with 1,000 subscribers/, "short numbers in a rule stay");
+    const root = mkdtempSync(path.join(os.tmpdir(), "v3-policy-"));
+    // What the older filter stored: the id still inside the text, and the hash of that text.
+    const oldText = normalizePolicyText(page(SENTENCES)).replace("rule number 11", "17040217380252026261. rule number 11");
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    mkdirSync(policyDir(root), { recursive: true });
+    for (const p of POLICY_PAGES) {
+      writeFileSync(path.join(policyDir(root), `${p.id}.txt`), oldText);
+      writeFileSync(path.join(policyDir(root), `${p.id}.json`), JSON.stringify({ id: p.id, url: p.url, hash: policyHash(oldText), chars: oldText.length, checkedAt: "2026-12-03T10:00:00.000Z" }));
+    }
+    const r = await runPolicyWatch({ workRoot: root, fetchText: fake(allPages(withId("329492480750831512."))).fetchText, now: new Date("2026-12-11T10:00:00Z") });
+    assert.deepEqual(r.pages.map((p) => p.status), ["unchanged", "unchanged", "unchanged"], "only the id changed: not a policy change");
+    assert.equal(r.proposals, 0, "assert.equal(r.proposals, 0)");
+    assert.equal((await listProposals(root)).length, 0, "assert.equal((await listProposals(root)).length, 0)");
+    const stored = (await readPolicyState(root, "advertiser-friendly"))!;
+    assert.ok(!stored.text.includes("17040217380252026261"), "the stored text is rewritten without the id");
+    assert.equal(stored.state.hash, policyHash(normalizePolicyText(page(SENTENCES))), "assert.equal(stored.state.hash, ...)");
+  });
+
   await scenario("a page that cannot be read fails the task (retried next cycle); an optional one is only told; a shell is not a policy", async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "v3-policy-"));
     const bodies = allPages(page(SENTENCES));

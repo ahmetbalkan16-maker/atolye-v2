@@ -53,10 +53,24 @@ export function normalizePolicyText(html: string): string {
       }
       return ENTITIES[e.toLowerCase()] ?? whole;
     });
+  return scrubPolicyText(text.toLowerCase());
+}
+
+/** A token the page rewrites on every load: a long digit-bearing one, or a bare number of 10+ digits (an id, not a rule). */
+const isNoiseToken = (w: string): boolean => {
+  if (w.length >= 24 && /\d/.test(w)) return true;
+  const core = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  return core.length >= 10 && /^\d+$/.test(core);
+};
+
+/**
+ * Drops the noise tokens and tidies the sentence breaks. Idempotent, so it also cleans a text stored by an older
+ * filter: a page whose only "change" is an id that used to slip through is the same page, not a proposal.
+ */
+export function scrubPolicyText(text: string): string {
   return text
-    .toLowerCase()
     .split(/\s+/)
-    .filter((w) => !(w.length >= 24 && /\d/.test(w)))
+    .filter((w) => !isNoiseToken(w))
     .join(" ")
     .replace(/(\s*\.\s*){2,}/g, ". ")
     .trim();
@@ -147,12 +161,15 @@ export async function runPolicyWatch(d: { readonly workRoot: string; readonly fe
       pages.push({ id: page.id, status: "stored", note: `first reading stored (${text.length} characters)`, optional: Boolean(page.optional) });
       continue;
     }
-    if (earlier.state.hash === hash) {
+    // The stored text is scrubbed again: one stored by an older filter still holds the ids that filter let through.
+    const earlierText = scrubPolicyText(earlier.text);
+    if (earlier.state.hash === hash || policyHash(earlierText) === hash) {
+      if (earlier.state.hash !== hash) await writeAtomic(textFile, text);
       await writeAtomic(file, `${JSON.stringify(state(), null, 2)}\n`);
       pages.push({ id: page.id, status: "unchanged", note: "same text", optional: Boolean(page.optional) });
       continue;
     }
-    const diff = policyDiff(earlier.text, text);
+    const diff = policyDiff(earlierText, text);
     const day = now.toISOString().slice(0, 10);
     try {
       await proposeDevelopment(
